@@ -13,7 +13,7 @@ yanji records --input demo-run/summary.json --lang zh
 yanji records --input demo-run/delivery/receipt.json --lang zh
 ```
 
-`records` 只读你指定的 JSON 文件，给常用字段加说明，列出原始内容。它不运行检查，不打开记录中引用的其他文件，也不改写原件。改用 `--lang en` 可以切换说明语言。原始文字、数值和检查结果保持不变。
+`records` 只读你指定的 JSON 文件，给常用字段加说明，列出原始内容。它不运行检查，不打开记录中引用的其他文件，也不改写原件。默认用英文说明，加 `--lang zh` 可以读中文。原始文字、数值和检查结果保持不变。
 
 ## 怎么读
 

@@ -13,6 +13,7 @@ dependencies = []
 [project.scripts]
 testlab = "testlab.__main__:main"
 yanji = "yanji.__main__:main"
+yanji-language = "yanji_language.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -13,7 +13,7 @@ yanji records --input demo-run/summary.json --lang en
 yanji records --input demo-run/delivery/receipt.json --lang en
 ```
 
-`records` reads one JSON file. It explains common fields and includes the original values. It leaves the file alone, follows no references, and runs no checks. Switch to `--lang zh` for Chinese explanations. Both languages keep the same user text, numbers, and decisions.
+`records` reads one JSON file. It explains common fields and includes the original values. It leaves the file alone, follows no references, and runs no checks. Explanations default to English. Switch to `--lang zh` for Chinese. Both languages keep the same user text, numbers, and decisions.
 
 ## Where to look
 

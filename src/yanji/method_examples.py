@@ -7,6 +7,8 @@ import platform
 import shutil
 import sqlite3
 
+from .sample_text import EN_TEXT, english_sample
+
 
 def sample(output: Path, mode: str = "normal") -> dict:
     from .store import write_json
@@ -64,6 +66,7 @@ def sample(output: Path, mode: str = "normal") -> dict:
         "claims": [{"id": "replay-explanation", "diagnosis": "double-credit", "hypothesis": "duplicate",
                     "refutations": [{"hypothesis": "idempotent", "prediction": "once-first-intervention"}]}],
     }
+    contract = english_sample(contract)
     write_json(output / "contract.json", contract)
     return {"root": str(output), "contract": str(output / "contract.json"),
             "workspace": str(output / "workspace"), "mode": mode,
@@ -85,6 +88,6 @@ def demo(output: Path) -> dict:
             raise RuntimeError(f"Unexpected experimental qualification for {mode}: {result}")
         results[mode] = result
     result = {"kind": "real-sqlite-controlled-diagnosis-and-counterexamples", "results": results,
-              "note": "正常案例的 PASS 只表示本次故障解释符合约定；不表示软件整体正确，也不表示已经修复。"}
+              "note": EN_TEXT["正常案例的 PASS 只表示本次故障解释符合约定；不表示软件整体正确，也不表示已经修复。"]}
     write_json(output / "summary.json", result)
     return result

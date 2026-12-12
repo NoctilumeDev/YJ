@@ -2,16 +2,26 @@
 from __future__ import annotations
 
 import argparse
-from functools import partial
 import json
+from functools import partial
 import re
 import sys
 from pathlib import Path
 
 from . import __version__
 from .human import (HumanArgumentParser, add_display_arguments, choose, render_error,
-                    render_attempt, render_file, render_report, requested_language)
-from .records import describe, dumps
+                    render_attempt, render_file, render_report, requested_language, utf8_output)
+from .records import describe, dumps as format_record
+
+
+def dumps(value):
+    """Escape only when the destination cannot encode the original JSON text."""
+    text = format_record(value)
+    try:
+        text.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(value, ensure_ascii=True, indent=2, allow_nan=False)
+    return text
 
 
 def parser(language="zh") -> argparse.ArgumentParser:
@@ -105,6 +115,16 @@ def _emit(value, args, product=None):
         except Exception:
             # Missing context is displayed as missing; presentation cannot change the command result.
             pass
+    if args.command == "init" and not value.get("attempts") and contract:
+        from veritrail.canonical import sha256_json
+        if (value.get("revision") == 1 and value.get("original_contract_sha256") == sha256_json(contract)):
+            print(choose(("任务已登记，尚未运行检查。", "Task registered. No checks have run yet."), args.lang))
+            print(choose(("任务编号 ", "Task ID "), args.lang) + args.task)
+            for question in contract["open_questions"]:
+                print(question)
+            if args.details:
+                print(render_report(contract, language=args.lang, details=True))
+            return
     try:
         bound = None
         request = value.get("request") or {}
@@ -129,15 +149,19 @@ def _emit(value, args, product=None):
 
 
 def main(argv: list[str] | None = None) -> int:
+    fallback = argv is None and not utf8_output()
     argv = list(sys.argv[1:] if argv is None else argv)
     args = parser(requested_language(argv)).parse_args(argv)
+    if fallback or (args.command == "records" and not any(
+            option == "--lang" or option.startswith("--lang=") for option in argv)):
+        args.lang = "en"
     try:
         if args.command == "message":
             from . import exchange, message_io
             parent = exchange.load(args.parent) if args.parent else None
             message = exchange.load(args.input, parent=parent)
             print(message_io.render(message, args.lang, paired=bool(parent), details=args.details)
-                  if args.human else json.dumps(message, ensure_ascii=False, indent=2))
+                  if args.human else dumps(message))
             return 0
         if args.command == "records":
             from .reconcile import load_record
@@ -145,14 +169,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "reconcile":
             from .reconcile import reconcile, render_reconciliation
+            from .message_io import technical_review
             report = reconcile(args.store, args.task, args.delivery)
             if args.message:
                 from .message_io import wrap_review
                 if args.human:
                     raise ValueError("Choose --message or --human")
-                print(json.dumps(wrap_review(report), ensure_ascii=False, indent=2))
+                print(dumps(wrap_review(report)))
                 return 0
-            print(render_reconciliation(report, args.lang, args.details) if args.human else dumps(report))
+            print(render_reconciliation(report, args.lang, args.details) if args.human else dumps(technical_review(report)))
             # Successful reporting is never an approval to deliver.
             return 0
         if args.command == "explain":

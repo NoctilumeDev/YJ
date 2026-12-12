@@ -243,6 +243,10 @@ class _History:
             changes.append(record)
             proposal_id = record.get("proposal_id")
             auth = _object(record.get("authorization"))
+            if not auth:
+                self.issue("REVISION_APPROVAL_UNAVAILABLE", file,
+                           f"合同已改到第 {rev} 版。修订文件里没找到可用的授权记录。",
+                           f"The contract changed to revision {rev}. Its revision file does not show a verifiable approval.")
             if (not _matches(_PROPOSAL, proposal_id) or proposal_id not in proposals
                     or len(approved[proposal_id]) != 1 or approved[proposal_id][0]["data"].get("revision") != rev
                     or approved[proposal_id][0]["data"].get("contract_sha256") != state.get("contract_sha256")

@@ -1,0 +1,252 @@
+{
+  "schema_version": "yanji-language/1",
+  "contract": {
+    "schema_version": 1,
+    "id": "last-ticket",
+    "version": 1,
+    "goal": "Keep reservations within available inventory",
+    "scope": "Two people each try to reserve the last ticket for the same show on this computer. No payment is made.",
+    "assumptions": [
+      "Each order asks for one ticket."
+    ],
+    "exclusions": [
+      "Payments",
+      "Live ticketing systems"
+    ],
+    "controls": [
+      "One show, one ticket and two orders. Both read availability before reserving."
+    ],
+    "open_questions": [],
+    "artifact": {
+      "entrypoint": "reserve.py"
+    },
+    "checks": [
+      {
+        "id": "sale",
+        "adapter": {
+          "kind": "command",
+          "pack": "checker",
+          "protocol": "yanji-message/1",
+          "argv": [
+            "{python}",
+            "-I",
+            "-B",
+            "{pack}/check.py",
+            "{candidate}",
+            "{response}"
+          ],
+          "timeout_seconds": 30
+        }
+      }
+    ],
+    "obligations": [
+      {
+        "id": "one-left",
+        "kind": "precondition",
+        "statement": "One ticket remains before either order.",
+        "left": {
+          "check": "sale",
+          "path": "/facts/available_before"
+        },
+        "operator": "eq",
+        "right": 1
+      },
+      {
+        "id": "two-requests",
+        "kind": "precondition",
+        "statement": "Two orders compete for that ticket.",
+        "left": {
+          "check": "sale",
+          "path": "/facts/requests"
+        },
+        "operator": "eq",
+        "right": 2
+      },
+      {
+        "id": "both-finished",
+        "kind": "closure",
+        "statement": "Both requests get a result.",
+        "left": {
+          "check": "sale",
+          "path": "/facts/completed"
+        },
+        "operator": "eq",
+        "right": true
+      },
+      {
+        "id": "within-capacity",
+        "kind": "invariant",
+        "statement": "Never reserve more tickets than were available.",
+        "left": {
+          "check": "sale",
+          "path": "/facts/reserved"
+        },
+        "operator": "lte",
+        "right": {
+          "check": "sale",
+          "path": "/facts/available_before"
+        }
+      }
+    ]
+  },
+  "phrases": {
+    "zh": [
+      "不能超卖",
+      "最后一张票不能卖两次",
+      "同一场次不能超卖"
+    ],
+    "en": [
+      "Do not oversell",
+      "Never sell the last ticket twice",
+      "Do not oversell the show"
+    ]
+  },
+  "scope": {
+    "zh": "本机模拟两个人同时订同一场次的最后一张票，每人订一张。没有付款。",
+    "en": "Two people each try to reserve the last ticket for the same show on this computer. No payment is made."
+  },
+  "fields": {
+    "sale.available_before": {
+      "label": {
+        "zh": "开始时剩余",
+        "en": "Tickets available at the start"
+      },
+      "unit": {
+        "zh": "张",
+        "en": "tickets"
+      }
+    },
+    "sale.reserved": {
+      "label": {
+        "zh": "实际订出",
+        "en": "Tickets reserved"
+      },
+      "unit": {
+        "zh": "张",
+        "en": "tickets"
+      }
+    },
+    "sale.requests": {
+      "label": {
+        "zh": "同时订票的请求",
+        "en": "Concurrent requests"
+      },
+      "unit": {
+        "zh": "次",
+        "en": "requests"
+      }
+    },
+    "sale.completed": {
+      "label": {
+        "zh": "两次请求都已处理",
+        "en": "Both requests finished"
+      },
+      "unit": {
+        "zh": "",
+        "en": ""
+      }
+    },
+    "sale.successful_orders": {
+      "label": {
+        "zh": "成功订单",
+        "en": "Successful orders"
+      },
+      "unit": {
+        "zh": "笔",
+        "en": "orders"
+      }
+    }
+  },
+  "questions": [
+    {
+      "id": "winner",
+      "prompt": {
+        "zh": "还剩一张票，两个人同时订。两个人都没订到，可以吗？",
+        "en": "If two people try to book the last ticket, is it acceptable for both to miss out?"
+      },
+      "options": [
+        {
+          "id": "one",
+          "label": {
+            "zh": "不可以，必须有一个人订到",
+            "en": "No. One person must get the ticket"
+          },
+          "obligations": [
+            {
+              "id": "one-order",
+              "kind": "invariant",
+              "statement": "Exactly one order succeeds.",
+              "left": {
+                "check": "sale",
+                "path": "/facts/successful_orders"
+              },
+              "operator": "eq",
+              "right": 1
+            }
+          ]
+        },
+        {
+          "id": "either",
+          "label": {
+            "zh": "可以，最多一个人订到",
+            "en": "Yes. At most one person can get it"
+          },
+          "obligations": [
+            {
+              "id": "max-one-order",
+              "kind": "invariant",
+              "statement": "At most one order succeeds.",
+              "left": {
+                "check": "sale",
+                "path": "/facts/successful_orders"
+              },
+              "operator": "lte",
+              "right": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "label": {
+        "zh": "两个人都订到了",
+        "en": "Both people get a ticket"
+      },
+      "facts": {
+        "sale.available_before": 1,
+        "sale.requests": 2,
+        "sale.completed": true,
+        "sale.reserved": 2,
+        "sale.successful_orders": 2
+      }
+    },
+    {
+      "label": {
+        "zh": "只有一个人订到了",
+        "en": "One person gets the ticket"
+      },
+      "facts": {
+        "sale.available_before": 1,
+        "sale.requests": 2,
+        "sale.completed": true,
+        "sale.reserved": 1,
+        "sale.successful_orders": 1
+      }
+    },
+    {
+      "label": {
+        "zh": "两个人都没订到",
+        "en": "Neither person gets a ticket"
+      },
+      "facts": {
+        "sale.available_before": 1,
+        "sale.requests": 2,
+        "sale.completed": true,
+        "sale.reserved": 0,
+        "sale.successful_orders": 0
+      }
+    }
+  ]
+}

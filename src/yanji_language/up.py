@@ -1,0 +1,262 @@
+"""Explain one confirmed set of checks alongside the independent task history."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from veritrail.canonical import sha256_json
+from veritrail.errors import VeriTrailError
+from yanji import attempt_messages, exchange, message_io
+from yanji.artifacts import checked_path
+from yanji.attempt_review import review_attempt
+from yanji.contract import is_operand
+from yanji.proof import _id
+from yanji.reconcile import load_record, reconcile, render_reconciliation
+from yanji.reconciliation_text import attention_lines
+
+from .down import validate_draft
+
+
+class ReportError(ValueError):
+    """The requested draft, confirmation and check could not be matched."""
+
+
+_ERRORS = (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError, RecursionError, VeriTrailError)
+_RELATION = {
+    "eq": ("应为", "Expected"), "ne": ("不能是", "Expected a value other than"),
+    "lt": ("应小于", "Expected less than"), "lte": ("不能超过", "Expected at most"),
+    "gt": ("应大于", "Expected more than"), "gte": ("至少应为", "Expected at least"),
+}
+
+
+def _read_attempt(path, row, contract):
+    """Read the public messages and match them to the retained files again."""
+    request = row["request"]
+    source = load_record(path / "acceptance/acceptance-report.json")
+    _, observations = attempt_messages.inputs(
+        path, contract, request, load_record(path / "observations.json"), source=source)
+    verdict = exchange.load(path / "messages/verdict.json", event="verdict")
+    if (verdict["version"] != request["candidate_sha256"] or verdict["run_id"] != path.name
+            or verdict["task_id"] != request["task_id"] or verdict["object_id"] != contract["id"]
+            or verdict["contract_sha256"] != request["contract_sha256"]
+            or verdict["data"]["verdict"] != row["source_verdict"]
+            or sha256_json(verdict["data"]["rule_results"]) != sha256_json(source["rule_results"])
+            or sha256_json(review_attempt(path, request["task_id"])) != sha256_json(row)):
+        raise ValueError("Verification records changed during review")
+    return observations, verdict
+
+
+def _field(operand, fields, observations):
+    key = operand["path"].removeprefix("/facts/")
+    check = operand["check"]
+    field = fields[check + "." + key]
+    item = observations.get(check, {})
+    value = item.get("facts", {}).get(key)
+    if (item.get("error") or item.get("fact_validity", {}).get(key) is not True
+            or type(value) not in (int, bool)):
+        value = None
+    return field, value
+
+
+def _value(value, unit, language):
+    if type(value) is bool:
+        if language == "en":
+            return "yes" if value else "no"
+        return "是" if value else "否"
+    if language == "en":
+        return str(value)
+    return f"{value} {unit}".rstrip()
+
+
+def _comparison(item, rule, fields, observations, language):
+    """Describe M's comparison without deciding the result a second time."""
+    en = language == "en"
+    field, actual = _field(item["left"], fields, observations)
+    label = field["label"][language]
+    right = item["right"]
+    if is_operand(right):
+        limit, expected = _field(right, fields, observations)
+        other = limit["label"][language]
+    else:
+        limit, expected, other = field, right, ""
+    status = rule["status"]
+    if (status not in ("PASS", "FAIL") or actual is None or type(expected) not in (int, bool)
+            or any(rule[side]["resolved"] is not True
+                   or sha256_json(rule[side]["value"]) != sha256_json(value)
+                   for side, value in (("left", actual), ("right", expected)))):
+        subject = label + ((" / " if en else "、") + other if other else "")
+        note = {"FAIL": ("未通过", "Failed"), "PASS": ("通过", "Passed")}.get(status, ("还无法判断", "Unknown"))
+        return (f"{note[1]} · {subject}. Could not verify the readings." if en else
+                f"{note[0]} · {subject}的读数无法核实。")
+    actual_text = _value(actual, field["unit"][language], language)
+    target_text = _value(expected, limit["unit"][language], language)
+    zh, english = _RELATION[item["operator"]]
+    if en:
+        unit = field["unit"]["en"]
+        if unit and unit.casefold() not in label.casefold().split():
+            label = f"{label} ({unit})"
+        if status == "PASS" and item["operator"] == "eq" and not other:
+            return f"Passed · {label} — {actual_text}, as required."
+        target = f"{target_text} ({other})" if other else target_text
+        outcome = "Passed" if status == "PASS" else ("Precondition unmet" if item["kind"] == "precondition" else "Failed")
+        return f"{outcome} · {label} — {actual_text}. {english} {target}."
+    subject = f"{label}？{actual_text}" if type(actual) is bool else f"{label} {actual_text}"
+    if status == "PASS" and item["operator"] == "eq" and not other:
+        return f"通过 · {subject}，符合要求。"
+    outcome = "通过" if status == "PASS" else ("前提不成立" if item["kind"] == "precondition" else "未通过")
+    if other:
+        return f"{outcome} · {other} {target_text}，{subject}。" if item["operator"] == "lte" else (
+            f"{outcome} · {other} {target_text}，{subject}（{label}{zh}{other}）。")
+    return f"{outcome} · {subject}，{zh} {target_text}。"
+
+
+def _summary(counts, total, language):
+    passed, failed, unknown = (counts[k] for k in ("passed", "failed", "unknown"))
+    if (counts["expected"] != total or passed + failed + unknown != total
+            or any(type(n) is not int or n < 0 for n in (passed, failed, unknown))):
+        raise ValueError("The saved counts do not match the agreed checks")
+    if language == "en":
+        verb = "remains" if unknown == 1 else "remain"
+        return f"Of {total} checks, {passed} passed, {failed} failed and {unknown} {verb} unresolved."
+    return f"约定检查 {total} 项，{passed} 项通过，{failed} 项未通过，{unknown} 项还无法判断。"
+
+
+def render(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation: dict,
+           language: str, deliveries=(), details=False, *, focus=()) -> str:
+    """Read a selected attempt. Never ask the agent or run a checker."""
+    if language not in ("en", "zh"):
+        raise ReportError("Choose zh or en")
+    return _reports(store, task_id, attempt_id, draft, confirmation, (language,), deliveries, details, focus)[language]
+
+
+def render_both(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation: dict,
+                deliveries=(), details=False, *, focus=()) -> dict[str, str]:
+    """Render two languages from one review and one set of verified readings."""
+    return _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details, focus)
+
+
+def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliveries, details, focus):
+    def say(zh, english):
+        return english if languages[0] == "en" else zh
+
+    try:
+        report = reconcile(store, task_id, deliveries)
+        histories = {lang: render_reconciliation(report, lang, details) for lang in languages}
+    except _ERRORS as exc:
+        raise ReportError(say("无法读取这项任务的记录，暂时无法核对。", "Could not read the task records.")) from exc
+
+    def with_history(text, lang=languages[0]):
+        heading = "Review of the whole task" if lang == "en" else "整个任务的对账结果"
+        return text + "\n\n" + heading + "\n" + histories[lang]
+
+    def notice(zh, english):
+        return {lang: with_history(english if lang == "en" else zh, lang) for lang in languages}
+
+    # The public copy must retain all of the findings before any translation.
+    # Keep the native report for both languages, including original Chinese notes.
+    try:
+        expected = sha256_json(message_io.technical_review(report))
+        message = exchange.validate(message_io.wrap_review(report), event="reconciliation")
+        if sha256_json(message["data"]["report"]) != expected:
+            raise ValueError
+    except _ERRORS as exc:
+        raise ReportError(with_history(say("发出的消息与原始对账记录对不上，请看原记录。",
+                                           "The public message differs from the original task review."))) from exc
+
+    try:
+        validate_draft(draft)
+        exchange.validate(confirmation, event="confirmation", parent=draft)
+        if draft["task_id"] != task_id or report["task_id"] != task_id:
+            raise ValueError
+        contract = draft["data"]["contract"]
+        profile = draft["data"]["context"]["profile"]
+    except _ERRORS as exc:
+        raise ReportError(with_history(say("合同草案、确认记录和任务对不上。请核对原件。",
+                                           "The draft, confirmation and task do not match. Check the originals."))) from exc
+
+    selected = [row for row in report["attempts"] if row["attempt_id"] == attempt_id]
+    if len(selected) != 1:
+        raise ReportError(with_history(say("找不到唯一对应的检查记录。", "Could not identify a single matching check.")))
+    row = selected[0]
+
+    def unavailable():
+        return notice("这轮检查的记录不全或对不上，暂时不能确认具体读数。请核对下面的记录。",
+                      "Some records are missing or inconsistent. We can't confirm the readings for this check.")
+
+    if row["issues"] or not row["request"]:
+        return unavailable()
+    request = row["request"]
+    if (request["task_id"] != task_id or request["attempt_id"] != attempt_id
+            or request["contract_sha256"] != draft["contract_sha256"]
+            or draft["version"] not in (None, request["candidate_sha256"])):
+        raise ReportError(with_history(say("这轮检查用的合同或程序版本与确认的草案对不上。",
+                                           "This check used a different contract or program version.")))
+    if row.get("includes_diagnosis"):
+        return notice("这轮检查包含原因排查，不能据此认定程序已修好。",
+                      "This check includes a diagnosis. It does not prove a fix.")
+    if any(issue["code"] in {"HISTORY_CHANGED", "EVENT_CHAIN_MISMATCH", "CONTRACT_MISMATCH",
+                             "STATE_VERSION_MISMATCH", "SELECTION_MISMATCH"}
+           for issue in report["findings"]):
+        return unavailable()
+
+    relative = f"attempts/{attempt_id}"
+    try:
+        # Only open a directory named by the checked task history.
+        path = checked_path(Path(store) / task_id / relative)
+        observations, verdict = _read_attempt(path, row, contract)
+        rules = {r["id"]: r for r in verdict["data"]["rule_results"]}
+        checks = [(item, rules[_id("obligation-", item["id"])]) for item in contract["obligations"]]
+        focus = {focus} if isinstance(focus, str) else set(focus)
+        checks.sort(key=lambda pair: (pair[1]["status"] == "PASS", pair[0]["id"] not in focus))
+        result = {}
+        for lang in languages:
+            text = _describe(report, row, profile, contract, checks, observations, verdict, lang, details, focus)
+            result[lang] = with_history(text, lang)
+        return result
+    except _ERRORS:
+        return unavailable()
+
+
+def _describe(report, row, profile, contract, checks, observations, verdict, language, details, focus):
+    def say(zh, english):
+        return english if language == "en" else zh
+
+    attempt_id = row["attempt_id"]
+    relative = f"attempts/{attempt_id}"
+    summary = _summary(row["counts"], len(checks), language)
+    title = {"PASS": ("本轮验收通过", "This run passed"), "FAIL": ("本轮验收未通过", "This run failed"),
+             "PENDING": ("还缺检查结果", "Some results are still missing"),
+             "INCONCLUSIVE": ("本轮无法判断", "No reliable verdict for this run")}[row["source_verdict"]]
+    lines = [say(*title), summary]
+    lines.extend(attention_lines(report, language))
+    for missing in sorted(focus.difference(item["id"] for item, _ in checks)):
+        lines.append(say(f"你关注的 {missing} 不在这份合同的检查清单里。",
+                         f"The contract does not list your requested check {missing}."))
+    if any(not observations.get(c["id"], {}).get("execution_complete") for c in contract["checks"]):
+        lines.append(say("有些检查结果不完整。", "Some check results are incomplete."))
+    if report["state"]["latest_attempt"] and attempt_id != report["state"]["latest_attempt"]:
+        lines.append(say("这是以前的检查结果。", "This is an earlier check."))
+    lines.extend([say("检查范围　", "Scope · ") + profile["scope"][language], ""])
+    repeated = {}
+    for item, rule in checks:
+        text = _comparison(item, rule, profile["fields"], observations, language)
+        # Matching words alone cannot establish that two requirements are the same.
+        if item["id"] in focus:
+            lines.append(say("你关注的检查　", "Your selection · ") + text + f" [{item['id']}]")
+        elif details or rule["status"] != "PASS":
+            lines.append(text + (f" [{item['id']}]" if details else ""))
+        else:
+            key = (sha256_json({k: v for k, v in item.items() if k != "id"}), text)
+            repeated[key] = repeated.get(key, 0) + 1
+    for (_, text), count in repeated.items():
+        lines.append(text if count == 1 else text + say(f"（同样的结果共 {count} 项）", f" ({count} matching checks)"))
+    lines.extend(["", say("检查记录　", "Check · ") + attempt_id,
+                  say("验收消息保存于 ", "Verdict recorded at ") + verdict["recorded_at"],
+                  say("程序版本　", "Program version · ") + verdict["version"],
+                  say("查看原件　", "Original report · ") + relative + "/acceptance/acceptance-report.json"])
+    if details:
+        lines.extend([relative + "/messages/requirements.json", relative + "/messages/verdict.json",
+                      relative + "/observations.json"])
+        for key, item in observations.items():
+            lines.append(f"{relative}/messages/findings-{key}.json")
+            lines.extend(f"{relative}/checks/{key}/{raw['path']}" for raw in item.get("raw_evidence", []))
+    return "\n".join(lines)

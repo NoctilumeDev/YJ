@@ -22,7 +22,7 @@ You can run checks locally, keep each result, export files, and [compare the del
 
 Two fault tests show why the distinction matters. In one, [a program failed its checks but was exported anyway](results/language-review/2026-12-12/en/e04.txt). In the other, [the program passed, but the files at the destination differed from the ones Yanji checked](results/language-review/2026-12-12/en/e13.txt).
 
-Your providers would need to supply protected tool and sandbox records. This release provides English and Chinese reports. It does not include a two-way language compiler.
+**Two people try to book the last ticket. Should the check pass if neither gets it?** In the [ticket example](docs/en/language.md), turn your choice into a requirement and see how many tickets were actually reserved. The tool recognizes only listed phrases. Providers still need to supply and protect independent tool and sandbox records. [Review all three changes](docs/en/checklist.md)
 
 ## Try it
 

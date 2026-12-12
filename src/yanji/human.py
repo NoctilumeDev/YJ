@@ -4,13 +4,14 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import sys
 from pathlib import Path
 
 from veritrail.canonical import sha256_json
 from .report_evidence import load_attempt, RecordMismatch
 from .report_summary import (check_counts, demo_attempt, headline, is_observation,
                              readings, report_identity, transfer_results)
-from .sample_text import EN_TEXT
+from .sample_text import EN_TEXT, ZH_TEXT
 
 
 MESSAGES = {
@@ -203,6 +204,23 @@ def choose(pair, language="zh"):
     return pair[language == "en"]
 
 
+def utf8_output():
+    """Keep redirected output readable even on Windows with a legacy code page."""
+    for stream in (sys.stdout, sys.stderr):
+        if not getattr(stream, "encoding", None) or stream.encoding.lower() in ("utf8", "utf-8"):
+            continue
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError, OSError):
+            # Avoid rerunning a command after a failed print. A fixed text stream
+            # may only support ASCII. Preserve user text through visible escapes.
+            try:
+                stream.reconfigure(errors="backslashreplace")
+            except (AttributeError, ValueError, OSError):
+                pass
+    return (getattr(sys.stdout, "encoding", None) or "utf-8").lower() in ("utf-8", "utf8")
+
+
 def requested_language(argv):
     language = "zh"
     for index, token in enumerate(argv):
@@ -334,7 +352,7 @@ class _View:
             name = value.split(" ", 1)[1]
             return choose(FACT_NAMES[name], self.language) if name in FACT_NAMES else value
         if self.language == "zh":
-            return TEXT.get(value, value)
+            return ZH_TEXT.get(value, TEXT.get(value, value))
         if value in EN_TEXT:
             return EN_TEXT[value]
         if value in PLAIN_ENGLISH:

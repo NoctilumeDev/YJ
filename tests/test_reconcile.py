@@ -63,6 +63,16 @@ class ReadOnlyTests(unittest.TestCase):
         product.revise("task", proposal["proposal_id"], revision.authorize(proposal, key, decisions), key)
         key.unlink()  # The reviewer must never require a signing key.
         self.assertEqual(reconcile(self.root / "host", "task")["findings"], [])
+        approval = self.root / "host/task/revision-records/0002.json"
+        changed = read_json(approval)
+        del changed["authorization"]
+        write_json(approval, changed, replace=True)
+        before = inventory(self.root)
+        report = reconcile(self.root / "host", "task")
+        self.assertIn("REVISION_APPROVAL_UNAVAILABLE", codes(report))
+        self.assertIn("修订文件里没找到可用的授权记录", render_reconciliation(report))
+        self.assertIn("revision 2", render_reconciliation(report, "en"))
+        self.assertEqual(inventory(self.root), before)
         file = self.root / "host/task/contracts/0001.json"
         write_json(file, {**contract, "version": 99}, replace=True)
         self.assertIn("CONTRACT_MISMATCH", codes(reconcile(self.root / "host", "task")))

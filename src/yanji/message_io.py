@@ -1,14 +1,32 @@
 """Read messages directly, without a language compiler or a running agent."""
+from copy import deepcopy
 import json
 import uuid
 
 from . import exchange
 
 
+def technical_review(report):
+    """Use English for system diagnostics. Leave all evidence and IDs intact."""
+    result = deepcopy(report)
+
+    def technical(issues):
+        for issue in issues:
+            if not isinstance(issue.get("en"), str) or not issue["en"].strip():
+                raise ValueError("Missing English explanation for a review finding")
+            issue.pop("zh", None)
+
+    technical(result["findings"])
+    for group in ("attempts", "deliveries", "agent_runs"):
+        for row in result.get(group, []):
+            technical(row.get("issues", []))
+    return result
+
+
 def wrap_review(report):
     return exchange.make("reconciliation", task_id=report["task_id"], object_id=report["task_id"],
                          run_id="review-" + uuid.uuid4().hex, version=None, contract_sha256=None,
-                         recorded_at=report["generated_at"], data={"report": report})
+                         recorded_at=report["generated_at"], data={"report": technical_review(report)})
 
 
 def wrap_approval(proposal, authorization):

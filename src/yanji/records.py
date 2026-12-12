@@ -320,8 +320,9 @@ def _description(kind, record, result, missing, index):
             passed = sum(row.get("status") == "PASS" for row in rows)
             failed = sum(row.get("status") == "FAIL" for row in rows)
             other = len(rows) - passed - failed
+            pending = "1 remains unresolved" if other == 1 else f"{other} are unresolved"
             title += say(f"文件列了 {len(rows)} 项，{passed} 项相符，{failed} 项不符，{other} 项没有明确结果。",
-                         f" Of {len(rows)} listed comparisons, {passed} matched, {failed} did not and {other} are unresolved.")
+                         f" Of {len(rows)} listed comparisons, {passed} matched, {failed} did not and {pending}.")
             coverage = result.get("coverage")
             expected = coverage.get("expected") if isinstance(coverage, dict) else None
             if type(expected) is int and expected >= 0 and expected != len(rows):

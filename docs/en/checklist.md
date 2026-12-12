@@ -21,5 +21,6 @@ Start at `b24fcd8`. When resuming, check the current commit, local changes, the 
 - Keep the original request. Ask about choices only when the answer matters and available information cannot settle it. Show what the draft rules would do. Confirming a draft grants no permission to run or deliver anything.
 - Run real checks. Use the saved system records directly for both languages. If 31 of 39 checks passed and eight never ran, show both counts up front. Never invent quantities. Show important failures, conflicts and unknowns in the summary.
 - Remove the compiler and repeat the checks. Agents can still report directly, people can still read the original JSON, and verification and read-only reconciliation still work. People decide what to do. Their decision leaves the verdict intact.
+- [Check what the summary keeps](language.md). Trace each conclusion to evidence, account for every record and make important differences clear before measuring length. Try two sets of 20,000 simulated runs. In one, ten runs have exceptions. In the other, all checks pass but a contract revision lacks a matching approval record. Both summaries must make the issues clear.
 
 These checks cover local behavior. Provider logs, cloud isolation and independently protected storage need separate checks in the deployed environment.

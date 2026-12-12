@@ -1,8 +1,6 @@
-"""English display text for the exact Chinese wording in bundled samples.
+"""Paired wording for the bundled examples and their historical reports."""
 
-Look up the full source string. Unknown or edited text stays unchanged; this
-table does not translate user requirements or change stored contract content.
-"""
+from copy import deepcopy
 
 EN_TEXT = {
     "检查一个表达式优化程序：用真实 GCC 编译并运行优化前后的程序，再与独立计算的正确结果比较。":
@@ -120,3 +118,23 @@ EN_TEXT = {
     "这个程序对同一请求只入账一次。":
         "This program credits the same request only once.",
 }
+
+ZH_TEXT = {english: chinese for chinese, english in EN_TEXT.items()}
+
+
+def english_sample(template: dict) -> dict:
+    """Prepare a new bundled example. Never rewrite existing contracts or runtime values."""
+    contract = deepcopy(template)
+    for key in ("goal", "scope"):
+        contract[key] = EN_TEXT[contract[key]]
+    for key in ("assumptions", "controls", "exclusions"):
+        contract[key] = [EN_TEXT[text] for text in contract[key]]
+    for rule in contract["obligations"]:
+        rule["statement"] = EN_TEXT[rule["statement"]]
+    for trial in contract.get("experiments", []):
+        trial["scope"] = EN_TEXT[trial["scope"]]
+    for diagnosis in contract.get("diagnoses", []):
+        diagnosis["scope"] = EN_TEXT[diagnosis["scope"]]
+        for hypothesis in diagnosis["hypotheses"]:
+            hypothesis["statement"] = EN_TEXT[hypothesis["statement"]]
+    return contract

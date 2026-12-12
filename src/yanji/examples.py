@@ -5,14 +5,22 @@ import json
 import shutil
 from pathlib import Path
 
+from .contract import DOMAINS
+from .sample_text import english_sample
+
 
 def sample(domain: str, output: Path) -> dict:
+    if domain not in DOMAINS:
+        raise ValueError("Unknown sample domain")
     source = Path(__file__).parent / "data" / domain
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=False)
-    shutil.copytree(source, output, dirs_exist_ok=True)
+    shutil.copytree(source, output, dirs_exist_ok=True, ignore=shutil.ignore_patterns("contract.json"))
     (output / "workspace").mkdir()
-    contract = json.loads((output / "contract.json").read_text(encoding="utf-8"))
+    contract = english_sample(json.loads((source / "contract.json").read_text(encoding="utf-8")))
+    with (output / "contract.json").open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(contract, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
     entrypoint = contract["artifact"]["entrypoint"]
     shutil.copyfile(output / "broken" / entrypoint, output / "workspace" / entrypoint)
     return {"domain": domain, "root": str(output), "contract": str(output / "contract.json"),
