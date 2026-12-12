@@ -51,6 +51,8 @@ def parser(language="zh") -> argparse.ArgumentParser:
     for name in ("init", "verify", "status", "work-order", "propose-revision", "revise", "answer", "run", "deliver"):
         p = command(name, choose(descriptions[name], language))
         p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
+        if name == "verify":
+            p.add_argument("--channels", type=Path, help=t("另存公共消息检查器的交接记录", "record handoffs with public-message checkers separately"))
         if name in {"init", "propose-revision"}:
             p.add_argument("--contract", type=Path, required=True, help=t("任务要求 JSON 文件", "task requirements JSON file"))
         if name == "init":
@@ -87,7 +89,17 @@ def parser(language="zh") -> argparse.ArgumentParser:
     for name in ("method-sample", "method-demo"):
         p = command(name, t("准备原因排查示例；不修复程序" if name == "method-sample" else "运行有明确范围的 SQLite 原因排查；不修复程序", "prepare a bounded diagnosis example; no repair" if name == "method-sample" else "run a bounded SQLite diagnosis; no repair"))
         p.add_argument("--output", type=Path, required=True, help=t("新的示例目录", "new example directory"))
+    p = command("channels", t("只读核对清单和交接两端的记录", "compare the planned handoffs with both ends' records"))
+    p.add_argument("--input", type=Path, required=True, help=t("各方的交接记录目录", "directory holding each writer's records"))
+    p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
+    p = command("dossier", t("按模块、任务和轮次建立原件目录", "index originals by module, task and run"))
+    p.add_argument("--task", action="append", required=True, help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
+    p.add_argument("--output", type=Path, required=True, help=t("新的目录，须在原件目录之外", "new directory outside the original records"))
+    p.add_argument("--channels", type=Path, help=t("另存的交接记录目录", "separate directory of handoff records"))
+    p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
     p = command("reconcile", t("只读核对历次验收和交付，列出差异与缺失", "compare checks with delivery records without authorizing or changing anything"))
+    p.add_argument("--channels", type=Path, help=t("同时查这项任务的交接记录", "include this task's handoffs"))
+    p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
     p.add_argument("--message", action="store_true", help=t("按公共消息格式输出报告", "output the report as a message"))
     p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
     p.add_argument("--delivery", type=Path, action="append", default=[], help=t("直接核对这个导出目录。多个目录可重复指定", "read back this exported directory. Repeat for multiple deliveries"))
@@ -156,6 +168,32 @@ def main(argv: list[str] | None = None) -> int:
             option == "--lang" or option.startswith("--lang=") for option in argv)):
         args.lang = "en"
     try:
+        if args.command == "channels":
+            from .channels import review_channels, render_channels
+            from .message_io import technical_review
+            report = review_channels(args.input, pins=args.pin)
+            print(render_channels(report, args.lang, args.details) if args.human else dumps(technical_review(report)))
+            return 0
+        if args.command == "dossier":
+            from .dossier import build_dossier
+            tasks = {}
+            for spec in args.task:
+                task, sep, module = spec.partition("=")
+                if task in tasks:
+                    raise ValueError("Select each task only once")
+                tasks[task] = module if sep else args.store.absolute().name or "project"
+            if args.pin and not args.channels:
+                raise ValueError("Provide --channels with --pin")
+            index = build_dossier(args.store, args.output, tasks, channels=args.channels,
+                                  lang=args.lang, pins=args.pin)
+            entry = args.output / "README.md"
+            count = len(index["findings"])
+            if args.human:
+                print(choose((f"有 {count} 处需要核实。打开 {entry} 查看原件。",
+                              f"Items to check · {count}. Open {entry} to find the originals."), args.lang))
+            else:
+                print(dumps({"index": str(args.output / "index.json"), "guide": str(entry), "findings": count}))
+            return 0
         if args.command == "message":
             from . import exchange, message_io
             parent = exchange.load(args.parent) if args.parent else None
@@ -170,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "reconcile":
             from .reconcile import reconcile, render_reconciliation
             from .message_io import technical_review
-            report = reconcile(args.store, args.task, args.delivery)
+            report = reconcile(args.store, args.task, args.delivery, channels=args.channels, pins=args.pin)
             if args.message:
                 from .message_io import wrap_review
                 if args.human:
@@ -223,7 +261,12 @@ def main(argv: list[str] | None = None) -> int:
                 approval = message_io.approval_for(approval, load_record(folder / "proposal.json"))
             value = product.revise(args.task, args.proposal_id, approval, args.key)
         elif name == "verify":
-            value = product.verify(args.task)
+            value = product.verify(args.task, channels=args.channels)
+            if args.human and args.channels:
+                capture = value["channel_capture"]
+                if capture["missing"]:
+                    print(choose(("交接记录不完整，请查原件。", "Some handoff records are missing. Check the originals."), args.lang))
+                print(choose(("交接清单摘要 ", "Handoff plan digest "), args.lang) + str(capture["plan_sha256"]))
         elif name == "status":
             value = product.status(args.task)
         elif name == "work-order":
@@ -248,13 +291,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except KeyboardInterrupt:
         value = {"error": "ABORTED"}
-        if args.command not in {"records", "reconcile", "message"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 130
     except Exception as exc:
         value = {"error": type(exc).__name__, "detail": str(exc)}
-        if args.command not in {"records", "reconcile", "message"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 1

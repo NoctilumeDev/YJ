@@ -204,7 +204,13 @@ def attention_lines(report, language, details=False):
                     labels[field, row[field]] = say(f"第 {i} 次{zh}：", f"{en} {i} — ")
         for finding in report["findings"]:
             prefix = "".join(labels.get((field, finding.get(field)), "") for field in ("attempt_id", "delivery_id"))
-            lines.append("- " + prefix + _finding_text(finding, language))
+            extra = ""
+            if finding["code"].startswith("CHANNEL_"):
+                from .channels import describe_changes
+                label = finding.get("transfer_id", "")
+                prefix += label + " " if label else ""
+                extra = " " + describe_changes(finding, language)
+            lines.append("- " + prefix + _finding_text(finding, language) + extra)
             if details:
                 lines.append(f"  {finding['code']} · {finding['file']}")
         lines.append(say("这些记录无法说明原因。请核对原件，再决定怎么处理。",

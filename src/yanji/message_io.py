@@ -48,6 +48,11 @@ def approval_for(message, proposal):
 
 
 _LABELS = {
+    "channel_plan": ("事先列出的交接清单", "Planned handoffs"),
+    "channel_host_plan": ("程序列出的交接清单，不表示人已授权", "Handoffs listed by the host. No human approval implied"),
+    "channel_sent": ("发送方留存的内容", "Sender's record"),
+    "channel_received": ("接收方留存的内容", "Recipient's record"),
+    "channel_available": ("已提供给人查看，无法确认是否读过或同意", "Available to read. Reading and consent unknown"),
     "draft": ("合同草案，尚未确认", "Draft requirements, awaiting confirmation"),
     "requirements": ("检查要求", "Requirements for this run"),
     "assignment": ("交给 Agent 的任务", "Assignment sent to the agent"),
@@ -72,6 +77,11 @@ def render(message, language, *, paired=False, details=False):
     event, data = message["event"], message["data"]
     lines = [_LABELS[event][int(en)], text("任务 ", "Task ") + message["task_id"] +
              text(" · 轮次 ", " · Run ") + message["run_id"], message["recorded_at"]]
+    if event == "channel_plan":
+        lines.append(text("交接次数 ", "Handoffs ") + str(len(data["transfers"])))
+    if event in {"channel_sent", "channel_received", "channel_available"}:
+        lines.append(data["transfer_id"] + " · " + " → ".join(exchange.ROUTES[data["channel"]]))
+        lines.append(json.dumps(data["payload"], ensure_ascii=False))
     if event in {"requirements", "draft", "assignment"}:
         contract = (data["order"] if event == "assignment" else data)["contract"]
         lines.extend([contract["goal"], contract["scope"], *contract["open_questions"]])

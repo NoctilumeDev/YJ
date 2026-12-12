@@ -130,7 +130,7 @@ def _check_files(response, files):
             raise ValueError("Evidence digest differs: " + item["path"])
 
 
-def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, message=None) -> dict:
+def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, message=None, journal=None) -> dict:
     candidate = artifacts.checked_path(candidate)
     output = artifacts.checked_path(output, exists=False)
     if _overlap(candidate, output):
@@ -164,6 +164,8 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         command[0] = frozen["executable"]["path"]
         process = processes.run(command, output, command_input, frozen["spec"]["timeout_seconds"],
                                 output / "process")
+        if journal and process.get("pid") is not None:
+            journal.capture("sent", output.name, command_input)
         result["process"] = process
         if not verify(frozen):
             raise ValueError("observer authority changed during execution")
@@ -171,6 +173,8 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         if process["status"] != "COMPLETED":
             raise ValueError("observer execution " + process["status"])
         response = processes.read_json_object(response_path)
+        if journal:
+            journal.capture("received", output.name, response)
         if message is not None:
             verify_command_input(output, message)
             if artifacts.tree_identity(candidate)["sha256"] != version:

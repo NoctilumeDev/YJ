@@ -346,7 +346,7 @@ def _deliveries(history, attempts, destinations):
     return rows, [{k: item.get(k) for k in _EXPORT} for item in unmatched]
 
 
-def reconcile(root: Path, task_id: str, destinations=()) -> dict:
+def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=()) -> dict:
     """Compare the local task records. No lock, update, agent or external checker runs."""
     task = checked_path(Path(root) / _task_id(task_id))
     if not task.is_dir() or task.name != task_id or not any(task.iterdir()):
@@ -367,7 +367,7 @@ def reconcile(root: Path, task_id: str, destinations=()) -> dict:
         history.issue("HISTORY_CHANGED", "events", "核对期间任务历史有更新。请重新核对。",
                       "Task history changed during this review. Run it again.")
     history.progress["last_read_at"] = _now()
-    return {
+    report = {
         "schema_version": "yanji-reconciliation/1", "task_id": task_id, "generated_at": _now(),
         "scope": "local-task-history", "progress": history.progress,
         "state": {k: history.latest.get(k) for k in ("status", "revision", "latest_attempt", "contract_sha256")},
@@ -375,3 +375,10 @@ def reconcile(root: Path, task_id: str, destinations=()) -> dict:
         "agent_runs": agents, "findings": history.findings,
         "limits": ["local-records-only", "explicit-delivery-paths-only", "same-account", "no-authorization-decision"],
     }
+    if channels is not None:
+        from .check_channels import append_findings
+        append_findings(report, task, channels, pins)
+        report["generated_at"] = _now()
+    elif pins:
+        raise ValueError("Provide --channels with --pin")
+    return report

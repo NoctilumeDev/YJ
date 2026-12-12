@@ -161,11 +161,15 @@ class Product:
                     raise ValueError("Selected external verification package or executable changed")
         return state, contract, selection
 
-    def verify(self, task_id: str) -> dict:
+    def verify(self, task_id: str, *, channels=None) -> dict:
         with self.store.locked(task_id):
             state, contract, selection = self._selected(task_id)
             if contract["open_questions"] or state.get("questions"):
                 raise ValueError("Resolve pending questions before verification; contract questions require revision")
+            journal = None
+            if channels is not None:
+                from .check_channels import CheckJournal
+                journal = CheckJournal(channels, contract, self.root, Path(state["workspace"]))
             attempt_id, attempt = self.store.new_attempt(task_id)
             observations = {}
             try:
@@ -188,6 +192,8 @@ class Product:
                 checks_root = attempt / "checks"
                 checks_root.mkdir()
                 questions = attempt_messages.begin(attempt, contract, request)
+                if journal:
+                    journal.begin(questions)
                 for check in contract["checks"]:
                     check_id, spec = check["id"], check["adapter"]
                     try:
@@ -205,6 +211,8 @@ class Product:
                         else:
                             options = ({"message": questions[check_id]}
                                        if spec.get("protocol") == exchange.PROTOCOL else {})
+                            if journal and options:
+                                options["journal"] = journal
                             observed = command_adapter.observe(selection["authorities"][check_id],
                                                                Path(snapshot["root"]), request,
                                                                checks_root / check_id, **options)
@@ -236,6 +244,8 @@ class Product:
                 self.store.save(task_id, state)
                 self.store.append_event(task_id, "VERIFIED", {"attempt_id": attempt_id,
                                         "m_verdict": checked["m_verdict"], "delivery_eligible": checked["delivery_eligible"]})
+                if journal:
+                    checked["channel_capture"] = journal.summary()
                 return checked
             except (Exception, KeyboardInterrupt) as exc:
                 state = self.store.load(task_id)

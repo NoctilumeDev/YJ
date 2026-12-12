@@ -2,6 +2,8 @@
 
 验迹按你和 Agent 约定的要求检查程序。你可以直接看到哪些要求做到了、哪些没做到、还有哪些暂时判断不了。
 
+[检查器发出 41，验迹却收到了 42，怎么查？看交接记录和卷宗树](docs/zh-CN/channels.md)
+
 [English](README.en.md) · [开始使用](docs/zh-CN/getting-started.md) · [怎么看报告](docs/zh-CN/reporting.md) · [核对交付记录](docs/zh-CN/reconcile.md) · [查看 JSON](docs/zh-CN/records.md) · [收发 JSON 消息](docs/zh-CN/messages.md) · [使用说明](docs/zh-CN/product.md)
 
 [**打开交互版**](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh9) · [逐页看九张截图](#九张分步图) · [English](https://noctilumedev.github.io/test/#en1)

@@ -121,25 +121,27 @@ def _summary(counts, total, language):
 
 
 def render(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation: dict,
-           language: str, deliveries=(), details=False, *, focus=()) -> str:
+           language: str, deliveries=(), details=False, *, focus=(), channels=None, pins=()) -> str:
     """Read a selected attempt. Never ask the agent or run a checker."""
     if language not in ("en", "zh"):
         raise ReportError("Choose zh or en")
-    return _reports(store, task_id, attempt_id, draft, confirmation, (language,), deliveries, details, focus)[language]
+    return _reports(store, task_id, attempt_id, draft, confirmation, (language,), deliveries, details, focus,
+                    channels, pins)[language]
 
 
 def render_both(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation: dict,
-                deliveries=(), details=False, *, focus=()) -> dict[str, str]:
+                deliveries=(), details=False, *, focus=(), channels=None, pins=()) -> dict[str, str]:
     """Render two languages from one review and one set of verified readings."""
-    return _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details, focus)
+    return _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details, focus,
+                    channels, pins)
 
 
-def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliveries, details, focus):
+def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliveries, details, focus, channels, pins):
     def say(zh, english):
         return english if languages[0] == "en" else zh
 
     try:
-        report = reconcile(store, task_id, deliveries)
+        report = reconcile(store, task_id, deliveries, channels=channels, pins=pins)
         histories = {lang: render_reconciliation(report, lang, details) for lang in languages}
     except _ERRORS as exc:
         raise ReportError(say("无法读取这项任务的记录，暂时无法核对。", "Could not read the task records.")) from exc

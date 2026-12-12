@@ -18,6 +18,38 @@ _OBJECT = {"type": "object"}
 _BOOL = {"type": "boolean"}
 _NULL = {"type": "null"}
 
+# Each pair identifies the writers at the two ends. A human-facing inbox
+# records availability only. It cannot acknowledge reading or give permission.
+ROUTES = {
+    "intent": ("operator", "compiler"),
+    "draft_preview": ("compiler", "operator"),
+    "confirmation": ("operator", "host"),
+    "execution_permission": ("operator", "harness"),
+    "delivery_permission": ("operator", "delivery"),
+    "requirements": ("host", "yanji"),
+    "assignment": ("host", "agent"),
+    "tool_request": ("agent", "harness"),
+    "dispatch": ("harness", "sandbox"),
+    "tool_result": ("sandbox", "harness"),
+    "tool_reply": ("harness", "agent"),
+    "tool_history": ("harness", "yanji"),
+    "execution": ("sandbox", "yanji"),
+    "business_evidence": ("provider", "yanji"),
+    "check_request": ("host", "checker"),
+    "checker_findings": ("checker", "yanji"),
+    "claim": ("agent", "yanji"),
+    "verdict": ("yanji", "delivery"),
+    "delivery": ("delivery", "operator"),
+    "readback": ("observer", "reconciler"),
+    "original": ("archive", "operator"),
+    "verdict_report": ("yanji", "operator"),
+    "differences": ("reconciler", "operator"),
+    "verdict_explanation": ("yanji", "compiler"),
+    "difference_explanation": ("reconciler", "compiler"),
+    "explanation": ("compiler", "operator"),
+    "agent_report": ("agent", "operator"),
+}
+
 
 def _object(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
@@ -40,6 +72,11 @@ def _constant(value):
 
 
 _DECISION = {"enum": ["PASS", "FAIL", "PENDING", "INCONCLUSIVE"]}
+_ROUTE = dict(transfer_id=_TEXT, channel={"enum": list(ROUTES)},
+              check_id=_optional(_TEXT), case_id=_optional(_TEXT),
+              call_id=_optional(_TEXT), delivery_id=_optional(_TEXT))
+_HANDOFF = _object(**_ROUTE, plan_sha256=_HASH, payload=_OBJECT)
+_ENDPOINTS = {"channel_sent", "channel_received", "channel_available"}
 _REPLIES = {"agent_reply": "assignment", "observation": "check_request",
             "findings": "check_request", "confirmation": "draft"}
 # Each event selects one payload. Domain facts stay inside that payload.
@@ -66,7 +103,14 @@ _EVENTS = {
     "export": ("action", "delivery", _object(attempt_id=_optional(_TEXT), status=_TEXT, published=_BOOL,
                                             destination=_TEXT, receipt_sha256=_optional(_HASH))),
     "reconciliation": ("observation", "reconciler", _object(report=_OBJECT)),
+    "channel_plan": ("contract", "operator", _object(
+        transfers=_array(_object(**_ROUTE, required=_OBJECT), 1),
+        comparisons=_array(_object(observation_id=_TEXT, report_id=_TEXT, args={}, expected={})),
+        actions=_array(_object(permission_id=_TEXT, action_id=_TEXT)),
+        links=_array(_object(from_id=_TEXT, from_field=_TEXT, to_id=_TEXT, to_field=_TEXT)))),
+    **{event: ("observation", None, _HANDOFF) for event in sorted(_ENDPOINTS)},
 }
+_EVENTS["channel_host_plan"] = ("contract", "host", _EVENTS["channel_plan"][2])
 
 
 def _shape(event):
@@ -76,7 +120,8 @@ def _shape(event):
         task_id=_TEXT, object_id=_TEXT,
         version=_HASH if event in {"check_request", "observation", "findings", "verdict"} else _optional(_HASH),
         contract_sha256=_optional(_HASH) if event == "reconciliation" else _HASH, run_id=_TEXT,
-        source=_constant(source), recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
+        source=_constant(source) if source else {"enum": sorted({s for pair in ROUTES.values() for s in pair})},
+        recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
         missing=_array(_TEXT), evidence=_array(_object(path=_TEXT, sha256=_HASH)), data=payload, sha256=_HASH)
 
 
@@ -172,6 +217,12 @@ def _contents(record):
         if (auth.get("task_id") != record["task_id"] or auth.get("proposal_id") != record["run_id"]
                 or not isinstance(auth.get("signature"), str) or not re.fullmatch("[0-9a-f]{64}", auth["signature"])):
             raise ValueError("Wrong task, proposal or signature format")
+    elif event in {"channel_plan", "channel_host_plan"}:
+        from .channels import validate_plan
+        validate_plan(record)
+    elif event in _ENDPOINTS:
+        if record["source"] != channel_writer(event, data["channel"]):
+            raise ValueError("Wrong writer for this handoff")
     elif event == "reconciliation":
         report = data["report"]
         if (report.get("schema_version") != "yanji-reconciliation/1"
@@ -223,11 +274,22 @@ def validate(message, *, event=None, parent=None):
 _IDENTITY = ("task_id", "object_id", "version", "contract_sha256", "run_id")
 
 
+def channel_writer(event, channel):
+    sender, recipient = ROUTES[channel]
+    if event == "channel_sent":
+        return sender
+    if event != ("channel_available" if recipient == "operator" else "channel_received"):
+        raise ValueError("A human inbox records availability only")
+    return recipient
+
+
 def make(event, *, task_id, object_id, version, contract_sha256, run_id, data, missing=(),
          evidence=(), recorded_at=None, _parent=None):
     if event not in _EVENTS or (event in _REPLIES) != (_parent is not None):
         raise ValueError("Use a known event and reply() for replies")
     kind, source, _ = _EVENTS[event]
+    if event in _ENDPOINTS:
+        source = channel_writer(event, data["channel"])
     record = dict(schema_version=PROTOCOL, kind=kind, event=event,
                   task_id=task_id, object_id=object_id, version=version,
                   contract_sha256=contract_sha256, run_id=run_id, source=source,

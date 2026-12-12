@@ -2,6 +2,8 @@
 
 Yanji checks an agent’s work against the requirements you agree on. See what passed, what failed, and what the evidence leaves open.
 
+[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md)
+
 [简体中文](README.md) · [Get started](docs/en/getting-started.md) · [Read a report](docs/en/reporting.md) · [Check delivery records](docs/en/reconcile.md) · [Inspect JSON](docs/en/records.md) · [Exchange JSON](docs/en/messages.md) · [Command guide](docs/en/product.md)
 
 [**Open the interactive diagram**](https://noctilumedev.github.io/test/#en1) · [Go to the full map](https://noctilumedev.github.io/test/#en9) · [All nine screenshots](#nine-screenshots) · [中文交互版](https://noctilumedev.github.io/test/#zh1)

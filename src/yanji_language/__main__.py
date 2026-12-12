@@ -50,6 +50,8 @@ def parser(language):
             p.add_argument("--digest", required=True, help=t("读过的草案末尾那串摘要", "digest at the end of the draft you reviewed"))
             p.add_argument("--output", type=Path, required=True, help=t("保存确认记录和合同的新目录", "new directory for the confirmation and contract"))
         if name == "report":
+            p.add_argument("--channels", type=Path, help=t("同时查这项任务的交接记录", "include this task's handoffs"))
+            p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
             p.add_argument("--agreement", type=Path, required=True, help=t("确认记录目录", "directory saved by confirm"))
             p.add_argument("--store", type=Path, required=True, help=t("任务记录目录", "task store"))
             p.add_argument("--attempt", required=True, help=t("检查轮次，例如 attempt-0001-1234abcd", "run ID such as attempt-0001-1234abcd"))
@@ -86,7 +88,8 @@ def _run(args):
         if sha256_json(load_record(args.agreement / "contract.json")) != draft["contract_sha256"]:
             raise ValueError("Contract differs from the confirmed draft")
         print(up.render(args.store, args.task, args.attempt, draft, confirmation,
-                        args.lang, deliveries=args.delivery, details=args.details, focus=args.focus))
+                        args.lang, deliveries=args.delivery, details=args.details, focus=args.focus,
+                        channels=args.channels, pins=args.pin))
         return 0
 
     answers = {}
