@@ -50,6 +50,22 @@ yanji channels --input handoffs --lang en --human --details
 
 Keep the plan's `sha256` somewhere the writers cannot edit. Pass that digest with `--pin` to `channels`, `dossier`, `reconcile` or `yanji-language report`. Repeat for each plan. The last three commands only include the separate records if you supply `--channels`. The demo stores digests locally for comparison. A successful review command means it produced a report.
 
+## Ten checks in the contract, eight at both ends
+
+Both sides can agree and still leave checks out. Use `reconcile --channels` or `dossier --channels` to read the contract revision in effect when the run started. Each external check using the public protocol calls for one request and one reply. The reviewer reads the check IDs independently of the code that wrote the plan. The run page links the contract, plan and endpoint records separately.
+
+Suppose the contract lists c01 through c10 and the plan and both sides list only c01 through c08. The review names c09 and c10 even with a fresh digest of the shorter plan. This establishes an omission in the plan. Check requests and raw outputs to find out what ran.
+
+The standalone `channels` command compares records against a plan. Without the original contract, the required count is unknown. Without the plan, its contents are unknown. Neither means zero. A local contract copy cannot establish who approved it.
+
+## Reuse the checks on another channel
+
+1. Start from an independently retained contract or assignment. Define sender, recipient, required fields and who makes each judgment. Give each handoff a separate ID. Keep prior runs separate.
+2. Give `compare_inventory` four lists of IDs for the original requirements, plan, sender and receiver. Preserve duplicates. Use `None` for an unknown list and an empty list only for a known zero. Check omissions, extras and duplicates before comparing inputs, targets, contents and permissions.
+3. Keep a normal control and change one thing at a time, such as swapping call IDs for identical outputs. Check that the change reached the component under test. Keep reproduction results, discrepancies, verdicts and decisions separate when combining faults.
+
+These steps draw on [R1 examples](../CHANNELS-R1.md). Each channel needs a way to read its own original requirements.
+
 ## Connect another component
 
 The [route list](../../src/yanji/exchange.py) names both writers for each handoff. All routes share the [public message format](../message-v1.schema.json). You can use the [recording and review API](../../src/yanji/channels.py) on its own. Each writer keeps originals in its own directory.

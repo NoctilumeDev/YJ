@@ -1,7 +1,7 @@
 """Keep a record at each end of a handoff. Reviewers have no delivery authority."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -13,6 +13,35 @@ from veritrail.errors import VeriTrailError
 
 from . import exchange
 from .artifacts import checked_path
+
+
+def compare_inventory(required, planned, sent, received):
+    """Compare occurrence IDs within a single scope. None means unknown.
+
+    The caller must derive required from an independent original and keep
+    repetitions in every list. This function never grants a business verdict.
+    """
+    sources = dict(required=required, planned=planned, sent=sent, received=received)
+    counts = {}
+    for key, ids in sources.items():
+        if ids is None:
+            continue
+        if not isinstance(ids, (tuple, list)) or any(not isinstance(i, str) or not i.strip() for i in ids):
+            raise ValueError("Each handoff needs a nonempty occurrence ID")
+        counts[key] = Counter(ids)
+    duplicates = {k: sorted(i for i, n in c.items() if n > 1) for k, c in counts.items()}
+    unknown = [k for k in sources if k not in counts]
+    if duplicates.get("required"):
+        unknown.append("required")
+    basis = set(counts["required"]) if "required" not in unknown else None
+    missing, extra = {}, {}
+    if basis is not None:
+        for key in ("planned", "sent", "received"):
+            if key in counts:
+                missing[key] = sorted(basis - counts[key].keys())
+                extra[key] = sorted(counts[key].keys() - basis)
+    return dict(unknown=unknown, duplicates=duplicates, missing=missing, extra=extra,
+                counts={k: dict(c) for k, c in counts.items()})
 
 
 def compare_cases(required, observed, reported):
@@ -275,6 +304,8 @@ def review_channels(root: Path, *, pins=()):
                         plan_sha256=data.get("plan_sha256", msg["sha256"]))
             if "message" in data.get("payload", {}):
                 meta["public_message_sha256"] = sha256_json(data["payload"]["message"])
+            if side == "plan":
+                meta["transfers"] = [{k: slot[k] for k in _SLOT} for slot in data["transfers"]]
             records.append(meta)
             last_read[msg["source"]] = _now()
             if side == "plan":
@@ -324,7 +355,8 @@ def review_channels(root: Path, *, pins=()):
     if _inventory(root) != inventory:
         issue("CHANGED_DURING_REVIEW", ".", "核对期间记录有变化，请重新核对。",
               "Records changed during review. Check again.")
-    limits = ["local-files", "sender-identity-not-authenticated", "no-proof-of-human-reading"]
+    limits = ["local-files", "sender-identity-not-authenticated", "no-proof-of-human-reading",
+              "standalone-review-does-not-establish-contract-coverage"]
     if not pinned:
         limits.append("no-independent-plan-digest")
     return dict(schema_version="yanji-channels/1", generated_at=_now(), last_read_at=last_read,
@@ -544,6 +576,9 @@ def render_channels(report, language, details=False):
     if "no-independent-plan-digest" in report["limits"]:
         lines.append(t("未提供另存的清单摘要，无法确认清单是否齐全。",
                        "No separate plan digest supplied. The list may be incomplete."))
+    if "contract_inventories" not in report:
+        lines.append(t("这里只核对交接记录。清单有没有漏掉合同要求，还要查当时的合同。",
+                       "This review covers handoffs only. Compare the list with the original contract to check for omissions."))
     lines.append(t("仅核对本机记录。不能确认记录者身份，也不能证明人读过或同意。由你决定怎么处理。",
                    "Local records only. Writer identity, reading and consent are unverified. You decide what to do."))
     return "\n".join(lines)

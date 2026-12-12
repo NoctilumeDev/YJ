@@ -200,6 +200,23 @@ class Handoffs(TestCase):
         self.assertEqual({e["code"] for e in issues}, {"WRONG_INPUT", "CHANGED_COMPARISON", "WRONG_COMPARISON"})
         self.assertEqual({e["code"] for e in ch.compare_cases(wanted, actual, [])}, {"WRONG_INPUT","MISSING"})
 
+    def test_inventory_is_independent_and_counts_repeated_ids(self):
+        ids = [f"c{n:02}" for n in range(1, 11)]
+        for route in exchange.ROUTES:
+            original = [route + "/" + k for k in ids]
+            eight = original[:8]
+            row = ch.compare_inventory(original, eight, eight, list(reversed(eight)))
+            for side in ("planned", "sent", "received"):
+                self.assertEqual(row["missing"][side], original[8:])
+            equal_size = original[:-1] + original[:1]
+            row = ch.compare_inventory(original, equal_size, equal_size, equal_size)
+            self.assertEqual(row["missing"]["planned"], [original[-1]])
+            self.assertEqual(row["duplicates"]["sent"], [original[0]])
+            self.assertFalse(ch.compare_inventory([], [], [], [])["unknown"])
+            self.assertEqual(ch.compare_inventory(None, [], [], [])["unknown"], ["required"])
+            self.assertEqual(ch.compare_inventory(ids, None, [], [])["unknown"], ["planned"])
+            self.assertEqual(ch.compare_inventory(equal_size, [], [], [])["unknown"], ["required"])
+
     def test_plan_is_fixed_before_any_reports(self):
         slot = ch.transfer("same", "tool_request", call_id="id")
         with self.assertRaises(ValueError):
@@ -238,6 +255,10 @@ class LiveHandoffs(TestCase):
                 self.assertEqual([i["code"] for i in report["findings"]], ["CHANNEL_" + c for c in codes])
                 self.assertEqual(report["attempts"][0]["source_verdict"], verdict)
                 self.assertEqual(report["deliveries"], [])
+                coverage, = report["channels"]["contract_inventories"]
+                self.assertEqual(coverage["required_checks"], ["total"])
+                self.assertEqual(coverage["contract_file"], "contracts/0001.json")
+                self.assertEqual(coverage["plan_sha256"], pin)
                 if mode == "replaced":
                     for lang, text in (("zh", "发出 41，收到 42"), ("en", "Sent 41, received 42")):
                         body = command("--store", product.root, "reconcile", "--task", mode,
@@ -250,6 +271,22 @@ class LiveHandoffs(TestCase):
                 idx = build_dossier(product.root, root / "index", {mode: "sum"}, channels=directory, pins=[pin])
                 self.assertEqual(len(idx["findings"]), len(codes))
                 self.assertTrue(all("matched_run" in v for v in idx["channels"]["records"]))
+                if mode == "unchanged":
+                    from yanji.check_channels import check_inventories
+                    task = product.root / mode
+                    runs = {coverage["run_id"]}
+                    inventory, gaps = check_inventories(task, mode, runs, [])
+                    self.assertEqual(gaps[0]["code"], "UNCONFIRMED_PLAN")
+                    self.assertEqual(inventory[0]["required_checks"], ["total"])
+                    shortened = deepcopy(review["records"])
+                    plan = next(row for row in shortened if row["side"] == "plan")
+                    plan["transfers"] = plan["transfers"][:1]
+                    _, gaps = check_inventories(task, mode, runs, shortened)
+                    self.assertEqual([(f["code"], f["missing"]) for f in gaps], [("PLAN_SCOPE", ["total"])])
+                    (task / "contracts/0001.json").unlink()
+                    inventory, gaps = check_inventories(task, mode, runs, review["records"])
+                    self.assertEqual(gaps[0]["code"], "UNKNOWN_SCOPE")
+                    self.assertIsNone(inventory[0]["required_checks"])
                 if mode == "replaced":
                     for directory in (".", "M001/T001", "M001/T001/R001"):
                         page = (root / "index" / directory / "README.md").read_text(encoding="utf-8")

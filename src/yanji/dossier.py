@@ -255,7 +255,7 @@ def _attachments(doc, parent, output, row, findings):
 
 def _handoffs(root, output, modules, pins, store):
     from .channels import review_channels
-    from .check_channels import match_check_files
+    from .check_channels import check_inventories, match_check_files
 
     tasks = {task["task_id"]: task for module in modules for task in module["tasks"]}
     runs = {(task_id, run["run_id"]): run for task_id, task in tasks.items() if not task.get("changed_during_indexing")
@@ -285,10 +285,22 @@ def _handoffs(root, output, modules, pins, store):
         if run is not None:
             _match(ref, run, findings)
         records.append(ref)
+    inventories = []
     for task_id in tasks:
         ids = {run for owner, run in runs if owner == task_id and runs[owner, run]["kind"] == "attempt"}
+        summaries, gaps = check_inventories(store / task_id, task_id, ids, records)
+        findings.extend(gaps)
+        for item in summaries:
+            run = runs[task_id, item["run_id"]]
+            run["contract_inventory"] = item
+            originals = tasks[task_id]["sections"]["01-contract"]
+            for ref in originals:
+                if ref["name"] == item["contract_file"] and item.get("contract_sha256"):
+                    run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
+            inventories.append(item)
         findings.extend(match_check_files(store / task_id, task_id, ids, records))
-    return {**report, "records": records, "findings": findings, "pins": list(pins)}
+    return {**report, "records": records, "findings": findings, "pins": list(pins),
+            "contract_inventories": inventories}
 
 
 def _text(value):
@@ -417,6 +429,19 @@ def _pages(index, output, lang):
                 context = []
                 if index["channels"] is not None:
                     context.append(link(say("另查交接两端", "Compare both ends"), "handoffs/README.md", directory))
+                    if not index["channels"]["pins"]:
+                        context.append(say("没有另存的清单摘要，无法确认清单是否改过。",
+                                           "No independent digest. Changes to the plan may go undetected."))
+                inventory = run.get("contract_inventory")
+                if inventory and inventory["required_checks"] is not None:
+                    size = len(inventory["required_checks"])
+                    context.append(say(f"原合同列了 {size} 项外部检查。以下只统计记录份数。",
+                                       f"The contract lists {size} external checks. The figures below count records only."))
+                    for route, counts in inventory["by_channel"].items():
+                        kind = say("请求", "Requests") if route == "check_request" else say("回复", "Replies")
+                        n, s, r = (sum(counts["counts"][k].values()) for k in ("planned", "sent", "received"))
+                        context.append(say(f"- {kind} · 清单 {n}，发出 {s}，收到 {r}",
+                                           f"- {kind} · planned {n}, sent {s}, received {r}"))
                 if run.get("created_at"):
                     context.append(say("请求时间 ", "Requested at ") + _text(run["created_at"]))
                 if run["kind"] == "delivery" and run.get("attempt_id"):
