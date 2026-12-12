@@ -47,7 +47,9 @@ class SampleLanguageTests(unittest.TestCase):
         info = method_examples.sample(self.root / "本机试验")
         contract = validate_contract(read_json(Path(info["contract"])))
         self.assertEqual(info["scope"], contract["scope"])
-        self.assertEqual(Path(contract["checks"][0]["adapter"]["pack"]), self.root / "本机试验" / "observer")
+        # Windows can supply TEMP under an 8.3 alias. The sample records the resolved path.
+        expected = (self.root / "本机试验" / "observer").resolve(strict=True)
+        self.assertEqual(Path(contract["checks"][0]["adapter"]["pack"]), expected)
         self.assertEqual(contract["experiments"][0]["intervention"]["after"], 2)
         self.assertEqual(contract["diagnoses"][0]["hypotheses"][0]["statement"],
                          EN_TEXT["这个程序每收到一次相同请求，就会再入账一次。"])
