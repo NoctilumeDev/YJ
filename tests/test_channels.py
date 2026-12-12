@@ -94,6 +94,36 @@ class Handoffs(TestCase):
             self.assertIn("no-independent-plan-digest", raw["limits"])
         self.assertEqual(before, tree_identity(self.root))
 
+    def test_only_the_original_plan_can_require_just_a_value(self):
+        key = dict(check_id="total", case_id="sum", call_id="once")
+        source = ch.transfer("o", "execution", **key)
+        checker = ch.transfer("r", "checker_findings", **key)
+        value = dict(args=[20, 22], value=41)
+        claim = dict(value, compared=41)
+        question = dict(observation_id="o", report_id="r", args=value["args"], expected=42)
+        with self.assertRaises(ValueError):
+            ch.plan(**SCOPE, transfers=[source, checker], comparisons=[dict(question, report_mode="unknown")])
+        self.begin([source, checker], comparisons=[dict(question, report_mode="value_only")])
+        self.both(source, value)
+        self.both(checker, value)
+        report = self.review()
+        self.assertEqual(report["findings"], [])
+        self.assertNotIn("passed", report["comparisons"][0]["reported"][0])
+        self.assertNotIn("compared", report["comparisons"][0]["reported"][0])
+        required = dict(key, **question)
+        actual = [dict(key, **value)]
+        self.assertEqual(ch.compare_cases([required], actual, [dict(key, **claim, report_mode="value_only")]),
+                         [dict(code="MISSING_FIELD", case_id="sum", field="reported.passed")])
+        required["report_mode"] = "value_only"
+        self.assertFalse(ch.compare_cases([required], actual, [dict(key, **value)]))
+        self.assertEqual(ch.compare_cases([required], actual, [dict(key, **value, passed=True)]),
+                         [dict(code="WRONG_COMPARISON", case_id="sum", field="reported.passed")])
+        # Still check a judgment if supplied, and always check the value against the observation.
+        self.assertEqual(ch.compare_cases([required], actual, [dict(key, **claim, passed=True)]),
+                         [dict(code="WRONG_COMPARISON", case_id="sum", field="reported.passed")])
+        self.assertEqual(ch.compare_cases([required], actual, [dict(key, args=value["args"], value=42, compared=42)]),
+                         [dict(code="CHANGED_OUTPUT", case_id="sum", field="reported.value")])
+
     def test_embedded_identity_cannot_override_planned_run(self):
         slot = ch.transfer("result", "business_evidence")
         self.begin([slot])

@@ -76,6 +76,7 @@ _ROUTE = dict(transfer_id=_TEXT, channel={"enum": list(ROUTES)},
               check_id=_optional(_TEXT), case_id=_optional(_TEXT),
               call_id=_optional(_TEXT), delivery_id=_optional(_TEXT))
 _HANDOFF = _object(**_ROUTE, plan_sha256=_HASH, payload=_OBJECT)
+_COMPARISON = dict(observation_id=_TEXT, report_id=_TEXT, args={}, expected={})
 _ENDPOINTS = {"channel_sent", "channel_received", "channel_available"}
 _REPLIES = {"agent_reply": "assignment", "observation": "check_request",
             "findings": "check_request", "confirmation": "draft"}
@@ -105,7 +106,8 @@ _EVENTS = {
     "reconciliation": ("observation", "reconciler", _object(report=_OBJECT)),
     "channel_plan": ("contract", "operator", _object(
         transfers=_array(_object(**_ROUTE, required=_OBJECT), 1),
-        comparisons=_array(_object(observation_id=_TEXT, report_id=_TEXT, args={}, expected={})),
+        comparisons=_array(_either(_object(**_COMPARISON),
+                                   _object(**_COMPARISON, report_mode=_constant("value_only")))),
         actions=_array(_object(permission_id=_TEXT, action_id=_TEXT)),
         links=_array(_object(from_id=_TEXT, from_field=_TEXT, to_id=_TEXT, to_field=_TEXT)))),
     **{event: ("observation", None, _HANDOFF) for event in sorted(_ENDPOINTS)},

@@ -1006,26 +1006,56 @@
             "comparisons": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {
-                  "observation_id": {
-                    "type": "string",
-                    "pattern": "\\S"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {}
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected"
+                    ],
+                    "additionalProperties": false
                   },
-                  "report_id": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "args": {},
-                  "expected": {}
-                },
-                "required": [
-                  "observation_id",
-                  "report_id",
-                  "args",
-                  "expected"
-                ],
-                "additionalProperties": false
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {},
+                      "report_mode": {
+                        "const": "value_only"
+                      }
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected",
+                      "report_mode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               },
               "minItems": 0
             },
@@ -1682,26 +1712,56 @@
             "comparisons": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {
-                  "observation_id": {
-                    "type": "string",
-                    "pattern": "\\S"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {}
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected"
+                    ],
+                    "additionalProperties": false
                   },
-                  "report_id": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "args": {},
-                  "expected": {}
-                },
-                "required": [
-                  "observation_id",
-                  "report_id",
-                  "args",
-                  "expected"
-                ],
-                "additionalProperties": false
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {},
+                      "report_mode": {
+                        "const": "value_only"
+                      }
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected",
+                      "report_mode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               },
               "minItems": 0
             },

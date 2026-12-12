@@ -19,6 +19,8 @@ def compare_cases(required, observed, reported):
     """Check one exact-value test set. Each row needs an explicit case ID.
 
     required is the original question list, independent of the test runner.
+    Only this list can specify value_only, where the checker supplies a
+    value for M to compare and owes no separate pass/fail statement.
     observed comes from the execution source. reported comes from the checker.
     Missing information stays visible even if two wrong values agree.
     """
@@ -84,15 +86,21 @@ def compare_cases(required, observed, reported):
                     compare(key, actual, field, claim, field, "WRONG_SOURCE", "reported." + field)
             compare(key, actual, "args", claim, "args", "REPORTED_INPUT", "reported.args")
             compare(key, actual, "value", claim, "value", "CHANGED_OUTPUT", "reported.value")
-        if claim:
-            compare(key, claim, "value", claim, "compared", "CHANGED_COMPARISON", "reported.compared")
-            if "passed" not in claim:
+        if claim and wanted:
+            value_only = wanted.get("report_mode") == "value_only"
+            if not value_only or "compared" in claim:
+                compare(key, claim, "value", claim, "compared", "CHANGED_COMPARISON", "reported.compared")
+            elif "value" not in claim:
+                issue("MISSING_FIELD", key, "reported.value")
+            if "passed" not in claim and not value_only:
                 issue("MISSING_FIELD", key, "reported.passed")
-            if wanted:
-                if "expected" not in wanted or "compared" not in claim:
-                    issue("MISSING_FIELD", key, "required.expected or reported.compared")
-                elif "passed" in claim and claim["passed"] is not (sha256_json(claim["compared"]) == sha256_json(wanted["expected"])):
-                    issue("WRONG_COMPARISON", key, "reported.passed")
+            # A value-only reporter owes no comparison. If it volunteers a
+            # verdict, check it without filling in any fields on its behalf.
+            field = "value" if value_only and "compared" not in claim else "compared"
+            if "expected" not in wanted or field not in claim:
+                issue("MISSING_FIELD", key, "required.expected or reported." + field)
+            elif "passed" in claim and claim["passed"] is not (sha256_json(claim[field]) == sha256_json(wanted["expected"])):
+                issue("WRONG_COMPARISON", key, "reported.passed")
     return issues
 
 
@@ -421,6 +429,8 @@ def _review_plan(filename, message, entries, issues, comparisons):
         oid, rid = rule["observation_id"], rule["report_id"]
         key = {k: slots[oid][k] for k in _CASE}
         required = dict(**key, args=rule["args"], expected=rule["expected"])
+        if "report_mode" in rule:
+            required["report_mode"] = rule["report_mode"]
         # IDs come from the observed envelope. A conflicting embedded ID must
         # remain visible. Never replace an observed argument with a planned one.
         def rows(tid):
@@ -448,7 +458,7 @@ _CASE_TEXT = {
                        "The checker recorded a different output from the execution source."),
     "CHANGED_COMPARISON": ("检查器拿来比较的值和它记录的输出不同。",
                            "The checker compared a different value from its recorded output."),
-    "WRONG_COMPARISON": ("按约定逐字核对，检查器上报的是非结论有误。",
+    "WRONG_COMPARISON": ("按约定比较后，结果和检查器的判断不一致。",
                          "The checker's answer disagrees with the exact comparison."),
     "REPORTED_INPUT": ("检查器记录的输入与执行端不同。", "The checker and runner recorded different inputs."),
     "WRONG_SOURCE": ("检查器引用的记录和这次调用对不上。", "The checker cited a different source or call."),
@@ -520,7 +530,7 @@ def render_channels(report, language, details=False):
 
     n, planned = len(report["findings"]), report["expected_transfers"]
     lines = [t(f"清单列了 {planned} 次交接，核对时发现 {n} 个问题。",
-               f"{planned} handoffs listed. {n} issues found."), report["generated_at"]]
+               f"Planned handoffs · {planned}   Issues found · {n}"), report["generated_at"]]
     for issue in report["findings"]:
         label = " · ".join(str(issue[k]) for k in ("task_id", "transfer_id", "case_id", "side") if issue.get(k))
         lines.append(" ".join(s for s in (label, issue[language], describe_changes(issue, language), issue["file"]) if s))
