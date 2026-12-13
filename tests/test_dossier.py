@@ -48,19 +48,22 @@ class DossierTests(unittest.TestCase):
 
     def check_links(self, index, out):
         self.assertEqual(read_json(out / "index.json"), index)
+        # Keep the caller's TEMP spelling when exercising the product. Compare resolved
+        # paths on both sides here because Windows may supply the same root as an 8.3 alias.
+        roots = tuple(p.resolve(strict=True) for p in (out, self.host, self.handoffs, self.operator) if p.is_dir())
         paths = set()
         for page in out.rglob("README.md"):
             for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
                 path = (page.parent / unquote(link)).resolve()
                 self.assertTrue(path.is_file(), path)
-                self.assertTrue(any(path.is_relative_to(p) for p in (out, self.host, self.handoffs, self.operator)))
+                self.assertTrue(any(path.is_relative_to(root) for root in roots), (path, roots))
                 paths.add(path)
         refs = list((index["channels"] or {}).get("records", []))
         refs += [attachment for ref in refs for attachment in ref["attachments"]]
         for module in index["modules"]:
             for task in module["tasks"]:
                 for node in [task, *task["runs"]]:
-                    self.assertIn(out / node["directory"] / "README.md", paths)
+                    self.assertIn(out.resolve(strict=True) / node["directory"] / "README.md", paths)
                     self.assertEqual([key[:2] for key in node["sections"]], [f"{i:02}" for i in range(9)])
                     refs.extend(files(node))
         for ref in refs:
