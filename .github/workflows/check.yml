@@ -3,6 +3,29 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  casebook:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: '22.16.0'
+          - os: windows-latest
+            node: '24.14.0'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Grade V3.1 and reject invalid submissions
+        run: python -I -B -X utf8 casebook/v3.1/check.py
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Follow adjacent integers through JSON and display
+        run: python -I -B -X utf8 casebook/cases/integer-handoff/check.py
   acceptance:
     strategy:
       fail-fast: false
@@ -22,6 +45,8 @@ jobs:
         run: python -I -m testlab check --candidate experiments/ledger/candidate_fixed.py --contract contracts/ledger-v1.json --output runs/installed
       - name: Installed product repair and actual export
         run: python -I -m yanji demo --output runs/product-demo
+      - name: Compare two contracts on one decimal input
+        run: python -I -B -X utf8 casebook/cases/decimal-ingress/run.py --output runs/decimal
       - name: Two reservations for one ticket with the installed language tools
         run: python -I scripts/try_tickets.py --output runs/tickets
       - name: Controlled experiments and authorized revision from installed product
