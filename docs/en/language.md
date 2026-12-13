@@ -33,7 +33,11 @@ Every run number must appear exactly once, individually or within a range. A [se
 
 You ask Yanji to prevent overselling. Two people try to book the last ticket. **If neither gets it, should the check pass?**
 
-`yanji-language` turns your choice into a requirement and shows how the rules apply to three examples. After you run the checks, it reads Yanji’s records to explain how many tickets were reserved and which requirements failed. Both languages use the same records.
+`yanji-language` turns your choice into a requirement and shows how the rules apply to three examples. After the checks, it shows the count Yanji received and which requirements passed or failed. Both languages use the same records.
+
+**The reported count can be wrong.** A check may report one reservation even if the database contains two successful orders for one ticket each. Yanji may pass the run based on that count. The report points you to the contract, received results, verdict and any listed attachments for that run. It does not query the database again. Compare the [handoff records](channels.md) if the two ends disagree. You can inspect the originals even when both ends report one.
+
+One successful order satisfies both “exactly one” and “at most one.” The report tells you which rule the contract used. The database also records the remaining stock. That reading gets no separate verdict unless the contract calls for one.
 
 ## Try the full example
 
@@ -48,8 +52,8 @@ The script selects “One person must get the ticket,” confirms the draft and 
 | Inside `ticket-review/` | What to look for |
 | --- | --- |
 | `en/question.txt`, `en/preview.txt` | The question, the scripted choice and the expected outcomes for three scenarios. |
-| `en/before.txt` | One ticket remained. Both orders succeeded and reserved two tickets in total. The check failed. |
-| `en/after.txt` | One order succeeded and reserved one ticket. This run passed. |
+| `en/before.txt` | The checker reported two successful orders for two tickets in total with only one available. The run failed. |
+| `en/after.txt` | The checker reported one successful order for one ticket. The run passed. |
 | `zh/` | Reports in Chinese for the same two runs, with the same filenames. |
 | `agreement/` | The draft, confirmation and contract. |
 | `host/tickets/` | The programs, SQLite databases, check results and delivery history. |
@@ -86,7 +90,7 @@ yanji --store ticket-host init --task tickets --contract ticket-agreement/contra
 yanji --store ticket-host verify --task tickets --human --lang en
 ```
 
-Three checks pass and two fail. The program reserved two tickets when only one was available. Both orders succeeded when the rules required exactly one. `verify` exits with code `2`. Replace `ATTEMPT_ID` with the attempt ID in the report. It’s the folder name starting with `attempt-` under `ticket-host/tickets/attempts/`.
+Three checks pass and two fail. The checker reports two tickets reserved when only one was available and two successful orders when the rules required exactly one. `verify` exits with code `2`. Replace `ATTEMPT_ID` with the attempt ID in the report. It’s the folder name starting with `attempt-` under `ticket-host/tickets/attempts/`.
 
 ```console
 yanji-language report --lang en --agreement ticket-agreement --store ticket-host --task tickets --attempt ATTEMPT_ID --details

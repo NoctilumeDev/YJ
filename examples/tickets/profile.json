@@ -118,7 +118,7 @@
     },
     "sale.reserved": {
       "label": {
-        "zh": "实际订出",
+        "zh": "订票数量",
         "en": "Tickets reserved"
       },
       "unit": {

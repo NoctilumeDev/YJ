@@ -1,0 +1,679 @@
+"""Build a separate, read-only guide to existing Yanji records."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+from urllib.parse import quote
+
+from veritrail.canonical import sha256_bytes, sha256_json
+from veritrail.errors import VeriTrailError
+from veritrail.jsonio import read_stable_bytes
+
+from . import json_values
+from .artifacts import _file_hash, _name, checked_path, paths_overlap
+from .message_io import technical_review
+from .reconcile import reconcile
+from .store import _task_id
+
+
+_SECTIONS = {
+    "00-index": ("记录清单与任务历史", "Inventory and history"),
+    "01-contract": ("任务要求与修订申请", "Requirements and proposed changes"),
+    "02-agent-execution": ("执行与助手回复", "Execution and agent replies"),
+    "03-original-observations": ("实际输入、输出与原始观察", "Recorded inputs, outputs and observations"),
+    "04-checker": ("检查工具与检查结果", "Checkers and their results"),
+    "05-verdict": ("验迹（M）原始判定与接收方记录", "Original Yanji (M) verdict and recipient records"),
+    "06-reconciliation": ("本次对账", "Reconciliation for this index"),
+    "07-human-decision-authorization": ("人工答复、授权与交付决定", "Human answers, permissions and delivery decisions"),
+    "08-delivery": ("交付请求、导出结果与收据", "Delivery requests, export outcomes and receipts"),
+}
+_RUNS = {"attempts": ("attempt", "attempt_id"), "agent_runs": ("agent", "agent_id"),
+         "deliveries": ("delivery", "delivery_id")}
+_CHANNEL_SECTIONS = {
+    1: {"intent", "draft_preview", "requirements"},
+    2: {"assignment", "tool_request", "dispatch", "tool_result", "tool_reply", "tool_history", "claim", "agent_report"},
+    3: {"execution", "business_evidence", "original"},
+    4: {"check_request", "checker_findings"},
+    5: {"verdict", "verdict_report", "verdict_explanation"},
+    6: {"differences", "difference_explanation"},
+    7: {"confirmation", "execution_permission", "delivery_permission"},
+    8: {"delivery", "readback"},
+}
+_FOLDERS = {"attempts": "attempts", "agent-runs": "agent_runs", "deliveries": "deliveries"}
+_TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities"}
+_ERRORS = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, VeriTrailError)
+
+
+def _relative(path, root):
+    return Path(os.path.relpath(path, root)).as_posix()
+
+
+def _write(path, raw):
+    with checked_path(path, exists=False).open("xb") as file:
+        file.write(raw)
+
+
+def _json(value):
+    return (json_values.dumps(value, indent=2) + "\n").encode("utf-8")
+
+
+def _files(root, issues):
+    """Walk only the task's record folders. Never use a path from an event or receipt."""
+    def walk(folder):
+        for child in sorted(checked_path(folder).iterdir()):
+            if folder == root and child.name not in _TASK_FILES and child.name not in _FOLDERS:
+                continue
+            try:
+                _name(child.name)
+                path = checked_path(child)
+                if path.parent != folder:
+                    raise ValueError
+                if path.is_dir():
+                    yield from walk(path)
+                else:
+                    yield path, _file_hash(path)[0]
+            except _ERRORS:
+                issues.append(_omitted(child.relative_to(root).as_posix(), root.name))
+
+    yield from walk(root)
+
+
+def _omitted(file, task_id):
+    return {"code": "DOSSIER_OMITTED", "task_id": task_id, "file": file,
+            "zh": "这条路径不安全、无法读取或已变动，未提供链接。",
+            "en": "This path was unsafe, unreadable or changed. Its link was omitted."}
+
+
+def _category(kind, name):
+    """Return the record family and, where useful, a field to locate in the original."""
+    if kind == "task":
+        if re.fullmatch(r"contracts/[0-9]{4,}\.json", name):
+            return 1, "id"
+        if name.startswith(("contracts/", "revision-proposals/")):
+            return 1, None
+        if name.startswith("authorities/"):
+            return 4, None
+        if name.startswith("revision-records/"):
+            return 7, "authorization"
+        return 0, "data" if name.startswith("events/") else None
+    if kind == "agent":
+        return 2, None
+    if name in ("source/acceptance-report.json", "acceptance/acceptance-report.json"):
+        return 5, "verdict"
+    if name in ("received.json", "result.json"):
+        return 5, "m_verdict"
+    if name.startswith(("acceptance/", "source/", "messages/verdict", "messages/received")):
+        return 5, None
+    if kind == "delivery":
+        return 8, {"outcome.json": "published", "request.json": "object_id"}.get(name)
+    if name in ("contract.json", "messages/requirements.json"):
+        return 1, "id" if name == "contract.json" else None
+    if name == "request.json":
+        return 0, "candidate_sha256"
+    if name.startswith("checks/") and not name.endswith(("/result.json", "/response.json")):
+        return 3, None
+    if name.startswith(("checks/", "messages/", "tool-sources/")) or name in ("observations.json", "selection.json"):
+        return 4, None
+    if name == "receipt.json":
+        return 5, "m_verdict"
+    return (2 if name.startswith("candidate/") else 0), None
+
+
+def _record(node, path, name, digest, output, task_id):
+    number, field = _category(node.get("kind", "task"), name)
+    ref = {"path": _relative(path, output), "sha256": digest, "name": name}
+    if field:
+        raw = read_stable_bytes(path, label=name, max_bytes=32 * 1024 * 1024)
+        if sha256_bytes(raw) != digest:
+            raise ValueError
+        try:
+            doc = json_values.legacy_object(raw)
+        except _ERRORS:
+            doc = {}  # A damaged original can still be opened and compared byte for byte.
+        if field in doc:
+            ref["pointer"] = "/" + field
+        if field == "id" and doc.get("id"):
+            if "kind" not in node:
+                ref["contract_sha256"] = sha256_json(doc)
+            elif sha256_json(doc) == node.get("contract_sha256"):
+                node["object_id"] = doc["id"]
+        if (field == "object_id" and doc.get("task_id") == task_id
+                and doc.get("delivery_id") == node["run_id"]
+                and doc.get("contract_sha256") == node.get("contract_sha256")):
+            node["object_id"] = doc.get("object_id")
+        if field == "data":
+            kind = doc.get("kind")
+            if kind in ("ANSWER_RECORDED", "REVISION_AUTHORIZED"):
+                number = 7
+            elif isinstance(kind, str) and kind.startswith("DELIVERY_"):
+                number = 8
+    node["sections"][tuple(_SECTIONS)[number]].append(ref)
+
+
+def _sections():
+    return {key: [] for key in _SECTIONS}
+
+
+def _task(task, directory, output, findings):
+    page = output / directory
+    page.mkdir()
+    node = {"task_id": task.name, "directory": directory, "runs": [], "sections": _sections()}
+    runs = {}
+    # This reader has no task lock. Do not join a handoff to a run if the
+    # reviewed files differ from those linked below.
+    before = dict(_files(task, []))
+    try:
+        report = reconcile(task.parent, task.name)
+    except _ERRORS:
+        findings.append({"code": "DOSSIER_REVIEW_UNAVAILABLE", "file": ".", "task_id": task.name,
+                         "zh": "未能完成对账。下方只列出能读取的原件。",
+                         "en": "Reconciliation could not finish. Only readable originals are listed."})
+    else:
+        node["state"] = report["state"]
+        findings.extend({**item, "task_id": task.name} for item in report["findings"])
+        raw = _json(technical_review(report))
+        _write(page / "reconciliation.json", raw)
+        review = {"path": directory + "/reconciliation.json", "sha256": sha256_bytes(raw),
+                  "name": "reconciliation.json", "generated": True}
+        node["sections"]["06-reconciliation"].append({**review, "pointer": "/findings"})
+        for group, (kind, key) in _RUNS.items():
+            for i, row in enumerate(report[group]):
+                run = {"kind": kind, "run_id": row[key], "sections": _sections()}
+                run.update({k: row[k] for k in ("source_verdict", "received_verdict", "execution_status",
+                            "includes_diagnosis", "action", "process_status", "status", "published",
+                            "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256") if k in row})
+                request = row.get("request") or {}
+                if request.get("task_id") == task.name and request.get("attempt_id") == row[key]:
+                    run.update({k: request[k] for k in ("contract_sha256", "candidate_sha256", "created_at")
+                                if k in request})
+                run["sections"]["06-reconciliation"].append({**review, "pointer": f"/{group}/{i}"})
+                runs[group, row[key]] = run
+                node["runs"].append(run)
+
+    after = dict(_files(task, findings))
+    if before != after:
+        node["changed_during_indexing"] = True
+        findings.append({"code": "DOSSIER_CHANGED", "file": ".", "task_id": task.name,
+                         "zh": "生成索引期间原件发生变动。对账结果可能已过时，未关联交接记录。请重新生成索引。",
+                         "en": "Records changed during indexing. Reconciliation may be stale. "
+                               "Handoffs were left separate. Build a new index."})
+    for path, digest in after.items():
+        relative = path.relative_to(task)
+        parts = relative.parts
+        target = node
+        if parts[0] in _FOLDERS and len(parts) > 2:
+            group = _FOLDERS[parts[0]]
+            key = group, parts[1]
+            if key not in runs:
+                runs[key] = {"kind": _RUNS[group][0], "run_id": parts[1], "sections": _sections()}
+                node["runs"].append(runs[key])
+            target = runs[key]
+            parts = parts[2:]
+        try:
+            _record(target, path, "/".join(parts), digest, output, task.name)
+        except _ERRORS:
+            findings.append(_omitted(relative.as_posix(), task.name))
+
+    for i, run in enumerate(node["runs"], 1):
+        run["directory"] = directory + f"/R{i:03d}"
+        (output / run["directory"]).mkdir()
+    return node
+
+
+def _operator_records(task, paths, output, findings):
+    """Link explicitly selected originals. Never open destinations or grant permissions."""
+    from .exchange import validate
+
+    owner = task["task_id"]
+    contracts = {ref["contract_sha256"] for ref in task["sections"]["01-contract"] if "contract_sha256" in ref}
+    attempts = [run for run in task["runs"] if run["kind"] == "attempt" and run.get("object_id")
+                and run.get("attempt_id") == run["run_id"] and run.get("contract_sha256") in contracts]
+    drafts, entries, seen = {}, [], set()
+
+    def unmatched(ref):
+        task["sections"]["00-index"].append({**ref, "matched": False})
+        findings.append({"code": "DOSSIER_UNMATCHED", "task_id": owner, "file": ref["name"],
+                         "zh": "这份原件的格式或关联信息对不上。已在任务清单中单列，请核实。",
+                         "en": "The format or references did not match. Check the separate entry in the task inventory."})
+
+    for file in paths:
+        try:
+            _name(file.name)
+            path = checked_path(file)
+            if path in seen:
+                continue
+            raw = read_stable_bytes(path, label="operator record", max_bytes=32 * 1024 * 1024)
+            ref = {"origin": "operator", "name": path.name, "path": _relative(path, output),
+                   "sha256": sha256_bytes(raw)}
+            seen.add(path)
+        except _ERRORS:
+            findings.append(_omitted(file.name, owner))
+            continue
+        try:
+            doc = json_values.legacy_object(raw)
+            if (task.get("changed_during_indexing") or doc.get("task_id") != owner
+                    or doc.get("contract_sha256") not in contracts):
+                raise ValueError
+            if doc.get("event") == "draft":
+                validate(doc, event="draft")
+                drafts[doc["sha256"]] = doc
+            entries.append((ref, doc))
+        except _ERRORS:
+            unmatched(ref)
+
+    # A confirmation can precede its draft on the command line.
+    for ref, doc in entries:
+        digest = doc["contract_sha256"]
+        ref["contract_sha256"] = digest
+        runs = [run for run in attempts if run["contract_sha256"] == digest]
+        try:
+            if doc.get("event") in ("draft", "confirmation"):
+                draft = doc["event"] == "draft"
+                if not draft:
+                    validate(doc, event="confirmation", parent=drafts[doc["reply_to"]])
+                ref.update(role=doc["event"], pointer="/data/intent" if draft else "/data/decision",
+                           draft_sha256=doc["sha256"] if draft else doc["reply_to"])
+                runs = [run for run in runs if run["object_id"] == doc["object_id"]
+                        and (doc["version"] is None or doc["version"] == run.get("candidate_sha256"))]
+            elif doc.get("action") in ("check", "repair"):
+                # These files name a contract and sometimes a prior attempt, never the next run.
+                previous = doc["previous_attempt"]
+                if (set(doc) != {"task_id", "contract_sha256", "action", "decision", "previous_attempt",
+                                 "issued_at", "scope"} or doc["decision"] != "allow"
+                        or not all(isinstance(doc[k], str) and doc[k].strip() for k in ("issued_at", "scope"))
+                        or (doc["action"] == "check" and previous is not None)
+                        or (doc["action"] == "repair" and not any(r["run_id"] == previous for r in runs))):
+                    raise ValueError
+                ref.update(role=doc["action"] + "_permission", pointer="/decision", previous_attempt=previous)
+                runs = []
+            else:
+                runs = [run for run in runs if run["run_id"] == doc.get("attempt_id")
+                        and run.get("candidate_sha256") == doc.get("candidate_sha256")]
+                if (len(runs) != 1 or doc.get("action") != "local_export"
+                        or doc.get("decision") not in ("export", "hold", "decline")
+                        or not re.fullmatch("[0-9a-f]{64}", doc["candidate_sha256"])
+                        or set(doc) - {"task_id", "contract_sha256", "attempt_id", "candidate_sha256", "action",
+                                       "destination", "decision", "recorded_at", "reason"}
+                        or not all(isinstance(doc[k], str) and doc[k].strip() for k in ("recorded_at", "destination"))):
+                    raise ValueError
+                ref.update(role="delivery_decision", pointer="/decision", decision=doc["decision"],
+                           attempt_id=doc["attempt_id"], candidate_sha256=doc["candidate_sha256"])
+        except _ERRORS:
+            unmatched(ref)
+            continue
+        section = "01-contract" if ref["role"] == "draft" else "07-human-decision-authorization"
+        for node in [task, *runs]:
+            node["sections"][section].append(ref)
+    for run in attempts:
+        if len(set(_choices(run))) > 1:
+            findings.append({"code": "DOSSIER_DECISIONS", "task_id": owner, "run_id": run["run_id"],
+                             "file": run["run_id"], "zh": "同一轮有不同的交付决定，请查看各份原件。",
+                             "en": "Delivery decisions differ for this run. Check each original."})
+
+
+def _choices(run):
+    return [ref["decision"] for ref in run["sections"]["07-human-decision-authorization"]
+            if ref.get("role") == "delivery_decision" and ref.get("origin") == "operator"]
+
+
+def _match(row, run, findings):
+    """Matching coordinates locate records. They cannot authenticate a writer or a claim."""
+    expected = {"object_id": run.get("object_id"), "version": run.get("candidate_sha256"),
+                "contract_sha256": run.get("contract_sha256")}
+    if run["kind"] == "delivery" and row.get("delivery_id") is not None:
+        expected["delivery_id"] = run["run_id"]
+    wrong = [k for k, value in expected.items() if not isinstance(value, str) or not value or value != row.get(k)]
+    if wrong:
+        findings.append({"code": "DOSSIER_COORDINATES", "file": row["name"], "fields": wrong,
+                         "task_id": row["task_id"], "run_id": row["run_id"],
+                         "zh": "任务和轮次编号相同，但有些标识缺失或不同，未关联原件。",
+                         "en": "Task and run IDs match, but other identifiers differ or are missing. "
+                               "The record is listed separately."})
+        return
+    row["matched_run"] = run["directory"]
+    number = next((n for n, channels in _CHANNEL_SECTIONS.items() if row["channel"] in channels), 0)
+    pointer = "/data/transfers" if row["side"] == "plan" else "/data/payload"
+    run["sections"][tuple(_SECTIONS)[number]].append({**row, "origin": "channels", "pointer": pointer})
+
+
+def _attachments(doc, parent, output, row, findings):
+    """Only link ordinary files alongside the writer's record with matching byte hashes."""
+    refs = []
+    for item in doc["evidence"]:
+        name = item["path"]
+        try:
+            _name(name)
+            path = checked_path(parent / name)
+            if path.parent != parent or name.casefold() == "record.json" or _file_hash(path)[0] != item["sha256"]:
+                raise ValueError
+            refs.append({"path": _relative(path, output), "name": name, "sha256": item["sha256"]})
+        except _ERRORS:
+            findings.append(_omitted(row["path"].rpartition("/")[0] + "/" + name, row["task_id"]))
+    return refs
+
+
+def _handoffs(root, output, modules, pins, store):
+    from .channels import review_channels
+    from .check_channels import check_inventories, match_check_files
+
+    tasks = {task["task_id"]: task for module in modules for task in module["tasks"]}
+    runs = {(task_id, run["run_id"]): run for task_id, task in tasks.items() if not task.get("changed_during_indexing")
+            for run in task["runs"] if run["kind"] in ("attempt", "delivery")}
+    report = review_channels(root, pins=pins)
+    records = []
+    findings = list(report["findings"])
+
+    def original(relative, digest):
+        for part in relative.split("/"):
+            _name(part)
+        path = checked_path(root / relative)
+        if not path.is_relative_to(root):
+            raise ValueError
+        raw = read_stable_bytes(path, label="handoff", max_bytes=32 * 1024 * 1024)
+        if sha256_bytes(raw) != digest:
+            raise ValueError
+        return path, raw
+
+    # The file has an identity even when the message cannot establish its own scope.
+    unverified = []
+    for issue in report["findings"]:
+        if issue["code"] == "PRECISION_LOSS":
+            name = issue["file"]
+            try:
+                path, _ = original(name, issue["file_sha256"])
+                unverified.append({"name": name, "path": _relative(path, output),
+                                   "sha256": issue["file_sha256"], "field": issue["field"]})
+            except _ERRORS:
+                findings.append(_omitted(name, None))
+    for row in report["records"]:
+        relative = row["path"]
+        try:
+            path, raw = original(relative, row["sha256"])
+            doc = json_values.loads(raw)
+        except _ERRORS:
+            findings.append(_omitted(relative, row["task_id"]))
+            continue
+        ref = {**row, "name": relative, "path": _relative(path, output),
+               "task_id_in_selection": row["task_id"] in tasks,
+               "attachments": _attachments(doc, path.parent, output, row, findings)}
+        run = runs.get((row["task_id"], row["run_id"]))
+        if run is not None:
+            _match(ref, run, findings)
+        records.append(ref)
+    inventories = []
+    for task_id in tasks:
+        ids = {run for owner, run in runs if owner == task_id and runs[owner, run]["kind"] == "attempt"}
+        summaries, gaps = check_inventories(store / task_id, task_id, ids, records)
+        findings.extend(gaps)
+        for item in summaries:
+            run = runs[task_id, item["run_id"]]
+            run["contract_inventory"] = item
+            originals = tasks[task_id]["sections"]["01-contract"]
+            for ref in originals:
+                if ref["name"] == item["contract_file"] and item.get("contract_sha256"):
+                    run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
+            inventories.append(item)
+        findings.extend(match_check_files(store / task_id, task_id, ids, records))
+    if unverified:
+        report["unverified"] = unverified
+    return {**report, "records": records, "findings": findings, "pins": list(pins),
+            "contract_inventories": inventories}
+
+
+def _text(value):
+    """Keep labels, filenames and findings from becoming Markdown links or headings."""
+    text = json.dumps(str(value), ensure_ascii=False)[1:-1]
+    return re.sub(r"([\\\x60*[\]<>!#|])", r"\\\1", text)
+
+
+def _pages(index, output, lang):
+    def say(zh, en):
+        return en if lang == "en" else zh
+
+    def save(folder, lines):
+        _write(output / folder / "README.md", ("\n".join(lines) + "\n").encode("utf-8"))
+
+    def link(label, target, folder=""):
+        path = _relative(output / target, output / folder)
+        return f"[{_text(label)}]({quote(path)})"
+
+    decisions = {"hold": say("暂缓交付", "Hold delivery"), "decline": say("拒绝交付", "Decline delivery"),
+                 "export": say("允许本机导出", "Allow local export")}
+
+    def record(ref, folder=""):
+        line = "- " + link(ref["name"], ref["path"], folder)
+        if ref.get("origin") == "channels":
+            line += " · " + say("交接记录", "Handoff") + " · " + handoff(ref)
+        if ref.get("origin") == "operator":
+            labels = {"draft": say("原始需求与合同草案", "Request and draft contract"),
+                      "confirmation": say("确认草案", "Draft confirmation"),
+                      "check_permission": say("检查授权", "Permission to check"),
+                      "repair_permission": say("返工授权，所指的上一轮", "Permission to repair after"),
+                      "delivery_decision": decisions.get(ref.get("decision"))}
+            line += " · " + labels.get(ref.get("role"), say("未关联，请核实", "Unmatched, please check"))
+            if ref.get("previous_attempt") or ref.get("attempt_id"):
+                line += " · " + _text(ref.get("previous_attempt") or ref["attempt_id"])
+        if ref.get("pointer"):
+            line += " · " + ref["pointer"]
+        for item in ref.get("attachments", []):
+            line += " · " + say("附件 ", "Attachment ") + link(item["name"], item["path"], folder)
+        return line
+
+    def handoff(ref):
+        side = {"plan": say("清单", "Plan"), "sent": say("发送端", "Sent"),
+                "received": say("接收端", "Received"), "available": say("可供查看", "Available to read")}
+        fields = ("channel", "source", "transfer_id", "check_id", "case_id", "call_id", "delivery_id")
+        return " · ".join([side[ref["side"]], *[_text(ref[k]) for k in fields if ref.get(k)]])
+
+    def summary(run):
+        unknown = say("未知", "unknown")
+        if run["kind"] == "agent":
+            return say("助手命令", "Agent command") + " " + _text(run.get("process_status") or unknown) + \
+                say("，助手回复 ", ", reply ") + _text(run.get("action") or unknown)
+        original = _text(run.get("source_verdict") or unknown)
+        received = _text(run.get("received_verdict") or unknown)
+        verdicts = say(f"M 原始判定 {original}，接收方记录 {received}。",
+                       f"M reported {original}. The recipient recorded {received}.")
+        if run["kind"] == "delivery":
+            exported = {True: say("记录显示已导出。", "The record says files were exported."),
+                        False: say("记录显示未导出。", "The record says no files were exported.")}
+            status = _text(run.get("status") or unknown)
+            return verdicts + " " + status + " · " + exported.get(run.get("published"), say("是否导出未知。", "Export unknown."))
+        execution = _text(run.get("execution_status") or unknown)
+        note = say(" 本轮包含排查，不能据此确认已修复。", " A diagnosis here cannot establish a fix.") \
+            if run.get("includes_diagnosis") else ""
+        choices = list(dict.fromkeys(decisions[c] for c in _choices(run)))
+        decision = (say(" 交付决定 · ", " Recorded delivery decision · ") + " / ".join(choices)
+                    if choices else say(" 没有找到与本轮对应的交付决定。", " No delivery decision linked to this run."))
+        return say(f"执行状态 {execution}。", f"Execution {execution}. ") + verdicts + note + decision
+
+    def details(node):
+        lines = []
+        for key, refs in node["sections"].items():
+            lines.extend(["", "## " + key[:2] + " " + say(*_SECTIONS[key]), ""])
+            sources = [ref for ref in refs if ref["name"].startswith("tool-sources/")]
+            lines.extend(record(ref, node["directory"]) for ref in refs if not ref["name"].startswith("tool-sources/"))
+            if sources:
+                lines.extend(["", "<details><summary>" + say("查看工具源码", "View tool sources") + "</summary>", ""])
+                lines.extend(record(ref, node["directory"]) for ref in sources)
+                lines.extend(["", "</details>"])
+            if not refs:
+                lines.append(say("此处没有可链接的记录。", "No records to link here."))
+        return lines
+
+    def issues(items):
+        from .channels import describe_changes
+        fields = ("transfer_id", "case_id", "side", "field")
+        return ["- " + " · ".join(_text(value) for value in
+                (item.get("task_id") or say("全局", "All tasks"), item[lang], describe_changes(item, lang), item["code"],
+                 *(item[k] for k in fields if item.get(k)), item["file"]) if value) for item in items]
+
+    parent = say("[返回上一级](../README.md)", "[Up one level](../README.md)")
+    limits = say("卷宗只列出选中的本机记录，未核实签发人或导出目录。修订授权只适用于相应的修改。"
+                 "没有链接的决定仍属未知。要确认是否导出，请看交付记录。",
+                 "This index covers selected local records. It did not verify who issued them or inspect export folders. "
+                 "Revision approvals cover only those changes. An unlinked decision remains unknown. "
+                 "Check delivery records to see whether files were exported.")
+    findings = index["findings"]
+    root = ["# " + say("项目 ", "Project ") + _text(index["project"]), "",
+            (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
+             if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records.")),
+            "", limits, "",
+            say("生成时间 ", "Generated at ") + index["generated_at"], "",
+            say("[机器索引](index.json) 列出相对路径和文件的 SHA-256。链接后的斜杠路径指向 JSON 中的具体位置。",
+                "The [machine index](index.json) lists relative paths and file SHA-256 hashes. "
+                "A slash path after a link points to a field inside the JSON file."), ""]
+    if index["channels"] is None:
+        root.append(say("这次没有指定交接目录。", "No handoff folder was selected."))
+    else:
+        root.append(say("[交接记录](handoffs/README.md) 可能包含其他任务。仅当任务、轮次、对象、版本和合同摘要都相符时才在该轮列出。",
+                        "[Handoffs](handoffs/README.md) may include other tasks. Links on a run require matching "
+                        "task, run, object, version and contract digest."))
+        if not index["channels"]["pins"]:
+            root.append(say("**未提供独立保存的清单摘要，无法确认交接清单是否完整。**",
+                            "**No independent plan digest was supplied. The list of handoffs may be incomplete.**"))
+    root.extend(["", *issues(findings)])
+    for module in index["modules"]:
+        folder = module["directory"]
+        title = say("模块 ", "Module ") + module["module"]
+        root.extend(["", "## " + link(title, folder + "/README.md"), ""])
+        contents = ["# " + _text(title), "", parent, ""]
+        for task in module["tasks"]:
+            sub = task["directory"]
+            name = say("任务 ", "Task ") + task["task_id"]
+            contents.append("- " + link(name, sub + "/README.md", folder))
+            status = _text(task.get("state", {}).get("status") or say("未知", "unknown"))
+            saved = say("上次保存的状态 ", "Last saved state ") + status
+            root.append("- " + link(name, sub + "/README.md") + " · " + saved)
+            if not any(ref.get("role") == "draft" for ref in task["sections"]["01-contract"]):
+                root.append("  - " + say("没有找到对应的原始需求草案。", "No matching draft linked."))
+            task_issues = [f for f in findings if f.get("task_id") == task["task_id"] or
+                           (f["scope"] == "channels" and not f.get("task_id"))]
+            page = ["# " + _text(name), "", parent, "", saved, "", limits, "", *issues(task_issues), "",
+                    say("## 各次运行", "## Runs"), ""]
+            if not task["runs"]:
+                for lines in (page, root):
+                    lines.append("  - " + say("没有可列出的运行记录。", "No runs to show."))
+            for run in task["runs"]:
+                directory = run["directory"]
+                label = run["run_id"]
+                result = summary(run)
+                for lines, start, indent in ((page, sub, ""), (root, "", "  ")):
+                    lines.append(indent + "- " + link(label, directory + "/README.md", start) + " · " + result)
+                related = [f for f in task_issues if label in (f.get("agent_id"), f.get("delivery_id"),
+                           f.get("attempt_id"), f.get("run_id")) or
+                           (f["scope"] == "channels" and not f.get("run_id"))]
+                context = []
+                if index["channels"] is not None:
+                    context.append(link(say("另查交接两端", "Compare both ends"), "handoffs/README.md", directory))
+                    if not index["channels"]["pins"]:
+                        context.append(say("没有另存的清单摘要，无法确认清单是否改过。",
+                                           "No independent digest. Changes to the plan may go undetected."))
+                inventory = run.get("contract_inventory")
+                if inventory and inventory["required_checks"] is not None:
+                    size = len(inventory["required_checks"])
+                    context.append(say(f"原合同列了 {size} 项外部检查。以下只统计记录份数。",
+                                       f"The contract lists {size} external checks. The figures below count records only."))
+                    for route, counts in inventory["by_channel"].items():
+                        kind = say("请求", "Requests") if route == "check_request" else say("回复", "Replies")
+                        n, s, r = (sum(counts["counts"][k].values()) for k in ("planned", "sent", "received"))
+                        context.append(say(f"- {kind} · 清单 {n}，发出 {s}，收到 {r}",
+                                           f"- {kind} · planned {n}, sent {s}, received {r}"))
+                if run.get("created_at"):
+                    context.append(say("请求时间 ", "Requested at ") + _text(run["created_at"]))
+                if run["kind"] == "delivery" and run.get("attempt_id"):
+                    context.append(say("交付请求引用的验收轮次 ", "Check named in the delivery request ") + _text(run["attempt_id"]))
+                save(directory, ["# " + _text(label), "", parent, "", result, "", limits, "",
+                                 *context, "", *issues(related), *details(run)])
+            save(sub, page + details(task))
+        save(folder, contents)
+
+    if index["channels"] is not None:
+        from .channels import render_channels
+
+        channels = index["channels"]
+        (output / "handoffs").mkdir()
+        report = render_channels(channels, lang, details=True)
+        lines = [say("# 交接核对", "# Handoff review"), "", parent, "",
+                 *("    " + line for line in report.splitlines()), "",
+                 say("## 交接原件", "## Handoff records"), ""]
+        for row in channels["records"]:
+            label = _text(row["task_id"]) + " · " + _text(row["run_id"]) + " · " + handoff(row)
+            if not row["task_id_in_selection"]:
+                label += say(" · 未选中的任务", " · Task outside the selection")
+            if row.get("matched_run"):
+                label += " · " + link(say("查看对应轮次", "Open matching run"), row["matched_run"] + "/README.md", "handoffs")
+            lines.append(record(row, "handoffs") + " · " + label)
+        if channels.get("unverified"):
+            lines.extend(["", say("## 小数精度无法保留，原件归属待核实",
+                                  "## Decimal precision loss · unverified originals"), ""])
+            for ref in channels["unverified"]:
+                lines.append(record(ref, "handoffs") + " · " + _text(ref["field"]))
+        save("handoffs", lines)
+    save("", root)
+
+
+def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
+                  pins=(), lang: str = "en", operator_records=()) -> dict:
+    """Group selected task IDs by module. Only the new output directory is writable."""
+    if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
+        raise ValueError("Select tasks and use en or zh")
+    store = checked_path(store)
+    output = checked_path(output, exists=False)
+    if output.exists():
+        raise FileExistsError("Choose a new directory for the index")
+    pins = tuple(pins)
+    if pins and channels is None:
+        raise ValueError("Select a handoff directory for the plan digests")
+    if channels is not None:
+        channels = checked_path(channels)
+        if not channels.is_dir() or paths_overlap(store, channels):
+            raise ValueError("Select a separate handoff directory")
+    for root in (store, channels):
+        if root is not None:
+            if paths_overlap(root, output):
+                raise ValueError("The index must be outside the record directories")
+            _relative(root, output)  # Check volume compatibility before creating any files.
+    selected = {}
+    for owner, file in operator_records:
+        path = Path(file)
+        if owner not in tasks or path.suffix.lower() != ".json":
+            raise ValueError("Select a task and a JSON file for each operator record")
+        if Path(os.path.abspath(path)).is_relative_to(output):
+            raise ValueError("Choose an output directory outside the selected records")
+        selected.setdefault(owner, []).append(path)
+    grouped = {}
+    for task_id, module in tasks.items():
+        if not isinstance(module, str) or not module.strip():
+            raise ValueError("Provide a module name for every task")
+        task = checked_path(store / _task_id(task_id))
+        if task.parent != store or task.name != task_id or not task.is_dir() or not any(task.iterdir()):
+            raise ValueError("Task records not found")
+        grouped.setdefault(module, []).append(task)
+
+    output.mkdir(parents=True, exist_ok=False)
+    modules, findings = [], []
+    for i, label in enumerate(sorted(grouped), 1):
+        directory = f"M{i:03d}"
+        (output / directory).mkdir()
+        nodes = [_task(task, directory + f"/T{j:03d}", output, findings)
+                 for j, task in enumerate(sorted(grouped[label]), 1)]
+        for node in nodes:
+            if node["task_id"] in selected:
+                _operator_records(node, selected[node["task_id"]], output, findings)
+        modules.append({"module": label, "directory": directory, "tasks": nodes})
+    handoffs = _handoffs(channels, output, modules, pins, store) if channels is not None else None
+    result = {"schema_version": "yanji-dossier/1", "generated_at": datetime.now(timezone.utc).isoformat(),
+              "project": store.name, "modules": modules, "channels": handoffs,
+              "findings": [{**item, "scope": "task"} for item in findings] +
+                          [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
+              "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
+                         "matching-identifiers-only"]}
+    _pages(result, output, lang)
+    for item in result["findings"] + (handoffs or {}).get("findings", []):
+        item.pop("zh", None)
+    _write(output / "index.json", _json(result))
+    return result

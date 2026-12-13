@@ -1,0 +1,2 @@
+# Keep the original review receipts byte for byte.
+*-checked.json -text whitespace=cr-at-eol

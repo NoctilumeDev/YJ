@@ -867,6 +867,968 @@
           "additionalProperties": false
         }
       }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "contract"
+        },
+        "event": {
+          "const": "channel_plan"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "source": {
+          "const": "operator"
+        },
+        "reply_to": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "transfers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "transfer_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "channel": {
+                    "enum": [
+                      "intent",
+                      "draft_preview",
+                      "confirmation",
+                      "execution_permission",
+                      "delivery_permission",
+                      "requirements",
+                      "assignment",
+                      "tool_request",
+                      "dispatch",
+                      "tool_result",
+                      "tool_reply",
+                      "tool_history",
+                      "execution",
+                      "business_evidence",
+                      "check_request",
+                      "checker_findings",
+                      "claim",
+                      "verdict",
+                      "delivery",
+                      "readback",
+                      "original",
+                      "verdict_report",
+                      "differences",
+                      "verdict_explanation",
+                      "difference_explanation",
+                      "explanation",
+                      "agent_report"
+                    ]
+                  },
+                  "check_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "case_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "call_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delivery_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "required": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "transfer_id",
+                  "channel",
+                  "check_id",
+                  "case_id",
+                  "call_id",
+                  "delivery_id",
+                  "required"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {}
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {},
+                      "report_mode": {
+                        "const": "value_only"
+                      }
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected",
+                      "report_mode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 0
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "permission_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "action_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "permission_id",
+                  "action_id"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "from_field": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "to_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "to_field": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "from_id",
+                  "from_field",
+                  "to_id",
+                  "to_field"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "transfers",
+            "comparisons",
+            "actions",
+            "links"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "observation"
+        },
+        "event": {
+          "const": "channel_available"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "source": {
+          "enum": [
+            "agent",
+            "archive",
+            "checker",
+            "compiler",
+            "delivery",
+            "harness",
+            "host",
+            "observer",
+            "operator",
+            "provider",
+            "reconciler",
+            "sandbox",
+            "yanji"
+          ]
+        },
+        "reply_to": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "transfer_id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "channel": {
+              "enum": [
+                "intent",
+                "draft_preview",
+                "confirmation",
+                "execution_permission",
+                "delivery_permission",
+                "requirements",
+                "assignment",
+                "tool_request",
+                "dispatch",
+                "tool_result",
+                "tool_reply",
+                "tool_history",
+                "execution",
+                "business_evidence",
+                "check_request",
+                "checker_findings",
+                "claim",
+                "verdict",
+                "delivery",
+                "readback",
+                "original",
+                "verdict_report",
+                "differences",
+                "verdict_explanation",
+                "difference_explanation",
+                "explanation",
+                "agent_report"
+              ]
+            },
+            "check_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "case_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "call_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "transfer_id",
+            "channel",
+            "check_id",
+            "case_id",
+            "call_id",
+            "delivery_id",
+            "plan_sha256",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "observation"
+        },
+        "event": {
+          "const": "channel_received"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "source": {
+          "enum": [
+            "agent",
+            "archive",
+            "checker",
+            "compiler",
+            "delivery",
+            "harness",
+            "host",
+            "observer",
+            "operator",
+            "provider",
+            "reconciler",
+            "sandbox",
+            "yanji"
+          ]
+        },
+        "reply_to": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "transfer_id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "channel": {
+              "enum": [
+                "intent",
+                "draft_preview",
+                "confirmation",
+                "execution_permission",
+                "delivery_permission",
+                "requirements",
+                "assignment",
+                "tool_request",
+                "dispatch",
+                "tool_result",
+                "tool_reply",
+                "tool_history",
+                "execution",
+                "business_evidence",
+                "check_request",
+                "checker_findings",
+                "claim",
+                "verdict",
+                "delivery",
+                "readback",
+                "original",
+                "verdict_report",
+                "differences",
+                "verdict_explanation",
+                "difference_explanation",
+                "explanation",
+                "agent_report"
+              ]
+            },
+            "check_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "case_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "call_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "transfer_id",
+            "channel",
+            "check_id",
+            "case_id",
+            "call_id",
+            "delivery_id",
+            "plan_sha256",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "observation"
+        },
+        "event": {
+          "const": "channel_sent"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "source": {
+          "enum": [
+            "agent",
+            "archive",
+            "checker",
+            "compiler",
+            "delivery",
+            "harness",
+            "host",
+            "observer",
+            "operator",
+            "provider",
+            "reconciler",
+            "sandbox",
+            "yanji"
+          ]
+        },
+        "reply_to": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "transfer_id": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "channel": {
+              "enum": [
+                "intent",
+                "draft_preview",
+                "confirmation",
+                "execution_permission",
+                "delivery_permission",
+                "requirements",
+                "assignment",
+                "tool_request",
+                "dispatch",
+                "tool_result",
+                "tool_reply",
+                "tool_history",
+                "execution",
+                "business_evidence",
+                "check_request",
+                "checker_findings",
+                "claim",
+                "verdict",
+                "delivery",
+                "readback",
+                "original",
+                "verdict_report",
+                "differences",
+                "verdict_explanation",
+                "difference_explanation",
+                "explanation",
+                "agent_report"
+              ]
+            },
+            "check_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "case_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "call_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            "payload": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "transfer_id",
+            "channel",
+            "check_id",
+            "case_id",
+            "call_id",
+            "delivery_id",
+            "plan_sha256",
+            "payload"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "contract"
+        },
+        "event": {
+          "const": "channel_host_plan"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "maxLength": 64
+        },
+        "source": {
+          "const": "host"
+        },
+        "reply_to": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "transfers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "transfer_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "channel": {
+                    "enum": [
+                      "intent",
+                      "draft_preview",
+                      "confirmation",
+                      "execution_permission",
+                      "delivery_permission",
+                      "requirements",
+                      "assignment",
+                      "tool_request",
+                      "dispatch",
+                      "tool_result",
+                      "tool_reply",
+                      "tool_history",
+                      "execution",
+                      "business_evidence",
+                      "check_request",
+                      "checker_findings",
+                      "claim",
+                      "verdict",
+                      "delivery",
+                      "readback",
+                      "original",
+                      "verdict_report",
+                      "differences",
+                      "verdict_explanation",
+                      "difference_explanation",
+                      "explanation",
+                      "agent_report"
+                    ]
+                  },
+                  "check_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "case_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "call_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delivery_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "required": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "transfer_id",
+                  "channel",
+                  "check_id",
+                  "case_id",
+                  "call_id",
+                  "delivery_id",
+                  "required"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {}
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "observation_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "report_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "args": {},
+                      "expected": {},
+                      "report_mode": {
+                        "const": "value_only"
+                      }
+                    },
+                    "required": [
+                      "observation_id",
+                      "report_id",
+                      "args",
+                      "expected",
+                      "report_mode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 0
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "permission_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "action_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "permission_id",
+                  "action_id"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "from_field": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "to_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "to_field": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "from_id",
+                  "from_field",
+                  "to_id",
+                  "to_field"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "transfers",
+            "comparisons",
+            "actions",
+            "links"
+          ],
+          "additionalProperties": false
+        }
+      }
     }
   ]
 }

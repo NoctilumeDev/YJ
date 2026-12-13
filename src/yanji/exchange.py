@@ -3,13 +3,16 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime, timezone
-import json
 import re
 from pathlib import Path, PureWindowsPath
 
 from veritrail.canonical import sha256_json
 
+from . import json_values
+
+
 PROTOCOL = "yanji-message/1"
+DECIMAL_PROTOCOL = "yanji-message/1+decimal"
 _TEXT = {"type": "string", "pattern": r"\S"}
 _HASH = {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64}
 _TIME = {"type": "string", "format": "date-time",
@@ -17,6 +20,38 @@ _TIME = {"type": "string", "format": "date-time",
 _OBJECT = {"type": "object"}
 _BOOL = {"type": "boolean"}
 _NULL = {"type": "null"}
+
+# Each pair identifies the writers at the two ends. A human-facing inbox
+# records availability only. It cannot acknowledge reading or give permission.
+ROUTES = {
+    "intent": ("operator", "compiler"),
+    "draft_preview": ("compiler", "operator"),
+    "confirmation": ("operator", "host"),
+    "execution_permission": ("operator", "harness"),
+    "delivery_permission": ("operator", "delivery"),
+    "requirements": ("host", "yanji"),
+    "assignment": ("host", "agent"),
+    "tool_request": ("agent", "harness"),
+    "dispatch": ("harness", "sandbox"),
+    "tool_result": ("sandbox", "harness"),
+    "tool_reply": ("harness", "agent"),
+    "tool_history": ("harness", "yanji"),
+    "execution": ("sandbox", "yanji"),
+    "business_evidence": ("provider", "yanji"),
+    "check_request": ("host", "checker"),
+    "checker_findings": ("checker", "yanji"),
+    "claim": ("agent", "yanji"),
+    "verdict": ("yanji", "delivery"),
+    "delivery": ("delivery", "operator"),
+    "readback": ("observer", "reconciler"),
+    "original": ("archive", "operator"),
+    "verdict_report": ("yanji", "operator"),
+    "differences": ("reconciler", "operator"),
+    "verdict_explanation": ("yanji", "compiler"),
+    "difference_explanation": ("reconciler", "compiler"),
+    "explanation": ("compiler", "operator"),
+    "agent_report": ("agent", "operator"),
+}
 
 
 def _object(**fields):
@@ -40,6 +75,12 @@ def _constant(value):
 
 
 _DECISION = {"enum": ["PASS", "FAIL", "PENDING", "INCONCLUSIVE"]}
+_ROUTE = dict(transfer_id=_TEXT, channel={"enum": list(ROUTES)},
+              check_id=_optional(_TEXT), case_id=_optional(_TEXT),
+              call_id=_optional(_TEXT), delivery_id=_optional(_TEXT))
+_HANDOFF = _object(**_ROUTE, plan_sha256=_HASH, payload=_OBJECT)
+_COMPARISON = dict(observation_id=_TEXT, report_id=_TEXT, args={}, expected={})
+_ENDPOINTS = {"channel_sent", "channel_received", "channel_available"}
 _REPLIES = {"agent_reply": "assignment", "observation": "check_request",
             "findings": "check_request", "confirmation": "draft"}
 # Each event selects one payload. Domain facts stay inside that payload.
@@ -66,29 +107,45 @@ _EVENTS = {
     "export": ("action", "delivery", _object(attempt_id=_optional(_TEXT), status=_TEXT, published=_BOOL,
                                             destination=_TEXT, receipt_sha256=_optional(_HASH))),
     "reconciliation": ("observation", "reconciler", _object(report=_OBJECT)),
+    "channel_plan": ("contract", "operator", _object(
+        transfers=_array(_object(**_ROUTE, required=_OBJECT), 1),
+        comparisons=_array(_either(_object(**_COMPARISON),
+                                   _object(**_COMPARISON, report_mode=_constant("value_only")))),
+        actions=_array(_object(permission_id=_TEXT, action_id=_TEXT)),
+        links=_array(_object(from_id=_TEXT, from_field=_TEXT, to_id=_TEXT, to_field=_TEXT)))),
+    **{event: ("observation", None, _HANDOFF) for event in sorted(_ENDPOINTS)},
 }
+_EVENTS["channel_host_plan"] = ("contract", "host", _EVENTS["channel_plan"][2])
 
 
-def _shape(event):
+# The decimal profile cannot grant permission or change which evidence M accepts.
+_DECIMAL_EVENTS = _ENDPOINTS | {"channel_plan", "reconciliation"}
+
+
+def _shape(event, protocol=PROTOCOL):
+    if protocol != PROTOCOL and not (protocol == DECIMAL_PROTOCOL and event in _DECIMAL_EVENTS):
+        raise ValueError("Unsupported message format for this event")
     kind, source, payload = _EVENTS[event]
     return _object(
-        schema_version=_constant(PROTOCOL), kind=_constant(kind), event=_constant(event),
+        schema_version=_constant(protocol), kind=_constant(kind), event=_constant(event),
         task_id=_TEXT, object_id=_TEXT,
         version=_HASH if event in {"check_request", "observation", "findings", "verdict"} else _optional(_HASH),
         contract_sha256=_optional(_HASH) if event == "reconciliation" else _HASH, run_id=_TEXT,
-        source=_constant(source), recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
+        source=_constant(source) if source else {"enum": sorted({s for pair in ROUTES.values() for s in pair})},
+        recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
         missing=_array(_TEXT), evidence=_array(_object(path=_TEXT, sha256=_HASH)), data=payload, sha256=_HASH)
 
 
-def schema():
+def schema(protocol=PROTOCOL):
     """Return a portable JSON Schema. Cross-record checks still require validate()."""
-    shared = _shape("requirements")
+    events = [key for key in _EVENTS if protocol == PROTOCOL or key in _DECIMAL_EVENTS]
+    shared = _shape(events[0], protocol)
     variant = ("kind", "event", "version", "contract_sha256", "source", "reply_to", "data")
     for field in variant:
         shared["properties"][field] = {}
     return copy.deepcopy({"$schema": "https://json-schema.org/draft/2020-12/schema",
-                          "title": PROTOCOL, **shared, "oneOf": [
-        {"properties": {k: _shape(event)["properties"][k] for k in variant}} for event in _EVENTS]})
+                          "title": protocol, **shared, "oneOf": [
+        {"properties": {k: _shape(event, protocol)["properties"][k] for k in variant}} for event in events]})
 
 
 def _check(value, spec, name):
@@ -172,6 +229,12 @@ def _contents(record):
         if (auth.get("task_id") != record["task_id"] or auth.get("proposal_id") != record["run_id"]
                 or not isinstance(auth.get("signature"), str) or not re.fullmatch("[0-9a-f]{64}", auth["signature"])):
             raise ValueError("Wrong task, proposal or signature format")
+    elif event in {"channel_plan", "channel_host_plan"}:
+        from .channels import validate_plan
+        validate_plan(record)
+    elif event in _ENDPOINTS:
+        if record["source"] != channel_writer(event, data["channel"]):
+            raise ValueError("Wrong writer for this handoff")
     elif event == "reconciliation":
         report = data["report"]
         if (report.get("schema_version") != "yanji-reconciliation/1"
@@ -197,14 +260,24 @@ def _contents(record):
             raise ValueError("PASS conflicts with the recorded checks")
 
 
+def _digest(body):
+    if body["schema_version"] == DECIMAL_PROTOCOL:
+        return json_values.sha256_json(body, exact=True)
+    # Historical wire digests are never calculated with the decimal profile.
+    try:
+        return sha256_json(body)
+    except TypeError:
+        return sha256_json(json_values.as_legacy(body))
+
+
 def validate(message, *, event=None, parent=None):
     """Check one message. Consumers of replies must also pass the original request."""
     if (not isinstance(message, dict) or not isinstance(message.get("event"), str)
             or message["event"] not in _EVENTS or event is not None and message["event"] != event):
         raise ValueError("Unexpected message event")
     actual = message["event"]
-    _check(message, _shape(actual), "message")
-    if message["sha256"] != sha256_json({k: v for k, v in message.items() if k != "sha256"}):
+    _check(message, _shape(actual, message.get("schema_version")), "message")
+    if message["sha256"] != _digest({k: v for k, v in message.items() if k != "sha256"}):
         raise ValueError("Message digest mismatch")
     _contents(message)
     if parent is not None:
@@ -223,19 +296,30 @@ def validate(message, *, event=None, parent=None):
 _IDENTITY = ("task_id", "object_id", "version", "contract_sha256", "run_id")
 
 
+def channel_writer(event, channel):
+    sender, recipient = ROUTES[channel]
+    if event == "channel_sent":
+        return sender
+    if event != ("channel_available" if recipient == "operator" else "channel_received"):
+        raise ValueError("A human inbox records availability only")
+    return recipient
+
+
 def make(event, *, task_id, object_id, version, contract_sha256, run_id, data, missing=(),
-         evidence=(), recorded_at=None, _parent=None):
+         evidence=(), recorded_at=None, protocol=PROTOCOL, _parent=None):
     if event not in _EVENTS or (event in _REPLIES) != (_parent is not None):
         raise ValueError("Use a known event and reply() for replies")
     kind, source, _ = _EVENTS[event]
-    record = dict(schema_version=PROTOCOL, kind=kind, event=event,
+    if event in _ENDPOINTS:
+        source = channel_writer(event, data["channel"])
+    record = dict(schema_version=protocol, kind=kind, event=event,
                   task_id=task_id, object_id=object_id, version=version,
                   contract_sha256=contract_sha256, run_id=run_id, source=source,
                   recorded_at=recorded_at if recorded_at is not None else
                   datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                   reply_to=None if _parent is None else _parent["sha256"], missing=list(missing),
                   evidence=copy.deepcopy(list(evidence)), data=copy.deepcopy(data))
-    record["sha256"] = sha256_json(record)
+    record["sha256"] = _digest(record)
     return validate(record, parent=_parent)
 
 
@@ -247,11 +331,14 @@ def reply(parent, event, data, *, missing=(), evidence=(), recorded_at=None):
 
 def load(path, **checks):
     from .reconcile import load_record
-    return validate(load_record(Path(path)), **checks)
+    record = load_record(Path(path))
+    if isinstance(record, dict) and record.get("schema_version") == PROTOCOL:
+        record = json_values.as_legacy(record)
+    return validate(record, **checks)
 
 
 def save(path, message):
     from .artifacts import checked_path
-    text = json.dumps(validate(message), ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    text = json_values.dumps(validate(message), indent=2) + "\n"
     with checked_path(Path(path), exists=False).open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(text)

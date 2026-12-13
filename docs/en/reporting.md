@@ -24,6 +24,8 @@ The result codes answer one question at a time.
 
 ## 2. See why
 
+A field name alone cannot tell you what a value means. A checker may report `[7]` at `/facts/balance` for a running total of integers. Read the original path, value and requirement before assuming anything about accounts. Similarly, `ordered` alone cannot establish strict increase. The basic report uses sample terminology only for a matching check and full reading path in a recognized example. Otherwise, look up the original field or path.
+
 The local transfer checks start with 1,000 for the payer and 0 for the recipient. The requested amount is 125. Each row below starts with a fresh database.
 
 | Case | Payer after | Recipient after | Ledger entries |

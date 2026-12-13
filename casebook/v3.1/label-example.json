@@ -1,0 +1,94 @@
+{
+  "format": "casebook-3/view/1",
+  "topic": "同一字段 balance，报告最多能说明什么？",
+  "questions": [
+    "数值",
+    "对象类别"
+  ],
+  "fields": [
+    "field",
+    "value",
+    "confirmed_context"
+  ],
+  "views": {
+    "简报": [
+      "field",
+      "value"
+    ],
+    "附带合同": [
+      "field",
+      "value",
+      "confirmed_context"
+    ]
+  },
+  "worlds": [
+    {
+      "id": "S1",
+      "group": "示例",
+      "source": "假设 A 规定累计整数",
+      "observed": {
+        "field": "balance",
+        "value": 7,
+        "confirmed_context": "ordinary_integer_sum"
+      },
+      "answers": {
+        "数值": 7,
+        "对象类别": "普通整数累计"
+      },
+      "claims": {
+        "简报": {
+          "数值": 7,
+          "对象类别": "账户余额"
+        },
+        "附带合同": {
+          "对象类别": "普通整数累计"
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "group": "示例",
+      "source": "假设 B 规定账户余额",
+      "observed": {
+        "field": "balance",
+        "value": 7,
+        "confirmed_context": "monetary_account"
+      },
+      "answers": {
+        "数值": 7,
+        "对象类别": "账户余额"
+      },
+      "claims": {
+        "简报": {
+          "数值": 7,
+          "对象类别": "账户余额"
+        },
+        "附带合同": {
+          "对象类别": "账户余额"
+        }
+      }
+    },
+    {
+      "id": "S3",
+      "group": "示例",
+      "source": "假设 C 规定另一个累计值",
+      "observed": {
+        "field": "balance",
+        "value": 9,
+        "confirmed_context": "ordinary_integer_sum"
+      },
+      "answers": {
+        "数值": 9,
+        "对象类别": "普通整数累计"
+      },
+      "claims": {
+        "简报": {
+          "数值": 9
+        },
+        "附带合同": {
+          "对象类别": "普通整数累计"
+        }
+      }
+    }
+  ]
+}

@@ -11,9 +11,9 @@ import re
 
 from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
-from veritrail.jsonio import load_json_object_bytes, read_stable_bytes
+from veritrail.jsonio import read_stable_bytes
 
-from . import agents, exchange
+from . import agents, exchange, json_values
 from .artifacts import checked_path
 
 _AGENT = re.compile(r"agent-[0-9a-f]{32}")
@@ -72,7 +72,7 @@ class _Reader:
             raw = read_stable_bytes(path, label=name, max_bytes=limit)
             if log:
                 return raw
-            value = load_json_object_bytes(raw, label=name, name=name)
+            value = json_values.legacy_object(raw)
             sha256_json(value)
             return value
         except _ERRORS:

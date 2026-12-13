@@ -1,0 +1,98 @@
+{
+  "answers": {
+    "serialized": "{\"format\": \"casebook-3/view/1\", \"fields\": [\"x\"], \"questions\": [\"Q\"], \"topic\": \"answers\", \"views\": {\"report\": [\"x\"]}, \"worlds\": [{\"id\": \"0\", \"source\": \"illustration 0\", \"group\": \"example\", \"observed\": {\"x\": 1.0}, \"answers\": {\"Q\": 1.0}, \"claims\": {\"report\": {\"Q\": 1.0}}}, {\"id\": \"1\", \"source\": \"illustration 1\", \"group\": \"example\", \"observed\": {\"x\": 1.0}, \"answers\": {\"Q\": 1.0000000000000001}, \"claims\": {\"report\": {\"Q\": 1.0}}}, {\"id\": \"2\", \"source\": \"illustration 2\", \"group\": \"example\", \"observed\": {\"x\": 2.0}, \"answers\": {\"Q\": 2.0}, \"claims\": {\"report\": {\"Q\": 2.0}}}]}",
+    "outcome": {
+      "topic": "answers",
+      "worlds": 3,
+      "groups": 1,
+      "questions": {
+        "Q": {
+          "contrast_pairs": 2,
+          "groups_with_contrast": 1,
+          "views": {
+            "report": {
+              "status": "NO_COLLISION_OBSERVED",
+              "unresolved_pairs": 0,
+              "ambiguous_worlds": 0,
+              "groups_with_collision": 0,
+              "witness": null,
+              "claims": {
+                "consistent_in_this_set": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "observed": {
+    "serialized": "{\"format\": \"casebook-3/view/1\", \"fields\": [\"x\"], \"questions\": [\"Q\"], \"topic\": \"observed\", \"views\": {\"report\": [\"x\"]}, \"worlds\": [{\"id\": \"0\", \"source\": \"illustration 0\", \"group\": \"example\", \"observed\": {\"x\": 1.0}, \"answers\": {\"Q\": \"0\"}, \"claims\": {\"report\": {\"Q\": \"0\"}}}, {\"id\": \"1\", \"source\": \"illustration 1\", \"group\": \"example\", \"observed\": {\"x\": 1.0000000000000001}, \"answers\": {\"Q\": \"1\"}, \"claims\": {\"report\": {\"Q\": \"1\"}}}, {\"id\": \"2\", \"source\": \"illustration 2\", \"group\": \"example\", \"observed\": {\"x\": 2.0}, \"answers\": {\"Q\": \"2\"}, \"claims\": {\"report\": {\"Q\": \"2\"}}}]}",
+    "outcome": {
+      "topic": "observed",
+      "worlds": 3,
+      "groups": 1,
+      "questions": {
+        "Q": {
+          "contrast_pairs": 3,
+          "groups_with_contrast": 1,
+          "views": {
+            "report": {
+              "status": "COLLISION",
+              "unresolved_pairs": 1,
+              "ambiguous_worlds": 2,
+              "groups_with_collision": 1,
+              "witness": {
+                "group": "example",
+                "visible": {
+                  "x": 1.0
+                },
+                "pair": [
+                  {
+                    "id": "0",
+                    "answer": "0",
+                    "source": "illustration 0"
+                  },
+                  {
+                    "id": "1",
+                    "answer": "1",
+                    "source": "illustration 1"
+                  }
+                ]
+              },
+              "claims": {
+                "also_compatible_with_a_different_answer": 2,
+                "consistent_in_this_set": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "claims": {
+    "serialized": "{\"format\": \"casebook-3/view/1\", \"fields\": [\"x\"], \"questions\": [\"Q\"], \"topic\": \"claims\", \"views\": {\"report\": [\"x\"]}, \"worlds\": [{\"id\": \"0\", \"source\": \"illustration 0\", \"group\": \"example\", \"observed\": {\"x\": 1.0}, \"answers\": {\"Q\": 1.0}, \"claims\": {\"report\": {\"Q\": 1.0}}}, {\"id\": \"1\", \"source\": \"illustration 1\", \"group\": \"example\", \"observed\": {\"x\": 1.0}, \"answers\": {\"Q\": 1.0}, \"claims\": {\"report\": {\"Q\": 1.0000000000000001}}}, {\"id\": \"2\", \"source\": \"illustration 2\", \"group\": \"example\", \"observed\": {\"x\": 2.0}, \"answers\": {\"Q\": 2.0}, \"claims\": {\"report\": {\"Q\": 2.0}}}]}",
+    "outcome": {
+      "topic": "claims",
+      "worlds": 3,
+      "groups": 1,
+      "questions": {
+        "Q": {
+          "contrast_pairs": 2,
+          "groups_with_contrast": 1,
+          "views": {
+            "report": {
+              "status": "NO_COLLISION_OBSERVED",
+              "unresolved_pairs": 0,
+              "ambiguous_worlds": 0,
+              "groups_with_collision": 0,
+              "witness": null,
+              "claims": {
+                "consistent_in_this_set": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

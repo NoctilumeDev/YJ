@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-import json
+from decimal import Decimal
 import sys
 from pathlib import Path
 
-from veritrail.canonical import sha256_json
+from . import json_values
+from .json_values import sha256_json
 from .report_evidence import load_attempt, RecordMismatch
 from .report_summary import (check_counts, demo_attempt, headline, is_observation,
                              readings, report_identity, transfer_results)
@@ -143,30 +144,30 @@ OPERATORS = {"eq": ("等于", "equals"), "ne": ("不等于", "does not equal"),
              "contains": ("包含", "contains"), "in": ("属于", "is in"),
              "subset": ("是其子集", "is a subset of"), "set_eq": ("包含相同元素", "has the same elements as"),
              "length_eq": ("长度等于", "has length")}
-FACT_NAMES = {
+_LEDGER_NAMES = {
     "normal_payment_consistent": ("正常转账后的金额与记录一致", "normal transfer balances match the records"),
     "concurrent_idempotent": ("并发重复请求只处理一次", "concurrent duplicate requests are processed once"),
     "lost_ack_retry_idempotent": ("响应丢失后重试不重复入账", "retrying a lost response does not duplicate the transfer"),
     "rollback_atomic": ("失败时整笔操作回滚", "the whole operation rolls back on failure"),
     "concurrency_overlapped": ("两个进程都已就绪且仍在运行", "both processes were ready and still running"),
     "rollback_fault_observed": ("确实触发了用于检查回滚的故障", "the rollback test fault actually occurred"),
+}
+_COMPILER_NAMES = {
     "candidate_compiles": ("待检查程序能够编译", "the candidate compiles"),
     "semantics_preserved": ("修改前后的程序结果一致", "original and modified programs produce the same results"),
     "boundary_cases_preserved": ("边界输入的结果保持一致", "boundary inputs produce the same results"),
     "baseline_matches_oracle": ("未修改程序的结果符合独立计算结果", "the baseline matches the independent expected results"),
-    "preserves_multiset": ("每个输入元素及其出现次数都被保留", "every input occurrence is preserved"),
-    "ordered": ("结果按从小到大排列", "the result is in ascending order"),
-    "well_formed": ("输入符合规定格式", "the input has the required format"),
-    "run_count": ("实际观察到的执行次数", "number of observed runs"),
-    "ledger_matches_rows": ("金额与实际记录一致", "the balance matches the recorded rows"),
-    "same_request_rows": ("同一请求对应的入账条数", "number of credit entries for the same request"),
-    "currency": ("币种", "currency"), "amount": ("金额", "amount"),
-    "initial_balance": ("初始余额", "initial balance"), "replays": ("请求送达总次数", "total request deliveries"),
-    "balance": ("账户余额", "account balance"),
-    "python": ("Python 版本", "Python version"), "sqlite": ("SQLite 版本", "SQLite version"),
-    "candidate_file_sha256": ("程序文件的 SHA-256 校验值", "candidate file SHA-256"),
-    "candidate_sha256": ("程序版本", "candidate version"), "attempt_id": ("检查轮次", "check attempt"),
-    "tools_sha256": ("检查工具版本", "check tool version"), "exit_code": ("程序退出状态", "program exit code"),
+}
+_REPLAY_NAMES = {
+    "/outcome/ledger_matches_rows": ("金额与实际记录一致", "the balance matches the recorded rows"),
+    "/mechanism/same_request_rows": ("同一请求对应的入账条数", "number of credit entries for the same request"),
+    "/input/currency": ("币种", "currency"), "/input/amount": ("金额", "amount"),
+    "/input/initial_balance": ("初始余额", "initial balance"), "/input/replays": ("请求送达总次数", "total request deliveries"),
+    "/outcome/balance": ("账户余额", "account balance"),
+    "/environment/python": ("Python 版本", "Python version"), "/environment/sqlite": ("SQLite 版本", "SQLite version"),
+    "/environment/candidate_file_sha256": ("程序文件的 SHA-256 校验值", "candidate file SHA-256"),
+    "/candidate_sha256": ("程序版本", "candidate version"), "/attempt_id": ("检查轮次", "check attempt"),
+    "/tools_sha256": ("检查工具版本", "check tool version"), "/runtime/exit_code": ("程序退出状态", "program exit code"),
 }
 REASONS = {
     "ACCEPTANCE_ASSERTION_FAILED": ("至少一项必查要求未满足。", "At least one required check failed."),
@@ -303,6 +304,36 @@ def _contract_digest(value):
     return None
 
 
+def _reading_names(contract):
+    """Only use the bundled vocabulary for a matching check and full path."""
+    names = {}
+    for check in _objects(contract.get("checks")):
+        adapter = check.get("adapter")
+        if not isinstance(adapter, dict) or adapter.get("kind") != "builtin":
+            continue
+        domain = adapter.get("domain")
+        readings = _LEDGER_NAMES if domain == "ledger" else _COMPILER_NAMES if domain == "compiler" else {}
+        for key, label in readings.items():
+            names["check-" + str(check.get("id")), "/facts/" + key] = label
+    goal = "检查同一收款请求被重复送达时，为什么会重复入账；结论只限于本次实验。"
+    scope = "固定账目输入和运行环境，只比较收款请求送达一次与重复送达的结果。"
+    if (contract.get("id") == "replay-diagnosis" and contract.get("version") == 1
+            and contract.get("goal") in (goal, EN_TEXT[goal])):
+        for experiment in _objects(contract.get("experiments")):
+            if experiment.get("id") != "replay" or experiment.get("scope") not in (scope, EN_TEXT[scope]):
+                continue
+            for trial in _objects(experiment.get("trials")):
+                for arm in ("baseline", "intervention"):
+                    source = trial.get(arm)
+                    if not isinstance(source, dict) or source.get("check") != "sqlite":
+                        continue
+                    if source.get("path") not in ("/facts/first_" + arm, "/facts/second_" + arm):
+                        continue
+                    for suffix, label in _REPLAY_NAMES.items():
+                        names["check-sqlite", source["path"] + suffix] = label
+    return names
+
+
 def _missing_reading_key(row):
     rule = row.get("rule_result", row)
     if not isinstance(rule, dict) or row.get("status", rule.get("status")) != "NOT_EVALUATED":
@@ -326,6 +357,8 @@ class _View:
         self.details = details
         self.lines = []
         self.hypotheses = {}
+        self.readings = {}
+        self.replay_example = False
 
     def t(self, key, **values):
         return choose(MESSAGES[key], self.language).format(**values)
@@ -342,15 +375,16 @@ class _View:
         if value is None:
             return choose(("空值（null）", "null"), self.language)
         if not self.details and isinstance(value, (dict, list)):
+            if isinstance(value, list) and len(value) <= 4 and all(not isinstance(x, (dict, list)) for x in value):
+                short = json_values.dumps(value)
+                if len(short) <= 64:
+                    return short
             return self.t("compound", kind=choose(("对象", "object"), self.language) if isinstance(value, dict) else choose(("列表", "list"), self.language), count=len(value))
-        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return value if isinstance(value, str) else json_values.dumps(value)
 
     def text(self, value):
         if not isinstance(value, str):
             return self.value(value)
-        if value.startswith(("Require ", "Observe ")):
-            name = value.split(" ", 1)[1]
-            return choose(FACT_NAMES[name], self.language) if name in FACT_NAMES else value
         if self.language == "zh":
             return ZH_TEXT.get(value, TEXT.get(value, value))
         if value in EN_TEXT:
@@ -362,13 +396,19 @@ class _View:
     def state(self, value):
         return choose(STATES.get(value, ("未识别的状态", "unrecognized state")), self.language) + f" ({value})"
 
+    def reading(self, source, path):
+        label = self.readings.get((str(source), str(path)))
+        if label:
+            return choose(label, self.language)
+        return str(path or self.t("unknown"))
+
     def operand(self, operand):
         if not isinstance(operand, dict):
             return self.value(operand)
         if operand.get("kind") == "LITERAL":
             return self.value(operand["value"]) if "value" in operand else self.t("unknown")
         path = operand.get("path")
-        label = choose(FACT_NAMES[str(path).rsplit("/", 1)[-1]], self.language) if str(path).rsplit("/", 1)[-1] in FACT_NAMES else str(path or self.t("unknown"))
+        label = self.reading(operand.get("requirement_id"), path)
         if self.details and path and label != path:
             label += f" [{path}]"
         separator = "：" if self.language == "zh" else ": "
@@ -381,7 +421,7 @@ class _View:
         arm_id = str(method.get("arm", self.t("unknown")))
         if self.language == "zh":
             arm = {"baseline": "对照组", "intervention": "实验组"}.get(arm_id, arm_id)
-            name = "重复请求实验" if experiment == "replay" else f"实验 {experiment}"
+            name = "重复请求实验" if experiment == "replay" and self.replay_example else f"实验 {experiment}"
             round_name = {"first": "第一轮", "second": "第二轮"}.get(str(trial), f"轮次 {trial} ")
             raw = f" [{experiment}/{trial}/{arm_id}]" if self.details else ""
             return f"{name}，{round_name}{arm}{raw}："
@@ -391,8 +431,7 @@ class _View:
     def missing_group(self, rows, key):
         operand = key[1][0]
         path, resolution = operand[2], operand[3]
-        fact = str(path).rsplit("/", 1)[-1]
-        label = choose(FACT_NAMES[fact], self.language) if fact in FACT_NAMES else str(path)
+        label = self.reading(operand[1], path)
         locations = list(dict.fromkeys(self.method_location(row["method"]) for row in rows
                                       if isinstance(row.get("method"), dict)))
         # Without recorded experiment coordinates, keep the exact path visible.
@@ -410,12 +449,11 @@ class _View:
         identifier = row.get("id", self.t("unknown"))
         description = row.get("statement") or descriptions.get(identifier)
         left = rule.get("left") if isinstance(rule.get("left"), dict) else {}
-        fact = str(left.get("path")).rsplit("/", 1)[-1]
-        name = self.text(description) if description else choose(FACT_NAMES[fact], self.language) if fact in FACT_NAMES else self.t("no_description")
+        field = self.reading(left.get("requirement_id"), left.get("path"))
+        name = self.text(description) if description else (field if left.get("path") else self.t("no_description"))
         method = row.get("method") if isinstance(row.get("method"), dict) else {}
         role = method.get("role")
         if role and isinstance(row.get("statement"), str) and row["statement"].startswith(role + ": "):
-            field = choose(FACT_NAMES[fact], self.language) if fact in FACT_NAMES else str(left.get("path", self.t("unknown")))
             name = self.method_location(method) + field
             if "hypothesis" in method:
                 hypothesis = method["hypothesis"]
@@ -458,7 +496,14 @@ def render_error(value, *, language="zh"):
     key = "error_abort" if error == "ABORTED" else "error_file" if error in {"FileNotFoundError", "PermissionError", "IsADirectoryError"} else "error_json" if error in {"JSONDecodeError", "UnicodeDecodeError"} else "error_other"
     detail = str(value.get("detail", ""))
     known = [
-        (("Unexpected message event", "Unexpected value", "Wrong type in", "Invalid message", "Missing or unexpected fields"),
+        (("Select a task and a JSON file for each operator record",),
+         ("请为每份原件指定已选中的任务编号和 .json 文件。", "For each record, name a selected task and a .json file.")),
+        (("Choose an output directory outside the selected records",),
+         ("请把卷宗放在所选原件目录之外。", "Choose an index directory separate from the selected originals.")),
+        (("Cannot preserve the decimal at ",),
+         ("旧格式无法保留这份原件的小数精度。请核对原值和约定的数值格式。",
+          "The old format loses decimal precision. Check the original value and agreed number format.")),
+        (("Unsupported message format for this event", "Unexpected message event", "Unexpected value", "Wrong type in", "Invalid message", "Missing or unexpected fields"),
          ("消息类型或内容不符合约定。请核对字段和格式版本。", "The message type or contents do not match the agreed format. Check its fields and version.")),
         (("Reply does not match", "This message is not a reply"),
          ("这份回复和你提供的请求对不上。请检查任务、版本和轮次。", "The reply does not match the supplied request. Check the task, version and run.")),
@@ -537,6 +582,9 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
             context = contract
         else:
             view.add("context_unbound")
+    if context and (expected_digest := _contract_digest(value)) and sha256_json(context) == expected_digest:
+        view.readings = _reading_names(context)
+        view.replay_example = ("check-sqlite", "/facts/first_baseline/input/replays") in view.readings
     verdict = value.get("m_verdict", value.get("verdict"))
     method_summary = value.get("kind") == "real-sqlite-controlled-diagnosis-and-counterexamples"
     method = value.get("method") if isinstance(value.get("method"), dict) else {}
@@ -620,7 +668,7 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
     for field in ("date", "created_at", "generated_at", "captured_at", "issued_at", "expires_at"):
         if field == "created_at" and rows and value.get("report_kind"):
             continue
-        if isinstance(value.get(field), (str, int, float)) and type(value[field]) is not bool:
+        if isinstance(value.get(field), (str, int, float, Decimal)) and type(value[field]) is not bool:
             displayed_time = value[field]
             if "proposal_id" in value and type(displayed_time) is int and field in {"created_at", "issued_at", "expires_at"}:
                 try:
@@ -670,7 +718,7 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
                         operator = item["operator"]
                         text += " (" + view.operand(item.get("left")) + " " + (choose(OPERATORS[operator], language) if operator in OPERATORS else str(operator)) + " " + view.operand(item.get("right")) + ")"
                     return text
-                if isinstance(item, list) and all(isinstance(entry, (str, int, float, bool)) or entry is None for entry in item):
+                if isinstance(item, list) and all(isinstance(entry, (str, int, float, Decimal, bool)) or entry is None for entry in item):
                     return "; ".join(view.text(entry) for entry in item)
                 return view.text(item)
             action = change.get("required_action", "")
@@ -795,8 +843,7 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
         if visible:
             view.add("facts")
             for key, item in visible.items():
-                name = choose(FACT_NAMES[key], language) if key in FACT_NAMES else key
-                view.lines.append(f"- {name} [{key}]: {view.value(item)}")
+                view.lines.append(f"- [{key}]: {view.value(item)}")
         if len(facts) > len(visible):
             view.add("other_facts", count=len(facts) - len(visible))
     if context:
@@ -848,8 +895,9 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
 def render_file(path, *, contract_path=None, language="zh", details=False):
     """Read the explicitly named files only, without creating a task store."""
     path = Path(path)
-    value = json.loads(path.read_text(encoding="utf-8-sig"))
-    contract = json.loads(Path(contract_path).read_text(encoding="utf-8-sig")) if contract_path is not None else None
+    value = json_values.loads(path.read_text(encoding="utf-8-sig"))
+    contract = (json_values.loads(Path(contract_path).read_text(encoding="utf-8-sig"), legacy=True)
+                if contract_path is not None else None)
     return render_report(value, source=path, contract=contract, language=language, details=details)
 
 

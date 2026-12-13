@@ -1,6 +1,6 @@
 # 用同一种 JSON 交接任务和结果
 
-[English](../en/messages.md) · [中文主页](../../README.md) · [查看已有记录](records.md) · [使用说明](product.md) · [完整格式](../message-v1.schema.json)
+[English](../en/messages.md) · [中文主页](../../README.md) · [查看已有记录](records.md) · [使用说明](product.md) · [v1 格式](../message-v1.schema.json)
 
 **剩 1 张票，却订出了 2 张。扣了几笔钱？还不知道。** 订票记录能答第一个问题，付款记录缺了，不能把付款笔数写成 0。
 
@@ -87,7 +87,23 @@ yanji --store demo-run/host reconcile --task demo --delivery demo-run/delivery -
 
 要把修改合同的签名授权保存成公共消息，在[使用说明](product.md)的 `authorize-revision` 命令中加 `--message`。`revise` 仍会检查签名和提案。
 
+## 小数在哪一步需要保真
+
+两份原件分别写着 `1.0` 和 `1.0000000000000001`。如果先读成二进制浮点数，两个读数都可能变成 `1.0`。请保留原件，用 `yanji.reconcile.load_record(path)` 直接读原文。带小数点或指数的数字读作 `Decimal`，整数仍为 `int`。比较带类型的 JSON 值时用 `yanji.json_values.sha256_json`，Python 的 `==` 会把 `True` 和 `1` 判为相等。
+
+| 目的 | 使用方式 | 证据不足时 |
+|---|---|---|
+| 回看旧记录或接入现有检查器 | 继续用 `yanji-message/1`。按旧格式写回小数后，十进制值必须一致。`0.1` 可以往返，示例中的第二个数不行。 | 旧摘要保持不变。不能无损读入的回复不生成可用事实。对账用 `ATTEMPT_PRECISION_LOSS` 指向原件与字段，历史裁决照原样保留。 |
+| 核对收发内容 | 在独立交接清单和两端消息上同时选择 `yanji-message/1+decimal`。 | 格式不符记 `WRONG_PROFILE`，这一端缺少合格记录。旧消息精度不足记 `PRECISION_LOSS`。 |
+| 让 M 按固定精度验收 | 事先在合同里写清单位和整数尺度。若最小单位为 `10^-16`，上述两个值分别写成 `10000000000000000` 和 `10000000000000001`。 | 不擅自舍入或补值。检查器必须从原文产生整数并保留依据。M 的合同仍不接受浮点判据。 |
+
+小数扩展仅用于 `channel_plan`、`channel_sent`、`channel_received`、`channel_available` 和 `reconciliation`。可用 `exchange.schema(exchange.DECIMAL_PROTOCOL)` 取得格式。带精确小数的对账消息也标明该版本。验收请求、宿主清单、授权与交付沿用旧协议。先保证所有读取端支持扩展，旧客户端可能拒绝新格式。
+
+[精确小数信道示例](channels.md#decimal-handoff)使用原始数字文本。若上游已经舍入，再转换成 `Decimal` 无法还原。`1e0`、`1.00` 和 `1.0` 比较相同。整数 `1`、小数 `1.0`、布尔值、字符串、`null` 和字段缺失分别核对。小数的正负零仍可区分。`1e-400` 也能和零区分。重复键、无效字符、非有限数和超出旧格式上限的数（如 `1e999`）均拒绝。
+
 ## 自己生成或核对摘要
+
+以下函数只用于 `yanji-message/1`。从文件核对时先用 `exchange.load(path)`，独立实现可先按十进制读数，确认 `Decimal(repr(float(x))) == x` 再使用旧格式。若要核对原文拼写或排版，另算文件字节摘要。
 
 [JSON Schema](../message-v1.schema.json)说明字段和类型。还要算摘要、核对原请求，并按任务要求查原件。[参考代码](../../src/yanji/exchange.py)提供 `make`、`reply` 和 `validate`。
 
@@ -105,6 +121,8 @@ def message_digest(message):
                      sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 ```
+
+精确小数扩展沿用以上排序、转义和去除外层摘要的规则。请用 `yanji.json_values.sha256_json(body, exact=True)`，不要把小数转成字符串或传入二进制浮点数。十进制有效数去掉尾零。首位非零数字的十进制指数在 −4 至 15 之间时使用普通写法，整数形的小数保留 `.0`，零写成 `0.0` 或 `-0.0`。其余使用一位整数、按需保留小数、使用小写 `e`、显式符号和至少两位指数，例如 `1e-05` 和 `1e+16`。
 
 附件路径从约定的记录目录算起，用 `/` 分隔，不用绝对路径、盘符、反斜线、空段、`.`、`..` 或重复路径。工具回复附了文件摘要时，路径必须与 `raw_evidence` 一致。即使回复的 `evidence` 为空，验迹运行外部检查命令时也会对 `raw_evidence` 列出的文件计算摘要。按原始文件的字节算附件摘要，重新排版也可能改变它。单独检查消息不会替你打开附件。
 

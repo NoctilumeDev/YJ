@@ -1,6 +1,6 @@
 # Exchange requests and results in JSON
 
-[简体中文](../zh-CN/messages.md) · [Home](../../README.en.md) · [Inspect existing records](records.md) · [Command guide](product.md) · [Full schema](../message-v1.schema.json)
+[简体中文](../zh-CN/messages.md) · [Home](../../README.en.md) · [Inspect existing records](records.md) · [Command guide](product.md) · [v1 schema](../message-v1.schema.json)
 
 **One ticket was left. The system reserved two. How many payments went through? We don’t know.** The reservation counts tell us the system went over the limit. The payment records are missing. Reporting zero payments would change the facts.
 
@@ -87,7 +87,23 @@ yanji --store demo-run/host reconcile --task demo --delivery demo-run/delivery -
 
 To save a signed revision approval as a message, add `--message` to the `authorize-revision` command in the [command guide](product.md). `revise` still checks the signature and proposal.
 
+## Preserve the distinctions the contract needs
+
+Suppose one file contains `1.0` and another contains `1.0000000000000001`. Reading them as binary floats first may produce `1.0` twice. Keep the originals and use `yanji.reconcile.load_record(path)` on the file. A token with a decimal point or exponent becomes a `Decimal`. Integers stay integers. Compare typed JSON using `yanji.json_values.sha256_json`. Python’s `==` treats `True` and `1` as equal.
+
+| Goal | What to use | Limits |
+|---|---|---|
+| Read historical records or connect an existing checker | Keep `yanji-message/1`. A decimal must retain its value when serialized by v1. `0.1` round-trips. The second reading above does not. | Keep the old digest. A reply that loses precision supplies no usable facts. Reconciliation links `ATTEMPT_PRECISION_LOSS` to the original file and field. The original verdict stands as recorded. |
+| Compare handoffs | Select `yanji-message/1+decimal` on the independent plan and both endpoints. | A `WRONG_PROFILE` record leaves that endpoint without a qualifying record. A lossy v1 message produces `PRECISION_LOSS`. |
+| Ask M to check fixed units | Agree on the unit and integer scale in advance. With units of `10^-16`, the two readings become `10000000000000000` and `10000000000000001`. | Avoid implicit rounding or defaults. Derive the integers from the original text and keep the evidence. M still excludes floating-point literals in criteria. |
+
+The decimal profile supports only `channel_plan`, `channel_sent`, `channel_received`, `channel_available` and `reconciliation`. Use `exchange.schema(exchange.DECIMAL_PROTOCOL)` to get the schema. Reconciliation messages with exact decimal findings also carry this version. Check requests, host plans, permissions and delivery retain v1. Confirm reader support first. Older clients may reject this profile.
+
+The [decimal example](channels.md#decimal-handoff) starts with the original number text. A later conversion to `Decimal` cannot recover digits lost upstream. `1e0`, `1.00` and `1.0` compare equal. An integer `1`, decimal `1.0`, Boolean, string, `null` and an absent field remain distinct. Decimal zero retains its sign. `1e-400` remains distinct from zero. Duplicate keys, invalid characters, nonfinite values and numbers exceeding the previous upper limit such as `1e999` are rejected.
+
 ## Compute the digest in your own program
+
+The following function is for `yanji-message/1` only. Start with `exchange.load(path)` for a saved file. Independent readers can parse decimals first and check `Decimal(repr(float(x))) == x` before using the v1 encoding. Hash the original file bytes separately to check spelling or layout.
 
 The [JSON Schema](../message-v1.schema.json) describes the fields and types. Also verify the digest, match the original request and check the supporting files your task requires. The [reference code](../../src/yanji/exchange.py) includes `make`, `reply` and `validate`.
 
@@ -105,6 +121,8 @@ def message_digest(message):
                      sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 ```
+
+The decimal profile uses the same key order, escaping and omission of the outer digest. Use `yanji.json_values.sha256_json(body, exact=True)`. Supply decimals as numbers, never strings or binary floats. Drop trailing coefficient zeros. Use ordinary notation for adjusted exponents from −4 through 15. Keep `.0` on an integral decimal and write zero as `0.0` or `-0.0`. Otherwise write one digit before the optional fraction, lowercase `e`, an explicit sign and at least two exponent digits, as in `1e-05` and `1e+16`.
 
 Resolve file paths relative to the agreed record directory. Separate parts with `/`. Avoid absolute paths, drive letters, backslashes, empty segments, `.`, `..` and repeated paths. If a checker supplies file digests, their paths must match `raw_evidence`. Even when `evidence` is empty, Yanji hashes the files listed in `raw_evidence` when running an external check. Hash the exact bytes of each original file. Reformatting can change its digest. Checking a message alone does not open attachments.
 

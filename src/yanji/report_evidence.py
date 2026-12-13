@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
-import json
 from pathlib import Path
 
 from veritrail.canonical import sha256_json
+from . import json_values
 from .artifacts import checked_path, tree_identity
 
 
@@ -74,7 +74,7 @@ class Attempt:
 class _Reader:
     def __init__(self, directory):
         self.root = checked_path(Path(directory))
-        self.receipt = json.loads(checked_path(self.root / "receipt.json").read_bytes())
+        self.receipt = json_values.loads(checked_path(self.root / "receipt.json").read_bytes(), legacy=True)
         self.files = self.receipt["files"]
         _require(isinstance(self.files, dict), "receipt.json")
         actual = tree_identity(self.root)["files"]
@@ -92,7 +92,7 @@ class _Reader:
         raw = path.read_bytes()
         digest = hashlib.sha256(raw).hexdigest()
         _require(self.files[name] == digest and (expected is None or digest == expected), name)
-        return json.loads(raw)
+        return json_values.loads(raw, legacy=True)
 
 
 def _transfers(reader, observation):

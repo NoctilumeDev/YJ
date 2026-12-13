@@ -399,13 +399,23 @@ class HumanRecordTests(unittest.TestCase):
             self.assertNotIn("记录显示已导出" if language == "zh" else "recorded as exported", text)
 
     def test_ready_processes_do_not_prove_simultaneous_debits(self):
-        value = {"m_verdict": "PASS", "facts": {"concurrency_overlapped": True}}
+        from yanji.examples import sample
+        with tempfile.TemporaryDirectory() as temp:
+            contract = json.loads(Path(sample("ledger", Path(temp) / "example")["contract"]).read_bytes())
+        facts = {r["left"]["path"].split("/")[-1]: True for r in contract["obligations"]}
+        checked = proof.evaluate(contract, frozen_request(contract), {"domain": {
+            "facts": facts, "fact_validity": dict.fromkeys(facts, True), "execution_complete": True}})
+        loose = {"m_verdict": "PASS", "facts": {"concurrency_overlapped": True}}
         for language, observation in (("zh", "两个进程都已就绪且仍在运行"),
                                       ("en", "both processes were ready and still running")):
-            text = render_report(value, language=language, details=True)
+            text = render_report(checked, contract=contract, language=language, details=True)
             self.assertIn(observation, text)
-            self.assertIn("[concurrency_overlapped]", text)
-            self.assertNotIn("确实并发发生" if language == "zh" else "actually overlapped", text)
+            self.assertIn("[/facts/concurrency_overlapped]", text)
+            raw = render_report(loose, language=language, details=True)
+            self.assertIn("[concurrency_overlapped]", raw)
+            self.assertNotIn(observation, raw)
+            self.assertNotIn(observation, render_report(checked, language=language, details=True))
+            self.assertNotIn("确实并发发生" if language == "zh" else "actually overlapped", text + raw)
 
     def test_unmatched_requirements_do_not_supply_fake_scope_or_meaning(self):
         contract = requirements()

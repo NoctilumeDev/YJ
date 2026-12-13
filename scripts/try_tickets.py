@@ -80,10 +80,12 @@ def run(output):
             product.deliver("tickets", delivery)
             destinations = [delivery]
         reports = render_both(product.root, "tickets", run_id, draft, confirmation, destinations, details=True)
-        for locale, label in [("zh", "实际订出"), ("en", "Tickets reserved")]:
+        for locale, reading, rule in [("zh", f"订票数量 {reserved} 张", "要求恰好 1 笔"),
+                                      ("en", f"Tickets reserved — {reserved}", "Expected exactly 1")]:
             report = reports[locale]
             (output / locale / f"{phase}.txt").write_text(report + "\n", encoding="utf-8", newline="\n")
-            if label not in report or "tickets.sqlite3" not in report:
+            order_line = next((line for line in report.splitlines() if "[one-order]" in line), "")
+            if reading not in report or rule not in order_line or "tickets.sqlite3" not in report:
                 raise RuntimeError(f"Report lost a reading or an evidence link: {report}")
         summary[phase] = {"run_id": run_id, "verdict": checked["m_verdict"], "version": question["version"],
                           "reserved": reserved, "successful_orders": orders, "remaining": stock,

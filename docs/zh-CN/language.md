@@ -33,7 +33,11 @@
 
 你说“不能超卖”。还剩一张票，两个人同时订。**如果两个人都没订到，算通过吗？**
 
-`yanji-language` 会把你的选择写进验收要求，让你先看几种情况会怎么判。运行检查后，它会从验迹保存的记录里读出实际订了几张、哪项要求没做到。两份报告共用同一次检查的记录。
+`yanji-language` 会把你的选择写进合同，让你先看几种情况会怎么判。检查结束后，它会列出验迹收到的订票数和每项要求的验收结果。中英文报告共用同一份记录。
+
+**验迹收到的数字也可能有错。** 假如检查记录写着订出 1 张，数据库里却有两笔各订 1 张的成功订单，验迹仍可能按收到的数字判定通过。报告会给出本轮合同、检查记录、裁决和已登记附件的位置。它不会替你重查数据库。收发两端记的数不同，查[交接记录](channels.md)。两端都写 1，也可以直接查本轮原件。
+
+一笔订单成功，同时符合“恰好一笔”和“最多一笔”。报告会写明合同选了哪一条。数据库里还可以查到剩余库存，但合同没单列库存下限，就不能给这一项加个“通过”。
 
 ## 先跑完整示例
 
@@ -48,8 +52,8 @@ python scripts/try_tickets.py --output ticket-review
 | 看哪里 | 能看到什么 |
 | --- | --- |
 | `ticket-review/zh/question.txt`、`preview.txt` | 原问题、脚本的选择和三种情况的预期结果。 |
-| `ticket-review/zh/before.txt` | 开始只剩 1 张，两个订单都成功了，实际订出 2 张。验收未通过。 |
-| `ticket-review/zh/after.txt` | 只有一个订单成功，实际订出 1 张。这次检查通过。 |
+| `ticket-review/zh/before.txt` | 检查记录显示，只剩 1 张票，却有两笔订单成功，共订出 2 张。验收未通过。 |
+| `ticket-review/zh/after.txt` | 检查记录显示，一笔订单成功，订出 1 张。验收通过。 |
 | `ticket-review/en/` | 同两轮检查的英文报告，文件名相同。 |
 | `ticket-review/agreement/` | 草案、确认记录和合同。 |
 | `ticket-review/host/tickets/` | 每轮检查的程序、数据库、检查结果和交付记录。 |
@@ -86,7 +90,7 @@ yanji --store ticket-host init --task tickets --contract ticket-agreement/contra
 yanji --store ticket-host verify --task tickets --human --lang zh
 ```
 
-这次有 3 项通过、2 项未通过。实际订出 2 张，超过了仅剩的 1 张。两个订单都成功了，也没满足“必须只有一个人订到”的要求。`verify` 返回 `2`。把下面的 `ATTEMPT_ID` 换成报告里的检查轮次，也就是 `ticket-host/tickets/attempts/` 下以 `attempt-` 开头的目录名。
+这次有 3 项通过、2 项未通过。检查器报告订出 2 张，超过了仅剩的 1 张。两笔订单都成功，也没满足“只能有一人订到”的要求。`verify` 返回 `2`。把下面的 `ATTEMPT_ID` 换成报告里的检查轮次，也就是 `ticket-host/tickets/attempts/` 下以 `attempt-` 开头的目录名。
 
 ```console
 yanji-language report --lang zh --agreement ticket-agreement --store ticket-host --task tickets --attempt ATTEMPT_ID --details

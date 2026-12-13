@@ -1,0 +1,23 @@
+{
+  "archive": "casebook-v3.1-method.zip",
+  "sha256": "128a3c5c09c3e8e0459e51846f6b2bcd98e99710d81e49d998a346cbbc614c1a",
+  "files": {
+    "AUTHOR.zh-CN.md": "14d85794c6cd02aadc41d8c3d8029d0875be0bd2acbb013d2991b77943f107cb",
+    "distinguish.py": "ca7ad46a416253a415c349d5263ab7548b2d5b72684778c1067e06218b16dcdc",
+    "label-checked.json": "962c0ce53dda9873b84489bf83301dbe038e5702fe5e3a382cd302b1eea7dde4",
+    "label-example.json": "47be91069cb37bdbcadaae4d16ca2e8479d7f62dc36f37fd957b71983fbfe9db",
+    "make_paper.py": "74056b23efbd485ca7e6e041df781d7315cd052fb03bb96ee563d0d60df8da70",
+    "precision-checked.json": "43a73cdf9f2e01549b11448190d7fef143d0029ebbd4dffb1ccc455f3712e6a1",
+    "precision-first.json": "8bd897d6a9229611b6ea5ad6d250f576ef63777df360a7e9a8dab3ae583015ef",
+    "precision-plan.json": "e9284cd8382f2697584087c1765aae15f04832a3b7a32747d504a3551a0ed9b3",
+    "precision_review.py": "f456692dbb61fe14e5306818d4c8674fb73617d127af1fe27ce573e9bc723c3f",
+    "prior/precision-original-distinguish.py": "241324c5a7e07b6e831cc60d8fc5bbc01c102bffe5be7328a99f4ad8e0b32c44",
+    "solve.py": "224e15d18f4d9f876f7f8a49670eca5a6f94a8154c630be0e4e4e8252313f977",
+    "solve_review.py": "4a43ac2ec85d103ea4716e1d97b25234f800ff3794e2c5acb343a526d5c56a4b",
+    "source/registration.json": "87287fbdbdf932247d1a74fd7f9d44d58e7eb532382b7d45892bd8461fb3ea0d",
+    "source/rules.zh-CN.md": "00cc4f46bfeed97bed3ef518bfbff034dde9e443f7320d056599862f7da39549",
+    "source/score_questions.py": "46d1b13e6ee6c8265c49abd3400e4e5c611575344e598bd094205ceea72c770a",
+    "source/semantic-key.json": "bb1a29abf5d92e097eb6e214ad74e76997a20401a5ca44001fc946e691431309",
+    "source/semantic-questions.json": "bbcf4cd131acb8cf21a540bd20bfa8525c91dc5d74bf4196a170fc5295a306e4"
+  }
+}

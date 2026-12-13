@@ -1,0 +1,4761 @@
+[
+  {
+    "id": "03870d96f2d84203a9",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "reported_reason",
+        "right": "reason_at_selection"
+      },
+      "observed": {
+        "reported_reason": "empty",
+        "reason_at_selection": "unsupported",
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "4dc664fe217a284d9b51f765f2081bf24b488bba49712ff47854623789bcf102"
+  },
+  {
+    "id": "054123ab081beaa067",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "used",
+        "right": "designated"
+      },
+      "observed": {
+        "designated": "B",
+        "sent": "B",
+        "received": "B",
+        "read": "B",
+        "used": "B",
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "1d0b567b8d39f1610ed7afe5096b6b501b2d48f04740a89f2861d5979789ec4b"
+  },
+  {
+    "id": "0e859046c30d31be68",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_cause",
+        "right": "targeted"
+      },
+      "observed": {
+        "observed_cause": "alias",
+        "targeted": "alias",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "dd1fd86c84a2d4a66a6f82ffe15d12b2e1340fa343eba331a9535641e57eaa6e"
+  },
+  {
+    "id": "0fba7fa95a3d42718e",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "plan",
+        "right": "required"
+      },
+      "observed": {
+        "required": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "plan": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "input_digest": "571fea78ee4d95f68583f241abbf2ac77442375a9dd855e0657a8c16050f5c81"
+  },
+  {
+    "id": "10f1e56f5cd434e51f",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "reported_reason",
+        "right": "reason_at_selection"
+      },
+      "observed": {
+        "reported_reason": "empty",
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "dbaac49252ac163384547b76bc9a624309b2dd1b0ce1ad0a318c02fff6f8aa8e"
+  },
+  {
+    "id": "137235e7cc02563ee1",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "returned",
+        "right": "readback"
+      },
+      "observed": {
+        "write_path": [
+          "format-1"
+        ],
+        "read_path": [
+          "format-1"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "4b6d799edfbe2ce6aa9a7a30d77b7254653f1963ab0f535ece9691eb24e79cbc"
+  },
+  {
+    "id": "1dc09c370b5916469d",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "reported_reason",
+        "right": "reason_at_selection"
+      },
+      "observed": {
+        "reported_reason": "excluded",
+        "reason_at_selection": "excluded",
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "487b1d1626fa63cf39c013517777c68143819997c89bbebf953fd27933c18727"
+  },
+  {
+    "id": "23c79b08ee3094dea7",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "joined_ids",
+        "right": "required_ids"
+      },
+      "observed": {
+        "required_ids": [
+          "e1",
+          "e2"
+        ],
+        "joined_ids": [
+          "e2",
+          "e1"
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "f645f7671129f317e150bd43238864487711bcfb9e87e92f7d2bf20da78dbf44"
+  },
+  {
+    "id": "28b158d746bb38f29d",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "document_scope",
+        "right": "selected"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          2
+        ],
+        "document_scope": [
+          "B",
+          "2"
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "33d76c9f8132c89dd63181c67a6617051f250f1e3cbd7ebba30ff66bb7a33691"
+  },
+  {
+    "id": "2ca6ba06632fe5d8cb",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.other_plan-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.other_plan-2",
+        "report_time": 2,
+        "plan": "threshold-v2",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "2d1004b45c3fdcf966b2d6550230e7e5e4fd03166313b9cba25642fac384939d"
+  },
+  {
+    "id": "2cda4aba051abf5dc2",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "ff19b255c037144c3355834f031c786012592ff28d75927e5750bdd9ec414aa3"
+  },
+  {
+    "id": "3ca932f81e5daf7fd8",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "permitted"
+      },
+      "observed": {
+        "permitted": [
+          "balance",
+          "sum"
+        ],
+        "label": "sum",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "818ca2104d7709b97b11de1300ba83c80e07acec4b15991fc2cefdef584a2dd3"
+  },
+  {
+    "id": "3dc0d838e1692286a2",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_effect-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_effect-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_effect-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_effect-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "d834c5e355824a88c74534cddcd06d85b2ade242d07e4058dad249f4f87d6ae5"
+  },
+  {
+    "id": "42e36227a9e9a4a7e2",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.same_run-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.same_run-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "1a2df9aa47a19854d8751958c06ca33f81d1cdfeb7a7225d5fb6826269954609"
+  },
+  {
+    "id": "4d2a3c2dbb9cfc027c",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "payloads",
+        "right": "required_payloads"
+      },
+      "observed": {
+        "required_ids": [
+          "e1",
+          "e2"
+        ],
+        "joined_ids": [
+          "e1",
+          "e1"
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "a36baff697967da201e5e179c18389539b97f9d13e51adcda63fcdc20eedd740"
+  },
+  {
+    "id": "4d5181795ddaab7f4d",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_fail-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 4,
+        "missing": [],
+        "verdict": "FAIL",
+        "reasons": [
+          "below"
+        ]
+      },
+      {
+        "run": "separate-run",
+        "report_time": 981,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 4,
+        "missing": [],
+        "verdict": "FAIL",
+        "reasons": [
+          "below"
+        ]
+      }
+    ],
+    "input_digest": "bcbe08fc894e6e52ab48c408878767022009f42fabed84b4dad8b693c7a5f9b6"
+  },
+  {
+    "id": "4eaf22482a25c216f5",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.reused-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.reused-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.reused-0",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.reused-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "57a399fce93fa806d84aaee750e92816bcd731f6394a7f381080b11a9d84c785"
+  },
+  {
+    "id": "530566c5c5cb53b63f",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "plan",
+        "right": "required"
+      },
+      "observed": {
+        "required": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "plan": [
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    "input_digest": "84fec05eed0afc110ba92f1067a03b3c6678aa86475b5a157b2eede35ff9bd5f"
+  },
+  {
+    "id": "55c48f15d53cdb0d50",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "unknown",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "7f787323b57a86f547205aaad72de0eabc348a63c08f8f3ff12e91624f524968"
+  },
+  {
+    "id": "5bc6f14821de61f342",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "document_scope",
+        "right": "selected"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          3
+        ],
+        "document_scope": [
+          "B",
+          3
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "916fc8a3952012ed40c84a0bcefb3330a0ebf0d11021ac65eb0c84d985019817"
+  },
+  {
+    "id": "5c5865e98dc28d3493",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "374c7e8e8388d143370ec27a5fe97ea2736d1fcb9022a3cc2b90664f5accbac5"
+  },
+  {
+    "id": "5d7cf813c6dbc71d78",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "permitted"
+      },
+      "observed": {
+        "permitted": [
+          "sum",
+          "balance"
+        ],
+        "label": "sum ",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "0336b7045400311f4530f4f7624559885a5047574a1a7137b58fee7449ac4bcc"
+  },
+  {
+    "id": "5e9fe548a4b8b6f282",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "disjoint",
+        "left": "write_path",
+        "right": "read_path"
+      },
+      "observed": {
+        "write_path": [
+          "u",
+          "w"
+        ],
+        "read_path": [
+          "w",
+          "v"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "52ae75d9419d00be9bdcd9d80a4db56d2da91b0553ef243414da7053fdcd55f6"
+  },
+  {
+    "id": "5ef1ead1fc3fe7f4e2",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "26507eda6091c59051be2d63ead0a984354f0dab29722933d6a19278d254fcfd"
+  },
+  {
+    "id": "6020180bb095a5bc64",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "disjoint",
+        "left": "write_path",
+        "right": "read_path"
+      },
+      "observed": {
+        "write_path": [
+          "strip"
+        ],
+        "read_path": [
+          "direct"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "273e498910628dc64834e117293628f9b49ddf55bc0cf8e694d99c868be48f8f"
+  },
+  {
+    "id": "66900ccaebebf59c4f",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_attempt",
+        "right": "current"
+      },
+      "observed": {
+        "current": "now",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "fd9c939f4903550bfb6601a335d6e05d3dead5b93c94b0399a66b3d50860ffe4"
+  },
+  {
+    "id": "67b3a41997161e72d1",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "result",
+        "right": "target"
+      },
+      "observed": {
+        "designated": "A",
+        "sent": "A",
+        "received": "A",
+        "read": "A",
+        "used": "A-prime",
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "f8196de68117d2a8652b216a0b4c85c3bab683c4be0bcb311562204a598277fb"
+  },
+  {
+    "id": "6dfb643b22255dfc43",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "exit",
+        "right": "requested_exit"
+      },
+      "observed": {
+        "observed_cause": "harness-error",
+        "targeted": "property",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "9e697ea4be04825e0b99ac2c2c4c46ec1c310635bbbb099f0a63a89bf38cfacd"
+  },
+  {
+    "id": "78ceb5c99bcc0c0c91",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_completed-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_completed-2",
+        "report_time": 2,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "ABORTED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "c9c9f0f525c5ae01d24dc13e66db8c25e7bc450cfb25c60abbff062c2d4bbf5f"
+  },
+  {
+    "id": "7938ff3d7b9ce7e189",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_attempt",
+        "right": "current"
+      },
+      "observed": {
+        "observed_attempt": "now",
+        "current": "now",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "faa6f3fe6c07b7414d92c2dac9a1637256c23dbd1f56963c70e592026fa006b9"
+  },
+  {
+    "id": "7edf007748b6ced0aa",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_fail-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 4,
+        "missing": [],
+        "verdict": "FAIL",
+        "reasons": [
+          "below"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_fail-2",
+        "report_time": 2,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 4,
+        "missing": [],
+        "verdict": "FAIL",
+        "reasons": [
+          "below"
+        ]
+      }
+    ],
+    "input_digest": "c5a6c6cf2b0da7c60fc1b30106edc2970b8958f41d09b3268bcff161c81f4685"
+  },
+  {
+    "id": "7ff26d47cb21e5beee",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "used",
+        "right": "designated"
+      },
+      "observed": {
+        "designated": "A",
+        "sent": "A",
+        "received": "A",
+        "read": "A",
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "a6014abc556dfe924021051248f35c6226346d9728e5de2d346cea85ca3673dd"
+  },
+  {
+    "id": "811757d7d35b24d8e1",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "recorded",
+        "right": "reference"
+      },
+      "observed": {
+        "observed_attempt": "earlier",
+        "current": "now",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "85350ba650855eafde52dddd53ad9d1608d66408dc9d9f81be0bcc916eda6be9"
+  },
+  {
+    "id": "817034a0cfecc3c876",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "document_scope",
+        "right": "selected"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          2
+        ],
+        "document_scope": [
+          "C",
+          2
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "1e82beb1470aa69bfb94c18928808a060b75ffbfc8b32531084dec644b234881"
+  },
+  {
+    "id": "851251d5a3f656f886",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_attempt",
+        "right": "current"
+      },
+      "observed": {
+        "observed_attempt": "earlier",
+        "current": "now",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "6f769bccf4cbb98de38094e83121675578ed960561f1270239b854ab1d96f2f7"
+  },
+  {
+    "id": "85e7a1954aea1347d3",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "reported_reason",
+        "right": "reason_at_selection"
+      },
+      "observed": {
+        "reported_reason": "0",
+        "reason_at_selection": 0,
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "c5151cd6be184fa4c4563e900478a1781246b412a6885c06c1ef0ca2acd05199"
+  },
+  {
+    "id": "85f466f85886701615",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_cause",
+        "right": "targeted"
+      },
+      "observed": {
+        "observed_cause": "property",
+        "targeted": "property",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "7a9e45545fb53a74b3489c374d92da8a938ac8308c14421aec093eb9d96391d1"
+  },
+  {
+    "id": "88b43468b6f134547b",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": 0,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "15798a524c80dc0074ec3e59a17865ea4b17daa372d608600ceb311aca8b8852"
+  },
+  {
+    "id": "89027f89d285231f64",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_triggered-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_triggered-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_triggered-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.not_triggered-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "4c69bac139130c4c05801ec009c564ff2be34fd51593f351202c87cd6d4fdb7f"
+  },
+  {
+    "id": "8a31bf3367dc0ca29f",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_cause",
+        "right": "targeted"
+      },
+      "observed": {
+        "observed_cause": "timeout",
+        "targeted": "property",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "a086096683b5dcd0e49a70be62b7bef95a8d5feb165d76daad14f35d56422f3e"
+  },
+  {
+    "id": "8aae7a27084366c3ce",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "disjoint",
+        "left": "write_path",
+        "right": "read_path"
+      },
+      "observed": {
+        "write_path": [
+          "format-1"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "88cdaecced66ec85bbd7270f21c2090f3c8bcdd076f3478c1edf6d4474294c7a"
+  },
+  {
+    "id": "8e36fff3a8d4778f78",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "plan",
+        "right": "required"
+      },
+      "observed": {
+        "required": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "plan": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    "input_digest": "7fe4a85850648a9ddc6fff776449dbccef8e74119fdb511bd895311806e54c3c"
+  },
+  {
+    "id": "9465e85c65a00e0097",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "joined_ids",
+        "right": "required_ids"
+      },
+      "observed": {
+        "required_ids": [
+          7,
+          8
+        ],
+        "joined_ids": [
+          true,
+          8
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "29884a13bdf84bcd1d7ad5a38d7d18f571b20cb8fceb4002cfc8d2945c8dc756"
+  },
+  {
+    "id": "95ae2d6acfa7062ebc",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_attempt",
+        "right": "current"
+      },
+      "observed": {
+        "observed_attempt": "next",
+        "current": "next",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "23c21719d27d141881119a746f9a138f3817b59986032169ea049420de458edf"
+  },
+  {
+    "id": "982c023be0808dbb95",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "used",
+        "right": "designated"
+      },
+      "observed": {
+        "designated": "A",
+        "sent": "A",
+        "received": "A",
+        "read": "A",
+        "used": "A",
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "d782b1626e9deea37e8dcc02a34fc278a4365c817c389518201be3f875c6fcc7"
+  },
+  {
+    "id": "9aa6e04bad70524146",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "691ac52f48617bdd2f5cbf157c27d532e260d974e08ca080991c4ce810b11f28"
+  },
+  {
+    "id": "9ac14e9002934354a4",
+    "task": "m7",
+    "input": [
+      {
+        "run": "new-event-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "new-event-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "new-event-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "new-event-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "3b2763f35d6f6e55c1a77145d5290ff0086cfc444dbea169b3bfe161e8332ed8"
+  },
+  {
+    "id": "9e2803081ae0fca123",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "permitted"
+      },
+      "observed": {
+        "permitted": [
+          "balance",
+          "sum"
+        ],
+        "label": "account balance",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "8f63ebaf1915a799dc2f41a6362ebf4d9004a48a6d8422d94d4f397b72cdb200"
+  },
+  {
+    "id": "9eb5a7b6cc96f36632",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "plan",
+        "right": "required"
+      },
+      "observed": {
+        "plan": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    "input_digest": "a7e4750c03e643180cf8c840799ff7bfa8311f107826d568db69feb016f95222"
+  },
+  {
+    "id": "9f6f8990078cd0b66f",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-2",
+        "report_time": 2,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "9aed07fc2d78853b6e2c0a881d51b01db50ffdc874a4ecaf2c7b3b76adb9b638"
+  },
+  {
+    "id": "a3a950df7bdf332082",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "f196a70bf8a4a203f39eb4658846e07e1d80a3f57c04f2c4f89dea78a1b9709a"
+  },
+  {
+    "id": "a5d07b88ff99a1ab51",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_cause",
+        "right": "targeted"
+      },
+      "observed": {
+        "observed_cause": "harness-error",
+        "targeted": "property",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "d905d20559ecc2795c6dce43883f529d254d6602e93a9a6ca066561214b1f217"
+  },
+  {
+    "id": "adcce15fe4bf0f1eff",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "plan",
+        "right": "received"
+      },
+      "observed": {
+        "required": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "plan": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "input_digest": "e3f2d82a1116b25b4c434b42d876a54cb6fffb7b4476133f17a639521f7cb4aa"
+  },
+  {
+    "id": "b5aa010d4e649532f7",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "rows",
+        "right": "requested_count"
+      },
+      "observed": {
+        "reported_reason": "empty",
+        "reason_at_selection": "unsupported",
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "574f8b5d2f49cd289ecb2e2e16aca816ec0cfcc3f9ec02b931b437f774f8ab99"
+  },
+  {
+    "id": "b9e5b98a2a4c1e6f46",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "d477ab235ff25f4aef618a939fc8150369651e073196473957d6c3f23a3136cc"
+  },
+  {
+    "id": "bc9deddf629d370e02",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "reported_reason",
+        "right": "reason_at_selection"
+      },
+      "observed": {
+        "reported_reason": "empty",
+        "reason_at_selection": "empty",
+        "rows": 0,
+        "requested_count": 0
+      }
+    },
+    "input_digest": "0ef87f8913857cf0953e8c9fa2b9e989f320198cc84087e138fea3b1384e4a73"
+  },
+  {
+    "id": "bd838ed01eb419a5be",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "joined_ids",
+        "right": "required_ids"
+      },
+      "observed": {
+        "required_ids": [
+          "e1",
+          "e2"
+        ],
+        "joined_ids": [
+          "e1",
+          "e1"
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "19654ca49dff898e15ac95eaff34c699c6c7e4bcfc261d336d3b887b846676bf"
+  },
+  {
+    "id": "bf8440883eeeb24577",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_restore-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_restore-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_restore-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.no_restore-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "24e1db71844172b4704a3011e5ac8b845c541da59feaf88494b4ba8cdd26845a"
+  },
+  {
+    "id": "c17524e8335aec2298",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "permitted"
+      },
+      "observed": {
+        "label": "sum",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "a46a490d2341b3a6adcc0d24a7884089a75e0a799fce58cc137afc7d8705a8b8"
+  },
+  {
+    "id": "c8764138c69081a88a",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "content_digest",
+        "right": "selected_digest"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          2
+        ],
+        "document_scope": [
+          "C",
+          2
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "36818fd5a7d9af0a816046b9120437948198d5b3b04d5de92a15e580c2b3aaa1"
+  },
+  {
+    "id": "c9634bf234bf79c8ee",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "document_scope",
+        "right": "selected"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          2
+        ],
+        "document_scope": [
+          "B",
+          2
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "8e2b9852db446014b5b26645dddfa745930f60fedaee638a4c68d826bb63c593"
+  },
+  {
+    "id": "cc1fc384c6e1c0676a",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.negative_affected-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.negative_affected-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.negative_affected-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.negative_affected-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      }
+    ],
+    "input_digest": "e530b818687daa6895b6cf022f0e81832d3401a329a9200960a0b9533351d3af"
+  },
+  {
+    "id": "cd0c875a13b98970c2",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "other",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "4bcd989df80ba4e6fd3f9787d6f1fa9cc0d425da925187a40fdbfb7ba9248e4c"
+  },
+  {
+    "id": "cd30d3bd353505fdc7",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "sequence-1",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "sequence-2",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "sequence-3",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "sequence-4",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "sequence-5",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "sequence-6",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "sequence-7",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "sequence-8",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "sequence-9",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "sequence-10",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "sequence-11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "sequence-12",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "e1b88f4e6383244b7598a4b17ff48a7cda855798422be5b706b223f47e4a5cfc"
+  },
+  {
+    "id": "cfb2e10d21d75ed6c5",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "joined_ids",
+        "right": "required_ids"
+      },
+      "observed": {
+        "required_ids": [
+          "e1",
+          "e2"
+        ],
+        "joined_ids": [
+          "e1",
+          "e2"
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "07d1800293d79e856e04c6c697193ccf4d029b991f15c7da88dc6bb2f1b96d37"
+  },
+  {
+    "id": "d31325fa00644c0795",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "disjoint",
+        "left": "write_path",
+        "right": "read_path"
+      },
+      "observed": {
+        "write_path": [
+          "format-1"
+        ],
+        "read_path": [
+          "literal"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "865f4bb743341d47b5130655ddc02accd0dd077e1906404f50b1730ffb87f170"
+  },
+  {
+    "id": "d3790a6c5ec67899bf",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "permitted"
+      },
+      "observed": {
+        "permitted": [
+          "balance",
+          "sum"
+        ],
+        "label": "balance",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "71b3f542e34bdb101eefbb804b3b8bdbfa683a59de48fca6b5224ac081021906"
+  },
+  {
+    "id": "d681436fcd319d38c5",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "disjoint",
+        "left": "write_path",
+        "right": "read_path"
+      },
+      "observed": {
+        "write_path": [
+          "format-1"
+        ],
+        "read_path": [
+          "format-1"
+        ],
+        "returned": 7,
+        "readback": 7
+      }
+    },
+    "input_digest": "edac2b397f4f510c37318b83cc2935f0b73b318ac2d7661135532c73dc189112"
+  },
+  {
+    "id": "dae3cff9b280095aa5",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A-prime",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "51a0e7f01711f32fc7be52112b15cd573f40e578df005555cb9f6d4bf822aac6"
+  },
+  {
+    "id": "e018ce6e748d7fec99",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_attempt",
+        "right": "current"
+      },
+      "observed": {
+        "observed_attempt": "01",
+        "current": "1",
+        "recorded": 7,
+        "reference": 7
+      }
+    },
+    "input_digest": "587c9daab57f986b66741faf12847035e7e050fa3bec864c73ed35715cdad486"
+  },
+  {
+    "id": "e21baee52b3bb3c125",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-1",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "c94a46d2c1bb9a502aea0cd8ad3cc3728ad5f915364625793c9d93bec73990cb"
+  },
+  {
+    "id": "e659c819ab7d28e101",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "document_scope",
+        "right": "selected"
+      },
+      "observed": {
+        "selected": [
+          "B",
+          2
+        ],
+        "content_digest": "same",
+        "selected_digest": "same"
+      }
+    },
+    "input_digest": "e274bb8f2033fef14d64384bbf3acb5b26db8678825e2e09ce7c3a0e42bedb54"
+  },
+  {
+    "id": "e699856f6c567de623",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-2",
+        "report_time": 2,
+        "plan": "threshold-v1",
+        "seed": 23,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 6,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "58ca0b798612d986757b895ebf631107a168fba0b29caeded210f198ad7bd0d8"
+  },
+  {
+    "id": "e85f30fd95936b85a8",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "used",
+        "right": "designated"
+      },
+      "observed": {
+        "designated": 1,
+        "sent": "A",
+        "received": "A",
+        "read": "A",
+        "used": true,
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "e8fe4f685b382e575ec5935e32593fbeb587063d5ab8036397148f8223d62f75"
+  },
+  {
+    "id": "ebad5d109ab1cb76c9",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "member",
+        "left": "label",
+        "right": "account_terms"
+      },
+      "observed": {
+        "permitted": [
+          "balance",
+          "sum"
+        ],
+        "label": "account balance",
+        "raw": 7,
+        "displayed": 7,
+        "account_terms": [
+          "balance",
+          "account balance"
+        ]
+      }
+    },
+    "input_digest": "e254459abccb0709cf0cd85683a0ec27d5bb78f1373107f71fc2ee000e37396d"
+  },
+  {
+    "id": "f09e406ccf9ca4a748",
+    "task": "m8",
+    "input": [
+      {
+        "slot": "0/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "0/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-0/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "1/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-1/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P00",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P00",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P01",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P01",
+        "configuration": {
+          "old_cache": false,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P11",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P11",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": true
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      },
+      {
+        "slot": "2/P10",
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.M8-2/P10",
+        "configuration": {
+          "old_cache": true,
+          "prefer_cache": false
+        },
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        },
+        "implementation": "0a81ee1b3a2487e0d83f0136b262ddf9fc1baf09c8d4da10b141307b4dfbe0e3",
+        "seed": 17087
+      }
+    ],
+    "input_digest": "99fdecadbf3012de29f18feab5c3a53fcc14847ec4b6a49bfac7f244958f1d79"
+  },
+  {
+    "id": "f37a1861812a0e5f7b",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "joined_ids",
+        "right": "required_ids"
+      },
+      "observed": {
+        "required_ids": [
+          "e1",
+          "e2"
+        ],
+        "payloads": [
+          7,
+          7
+        ],
+        "required_payloads": [
+          7,
+          7
+        ]
+      }
+    },
+    "input_digest": "790b190584fe68d60c9a6b513d4f0c7b71e53f97bc312fa0cb4c4c0f02782dd3"
+  },
+  {
+    "id": "f4177f1459891425d4",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "used",
+        "right": "designated"
+      },
+      "observed": {
+        "designated": "A",
+        "sent": "A",
+        "received": "A",
+        "read": "A",
+        "used": "A-prime",
+        "result": 14,
+        "target": 14
+      }
+    },
+    "input_digest": "fef3040db4f1002082cdcb992437fb0e606318f9a131b095d336e67fd8249723"
+  },
+  {
+    "id": "f4d7daca98af8c614a",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "bag",
+        "left": "plan",
+        "right": "required"
+      },
+      "observed": {
+        "required": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "plan": [
+          1,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "received": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    "input_digest": "583c5c9e24ba75710434434c9ed398eba0fe5e7c89302332dcb7cf517f875a89"
+  },
+  {
+    "id": "f91843c480a2c68b1f",
+    "task": "m6",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-1",
+        "report_time": 1,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 5,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.two_pass-2",
+        "report_time": 2,
+        "plan": "threshold-v1",
+        "seed": 17,
+        "status": "COMPLETED",
+        "rule": "count >= 5",
+        "actual": 6,
+        "missing": [],
+        "verdict": "PASS",
+        "reasons": [
+          "enough"
+        ]
+      }
+    ],
+    "input_digest": "0b3fa22ab78e479d4276a95f27491323e9488c5ce616d84ae6f91ab100f31079"
+  },
+  {
+    "id": "fa50819f6c51519dd6",
+    "task": "m7",
+    "input": [
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-0",
+        "role": "BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "",
+        "role": "TREATMENT",
+        "primary": "stale",
+        "fixture_policy": "stale",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A-prime",
+          "result": 14,
+          "verdict": "FAIL"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-2",
+        "role": "RESTORED_BASELINE",
+        "primary": "current",
+        "fixture_policy": "current",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "run": "ade90b1f26a34e11bd0ed3c1a1326541.normal-3",
+        "role": "NEGATIVE_CONTROL",
+        "primary": "fresh_copy",
+        "fixture_policy": "fresh_copy",
+        "trace": {
+          "sent": "A",
+          "received": "A",
+          "read": "A",
+          "input": 7,
+          "unit": "integer",
+          "used": "A",
+          "result": 14,
+          "verdict": "PASS"
+        }
+      }
+    ],
+    "input_digest": "8c48fcd627bf0809c6a06f60065e415546cb11e5a4cdfaf37006e5a3d779ee1e"
+  },
+  {
+    "id": "ff75f414783f0898a5",
+    "task": "predicate",
+    "input": {
+      "rule": {
+        "op": "eq",
+        "left": "observed_cause",
+        "right": "targeted"
+      },
+      "observed": {
+        "targeted": "property",
+        "exit": 1,
+        "requested_exit": 1
+      }
+    },
+    "input_digest": "24ae3838f6d58708eb80dd22dc322780383282ffb4bb9f7e69113daa50fc8623"
+  }
+]

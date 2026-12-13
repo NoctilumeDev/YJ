@@ -1,0 +1,41 @@
+{
+  "review_sha256": "f5445d9e369bf73614ffabfffa10f9f0b59743d442bd2d9f53f506e099b8c32f",
+  "wheel_sha256": "da9ede43b1f1f51a429dff0fa3bbddca9da441c4bbfd8acc2fce400e8c626142",
+  "source_commit": "3a177a364d840ad02672e239cbaa87f1d9088787",
+  "recorded_attempts": {
+    "linux": {
+      "member": "proof/linux/scale.zip!close/store/measure/attempts/attempt-0001-35ce61f1/checks/meter",
+      "files": {
+        "response.json": {
+          "local": "response.json",
+          "sha256": "82afc28cac431c6bbe93c9d6fd2a2f910c3c2fa7b7ecb9d892cc1c01e52f0181"
+        },
+        "readings.json": {
+          "local": "readings.json",
+          "sha256": "fd8b6676be5201fecfc454cf6bf6790c753f2834b1adae4689f6477b5206f132"
+        },
+        "conversion.json": {
+          "local": "conversion.json",
+          "sha256": "44c050c037a89b0f45405784adeb77a4e4ffa103f1a98eb8b221ee9d0e3d759c"
+        }
+      }
+    },
+    "windows": {
+      "member": "proof/windows/scale.zip!close/store/measure/attempts/attempt-0001-3525ef4f/checks/meter",
+      "files": {
+        "response.json": {
+          "local": "response.json",
+          "sha256": "82afc28cac431c6bbe93c9d6fd2a2f910c3c2fa7b7ecb9d892cc1c01e52f0181"
+        },
+        "readings.json": {
+          "local": "readings.json",
+          "sha256": "fd8b6676be5201fecfc454cf6bf6790c753f2834b1adae4689f6477b5206f132"
+        },
+        "conversion.json": {
+          "local": "conversion.windows.json",
+          "sha256": "3dd6604f9f961db8aae8d0ec91a17027e835ec3cbe87dd0c1b35d54d82018472"
+        }
+      }
+    }
+  }
+}

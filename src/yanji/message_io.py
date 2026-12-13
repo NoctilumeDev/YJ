@@ -1,9 +1,8 @@
 """Read messages directly, without a language compiler or a running agent."""
 from copy import deepcopy
-import json
 import uuid
 
-from . import exchange
+from . import exchange, json_values
 
 
 def technical_review(report):
@@ -24,9 +23,16 @@ def technical_review(report):
 
 
 def wrap_review(report):
-    return exchange.make("reconciliation", task_id=report["task_id"], object_id=report["task_id"],
+    body = technical_review(report)
+    # Never emit rounded differences inside a v1 review. A review can contain
+    # both v1 readings and exact decimals from other channels.
+    protocol = exchange.PROTOCOL
+    if json_values.has_decimal(body):
+        protocol = exchange.DECIMAL_PROTOCOL
+        body = json_values.loads(json_values.dumps(body))
+    return exchange.make("reconciliation", protocol=protocol, task_id=report["task_id"], object_id=report["task_id"],
                          run_id="review-" + uuid.uuid4().hex, version=None, contract_sha256=None,
-                         recorded_at=report["generated_at"], data={"report": technical_review(report)})
+                         recorded_at=report["generated_at"], data={"report": body})
 
 
 def wrap_approval(proposal, authorization):
@@ -48,6 +54,11 @@ def approval_for(message, proposal):
 
 
 _LABELS = {
+    "channel_plan": ("事先列出的交接清单", "Planned handoffs"),
+    "channel_host_plan": ("程序列出的交接清单，不表示人已授权", "Handoffs listed by the host. No human approval implied"),
+    "channel_sent": ("发送方留存的内容", "Sender's record"),
+    "channel_received": ("接收方留存的内容", "Recipient's record"),
+    "channel_available": ("已提供给人查看，无法确认是否读过或同意", "Available to read. Reading and consent unknown"),
     "draft": ("合同草案，尚未确认", "Draft requirements, awaiting confirmation"),
     "requirements": ("检查要求", "Requirements for this run"),
     "assignment": ("交给 Agent 的任务", "Assignment sent to the agent"),
@@ -72,6 +83,11 @@ def render(message, language, *, paired=False, details=False):
     event, data = message["event"], message["data"]
     lines = [_LABELS[event][int(en)], text("任务 ", "Task ") + message["task_id"] +
              text(" · 轮次 ", " · Run ") + message["run_id"], message["recorded_at"]]
+    if event == "channel_plan":
+        lines.append(text("交接次数 ", "Handoffs ") + str(len(data["transfers"])))
+    if event in {"channel_sent", "channel_received", "channel_available"}:
+        lines.append(data["transfer_id"] + " · " + " → ".join(exchange.ROUTES[data["channel"]]))
+        lines.append(json_values.dumps(data["payload"], ensure_ascii=False))
     if event in {"requirements", "draft", "assignment"}:
         contract = (data["order"] if event == "assignment" else data)["contract"]
         lines.extend([contract["goal"], contract["scope"], *contract["open_questions"]])
@@ -94,7 +110,7 @@ def render(message, language, *, paired=False, details=False):
             if item["fact_validity"].get(k) is not True:
                 lines.append(k + text(" 未确认", " unconfirmed"))
             elif type(value) in (bool, int, float, str):
-                lines.append(k + " = " + json.dumps(value, ensure_ascii=False))
+                lines.append(k + " = " + json_values.dumps(value, ensure_ascii=False))
     if event == "agent_reply":
         lines.extend([data["action"], *data.get("questions", [])])
         if "reason" in data:
@@ -109,5 +125,5 @@ def render(message, language, *, paired=False, details=False):
                      text("未核对原请求。", "Original request not checked."))
     lines.append(text("消息格式和摘要相符。还没核实发送者和原件。", "Format and digest checked. Sender and original files unverified."))
     if details:
-        lines.append(json.dumps(message, ensure_ascii=False, indent=2))
+        lines.append(json_values.dumps(message, ensure_ascii=False, indent=2))
     return "\n".join(lines)
