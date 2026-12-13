@@ -111,7 +111,7 @@ def validate(profile):
 
 def read(path: Path):
     """Resolve a tool folder relative to the operator's profile, without running it."""
-    profile = load_record(path)
+    profile = load_record(path, legacy=True)
     for check in profile["contract"]["checks"]:
         adapter = check["adapter"]
         if adapter.get("kind") == "command":

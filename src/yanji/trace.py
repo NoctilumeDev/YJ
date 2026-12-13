@@ -14,9 +14,9 @@ import uuid
 
 from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
-from veritrail.jsonio import load_json_object_bytes, read_stable_bytes
+from veritrail.jsonio import read_stable_bytes
 
-from . import exchange
+from . import exchange, json_values
 from .artifacts import checked_path
 from .proof import ReportTarget
 from .store import TaskStore, read_json, write_json
@@ -63,7 +63,7 @@ def _save_messages(directory, request, recorded_at):
                 continue
             raw = read_stable_bytes(path, label=name, max_bytes=32 * 1024 * 1024)
             hashes[name] = sha256_bytes(raw)
-            originals[name] = load_json_object_bytes(raw, name=name, label=name)
+            originals[name] = json_values.legacy_object(raw)
             message = delivery_message(event, request, originals, hashes, recorded_at)
             root = checked_path(directory / "messages", exists=False)
             root.mkdir(exist_ok=True)

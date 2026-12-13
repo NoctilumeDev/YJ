@@ -7,9 +7,9 @@ import re
 
 from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
-from veritrail.jsonio import load_json_object_bytes, read_stable_bytes
+from veritrail.jsonio import read_stable_bytes
 
-from . import exchange
+from . import exchange, json_values
 from .artifacts import checked_path, tree_identity
 from .proof import _id
 from .trace import DELIVERY_FILES, delivery_message
@@ -72,7 +72,7 @@ class _Records:
                 return {}
             raw = _bytes(file)
             self.hashes[name] = sha256_bytes(raw)
-            record = load_json_object_bytes(raw, name=name, label=name)
+            record = json_values.legacy_object(raw)
             sha256_json(record)
             if not record:
                 raise ValueError

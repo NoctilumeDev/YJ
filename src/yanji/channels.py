@@ -3,15 +3,15 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 import uuid
 
-from veritrail.canonical import sha256_json, sha256_bytes
+from veritrail.canonical import sha256_bytes
 from veritrail.jsonio import read_stable_bytes
 from veritrail.errors import VeriTrailError
 
-from . import exchange
+from . import exchange, json_values
+from .json_values import sha256_json
 from .artifacts import checked_path
 
 
@@ -165,9 +165,9 @@ def transfer(transfer_id, channel, *, check_id=None, case_id=None, call_id=None,
 
 
 def plan(*, task_id, object_id, version, contract_sha256, run_id, transfers,
-         comparisons=(), links=(), actions=(), by_host=False):
+         comparisons=(), links=(), actions=(), by_host=False, protocol=exchange.PROTOCOL):
     event = "channel_host_plan" if by_host else "channel_plan"
-    return exchange.make(event, task_id=task_id, object_id=object_id,
+    return exchange.make(event, task_id=task_id, object_id=object_id, protocol=protocol,
                          version=version, run_id=run_id, contract_sha256=contract_sha256,
                          data={"transfers": list(transfers), "comparisons": list(comparisons), "actions": list(actions),
                                "links": list(links)})
@@ -223,11 +223,11 @@ def validate_plan(message):
 
 
 def endpoint(side, *, task_id, object_id, version, contract_sha256, run_id, plan_sha256,
-             route, payload, missing=(), evidence=()):
+             route, payload, missing=(), evidence=(), protocol=exchange.PROTOCOL):
     """Each writer supplies what it actually sent or received, including IDs."""
     if side not in ("sent", "received", "available"):
         raise ValueError("Unknown end of a handoff")
-    return exchange.make("channel_" + side, task_id=task_id, object_id=object_id,
+    return exchange.make("channel_" + side, task_id=task_id, object_id=object_id, protocol=protocol,
                          version=version, run_id=run_id, contract_sha256=contract_sha256,
                          data={**{k: route[k] for k in _SLOT}, "plan_sha256": plan_sha256,
                                "payload": payload}, missing=missing, evidence=evidence)
@@ -343,6 +343,12 @@ def review_channels(root: Path, *, pins=()):
             except RECORD_ERRORS:
                 issue("ATTACHMENT", name, "附件缺失、已改变或无法读取。",
                       "An attachment is missing, changed or unreadable.", task_id=task)
+        except json_values.PrecisionLoss as exc:
+            # This file is still available for inspection. Do not infer a task or writer.
+            issue("PRECISION_LOSS", name,
+                  f"旧格式无法保留 {exc.location} 的小数精度，请核对原件。",
+                  f"The old format loses precision at {exc.location}. Check the original record.",
+                  field=exc.pointer, file_sha256=digest)
         except RECORD_ERRORS:
             issue("INVALID_RECORD", name, "记录不完整、位置不对或内容与摘要不符。",
                   "A record is incomplete, misplaced or inconsistent with its digest.")
@@ -402,6 +408,11 @@ def _review_plan(filename, message, entries, issues, comparisons):
             issue("UNEXPECTED", name, tid, "原清单里没有这次交接。", "This handoff was not planned.")
             continue
         slot = slots[tid]
+        if msg["schema_version"] != message["schema_version"]:
+            issue("WRONG_PROFILE", name, tid, "交接记录与清单约定的数值格式不同。",
+                  "This record uses a different number format from the plan.",
+                  side=msg["event"].removeprefix("channel_"))
+            continue
         wrong = [k for k in _SCOPE if msg[k] != scope[k]] + [k for k in _SLOT if row[k] != slot[k]]
         if wrong:
             issue("WRONG_TARGET", name, tid, "这条记录和原定的任务、对象或调用对不上。",
@@ -576,7 +587,7 @@ def describe_changes(item, language):
     def show(row, side):
         if side not in row:
             return "缺少" if language == "zh" else "missing"
-        return json.dumps(row[side], ensure_ascii=False)
+        return json_values.dumps(row[side], ensure_ascii=False)
 
     values = []
     for row in item.get("changes", []):
@@ -605,7 +616,7 @@ def render_channels(report, language, details=False):
             for label, row in [(t("约定", "Requested"), case["required"]),
                                (t("实际", "Observed"), next(iter(case["observed"]), {})),
                                (t("上报", "Reported"), next(iter(case["reported"]), {}))]:
-                lines.append(label + " " + json.dumps(row, ensure_ascii=False))
+                lines.append(label + " " + json_values.dumps(row, ensure_ascii=False))
     if "no-independent-plan-digest" in report["limits"]:
         lines.append(t("未提供另存的清单摘要，无法确认清单是否齐全。",
                        "No separate plan digest supplied. The list may be incomplete."))

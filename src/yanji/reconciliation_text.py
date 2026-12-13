@@ -1,16 +1,17 @@
 """Explain the saved results without changing or combining their verdicts."""
 from __future__ import annotations
 
-import json
 import re
 
-from . import __version__
+from . import __version__, json_values
 
 
 # Current reports already have Chinese explanations. Saved public messages
 # contain only English. Translate known descriptions exactly, never guess from
 # an issue code whose meaning or details may have changed in another version.
 _SAVED_ZH = {
+    "This record uses a different number format from the plan.": "交接记录与清单约定的数值格式不同。",
+    "The two ends recorded different content.": "两端保存的内容不同。",
     "A selected directory matches no recorded delivery and was not read.": "指定的目录与已记录的交付位置对不上，未读取该目录。",
     "A task event is missing, repeated, out of order or changed.": "任务历史有缺失、重复、顺序错误或内容变动。",
     "A temporary directory was created. It was not selected for inspection.": "曾创建临时目录。未指定该目录，无法确认是否留下文件。",
@@ -106,6 +107,8 @@ _SAVED_ZH = {
 }
 
 _SAVED_PATTERNS = (
+    (r"The old format loses precision at (.+)\. Check the original record\.",
+     "旧格式无法保留 {} 的小数精度，请核对原件。"),
     (r"The contract changed to revision (\d+)\. Its revision file does not show a verifiable approval\.",
      "合同已改到第 {} 版。修订文件里没找到可用的授权记录。"),
     (r"Yanji reported (\w+), but the delivery system received (\w+)\.",
@@ -326,7 +329,7 @@ def render_reconciliation(report: dict, language: str = "zh", details: bool = Fa
         extra = _unfamiliar(row)
         if extra:
             lines.append(say("这些额外信息还没有说明，保留原文供你核对。", "These extra fields have no explanation yet. Check the original values."))
-            lines.append(json.dumps(extra, ensure_ascii=False, sort_keys=True))
+            lines.append(json_values.dumps(extra, ensure_ascii=False, sort_keys=True))
         diagnosis = row.get("includes_diagnosis")
         if diagnosis:
             lines.append(say("这次检查包含原因排查。排查通过不代表程序已经修好。",

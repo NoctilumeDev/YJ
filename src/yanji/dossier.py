@@ -10,8 +10,9 @@ from urllib.parse import quote
 
 from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
-from veritrail.jsonio import load_json_object_bytes, read_stable_bytes
+from veritrail.jsonio import read_stable_bytes
 
+from . import json_values
 from .artifacts import _file_hash, _name, checked_path, paths_overlap
 from .message_io import technical_review
 from .reconcile import reconcile
@@ -56,7 +57,7 @@ def _write(path, raw):
 
 
 def _json(value):
-    return (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    return (json_values.dumps(value, indent=2) + "\n").encode("utf-8")
 
 
 def _files(root, issues):
@@ -129,7 +130,7 @@ def _record(node, path, name, digest, output, task_id):
         if sha256_bytes(raw) != digest:
             raise ValueError
         try:
-            doc = load_json_object_bytes(raw, name=name, label=name)
+            doc = json_values.legacy_object(raw)
         except _ERRORS:
             doc = {}  # A damaged original can still be opened and compared byte for byte.
         if field in doc:
@@ -252,7 +253,7 @@ def _operator_records(task, paths, output, findings):
             findings.append(_omitted(file.name, owner))
             continue
         try:
-            doc = load_json_object_bytes(raw, name=path.name, label="operator record")
+            doc = json_values.legacy_object(raw)
             if (task.get("changed_during_indexing") or doc.get("task_id") != owner
                     or doc.get("contract_sha256") not in contracts):
                 raise ValueError
@@ -364,18 +365,34 @@ def _handoffs(root, output, modules, pins, store):
     report = review_channels(root, pins=pins)
     records = []
     findings = list(report["findings"])
+
+    def original(relative, digest):
+        for part in relative.split("/"):
+            _name(part)
+        path = checked_path(root / relative)
+        if not path.is_relative_to(root):
+            raise ValueError
+        raw = read_stable_bytes(path, label="handoff", max_bytes=32 * 1024 * 1024)
+        if sha256_bytes(raw) != digest:
+            raise ValueError
+        return path, raw
+
+    # The file has an identity even when the message cannot establish its own scope.
+    unverified = []
+    for issue in report["findings"]:
+        if issue["code"] == "PRECISION_LOSS":
+            name = issue["file"]
+            try:
+                path, _ = original(name, issue["file_sha256"])
+                unverified.append({"name": name, "path": _relative(path, output),
+                                   "sha256": issue["file_sha256"], "field": issue["field"]})
+            except _ERRORS:
+                findings.append(_omitted(name, None))
     for row in report["records"]:
         relative = row["path"]
         try:
-            for part in relative.split("/"):
-                _name(part)
-            path = checked_path(root / relative)
-            if not path.is_relative_to(root):
-                raise ValueError
-            raw = read_stable_bytes(path, label="handoff", max_bytes=32 * 1024 * 1024)
-            if sha256_bytes(raw) != row["sha256"]:
-                raise ValueError
-            doc = load_json_object_bytes(raw, name=relative, label="handoff")
+            path, raw = original(relative, row["sha256"])
+            doc = json_values.loads(raw)
         except _ERRORS:
             findings.append(_omitted(relative, row["task_id"]))
             continue
@@ -400,6 +417,8 @@ def _handoffs(root, output, modules, pins, store):
                     run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
             inventories.append(item)
         findings.extend(match_check_files(store / task_id, task_id, ids, records))
+    if unverified:
+        report["unverified"] = unverified
     return {**report, "records": records, "findings": findings, "pins": list(pins),
             "contract_inventories": inventories}
 
@@ -588,6 +607,11 @@ def _pages(index, output, lang):
             if row.get("matched_run"):
                 label += " · " + link(say("查看对应轮次", "Open matching run"), row["matched_run"] + "/README.md", "handoffs")
             lines.append(record(row, "handoffs") + " · " + label)
+        if channels.get("unverified"):
+            lines.extend(["", say("## 小数精度无法保留，原件归属待核实",
+                                  "## Decimal precision loss · unverified originals"), ""])
+            for ref in channels["unverified"]:
+                lines.append(record(ref, "handoffs") + " · " + _text(ref["field"]))
         save("handoffs", lines)
     save("", root)
 

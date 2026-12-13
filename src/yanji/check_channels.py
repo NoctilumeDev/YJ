@@ -149,7 +149,7 @@ def check_inventories(task, task_id, run_ids, records):
             if type(revision) is not int or revision < 1:
                 raise ValueError
             original = f"contracts/{revision:04d}.json"
-            contract = validate_contract(load_record(task / original))
+            contract = validate_contract(load_record(task / original, legacy=True))
             digest = sha256_json(contract)
             if digest != state.get("contract_sha256"):
                 raise ValueError
@@ -223,8 +223,8 @@ def match_check_files(task, task_id, run_ids, records):
         try:
             # Paths come from the selected store and its validated contract.
             attempt = checked_path(task / "attempts" / run)
-            contract = validate_contract(load_record(attempt / "contract.json"))
-            req = load_record(attempt / "request.json")
+            contract = validate_contract(load_record(attempt / "contract.json", legacy=True))
+            req = load_record(attempt / "request.json", legacy=True)
             if (not isinstance(req, dict) or req.get("attempt_id") != run or req.get("task_id") != task_id
                     or req.get("candidate_sha256") != row["version"] or contract["id"] != row["object_id"]
                     or req.get("contract_sha256") != row["contract_sha256"]
@@ -245,7 +245,7 @@ def match_check_files(task, task_id, run_ids, records):
                 ends = [r for r in records if r["plan_sha256"] == digest and r["channel"] == route
                         and r["check_id"] == key and r["side"] == side]
                 try:
-                    actual = sha256_json(load_record(attempt / filename))
+                    actual = sha256_json(load_record(attempt / filename, legacy=True))
                     if len(ends) == 1 and ends[0].get("public_message_sha256") == actual:
                         continue
                 except channels.RECORD_ERRORS:

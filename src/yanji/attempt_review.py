@@ -13,8 +13,9 @@ from veritrail.acceptance_evaluation import evaluate_acceptance
 from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.evidence import import_evidence_document
-from veritrail.jsonio import load_json_object_bytes, read_stable_bytes
+from veritrail.jsonio import read_stable_bytes
 
+from . import json_values
 from .artifacts import checked_path, tree_identity
 from .method import compiled_obligations, report as method_report
 from .proof import _id, build_evidence, make_plan
@@ -46,23 +47,38 @@ class _Reader:
     def issue(self, code, name, zh, en):
         self.issues.append({"code": "ATTEMPT_" + code, "file": name, "zh": zh, "en": en})
 
-    def read(self, name):
-        # Names are constants here. Never follow a path supplied in a record.
+    def read(self, name, *, reply=False):
+        # Constants and known filenames in the local tree only. Never follow a path in a record.
         try:
             path = checked_path(self.path / name, exists=False)
             if not path.exists():
                 self.issue("MISSING_FILE", name, f"缺少文件 {name}。", f"Missing file {name}.")
                 return {}
-            raw = read_stable_bytes(path, label=name, max_bytes=32 * 1024 * 1024)
+            raw = read_stable_bytes(path, label=name, max_bytes=(4 if reply else 32) * 1024 * 1024)
             if self.files and sha256_bytes(raw) != self.files.get(name):
                 self.issue("CHANGED", name, "核对过程中这份记录发生了变化。", "The record changed during review.")
                 return {}
-            value = load_json_object_bytes(raw, label=name, name=name)
+            value = json_values.legacy_object(raw)
             sha256_json(value)  # Reject non-finite numbers and invalid text.
             return value
+        except json_values.PrecisionLoss as exc:
+            self.issues.append({"code": "ATTEMPT_PRECISION_LOSS", "file": name, "field": exc.pointer,
+                                "zh": f"旧格式无法保留 {exc.location} 的小数精度，请核对原件。",
+                                "en": f"The old format loses precision at {exc.location}. Check the original record."})
         except _ERRORS:
-            self.issue("UNREADABLE_FILE", name, f"无法可靠读取 {name}。", f"Could not safely read {name}.")
-            return {}
+            # A checker may have left an intentionally rejected or incomplete reply.
+            # Continue to report its original status, without reclassifying the error.
+            if not reply:
+                self.issue("UNREADABLE_FILE", name, f"无法可靠读取 {name}。", f"Could not safely read {name}.")
+        return {}
+
+    def check_reply_numbers(self, contract):
+        # Historical observations may already have rounded a raw checker reply.
+        # Inspect the original even without a journal, or when the host rejected it.
+        for check in contract["checks"]:
+            name = f"checks/{check['id']}/response.json"
+            if check["adapter"]["kind"] == "command" and name in self.files:
+                self.read(name, reply=True)
 
 
 def _inventory(reader, req, selection, receipt, bundle):
@@ -222,6 +238,7 @@ def review_attempt(path: Path, task_id: str) -> dict:
                      "Cannot determine the required checks from this request and contract.")
         return review
     review["request"] = request
+    reader.check_reply_numbers(contract)
     if ("message_protocol" in receipt or "tool-sources/yanji/exchange.py" in reader.files
             or any(name.startswith("messages/") for name in reader.files)):
         from . import attempt_messages, exchange

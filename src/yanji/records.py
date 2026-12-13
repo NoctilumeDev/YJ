@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import copy
-import json
 from typing import NamedTuple
+
+from . import json_values
 
 
 def dumps(value) -> str:
     """Format CLI output. Storage and digest calculations use their own serializers."""
-    return json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+    return json_values.dumps(value, indent=2)
 
 
 class _Layout(NamedTuple):

@@ -115,9 +115,31 @@ yanji channels --input handoffs --lang zh --human --details
 
 这些做法来自旧 R1 的[范围与反例](../CHANNELS-R1.zh-CN.md)。每条信道仍需按自身合同列出要求。
 
+<a id="decimal-handoff"></a>
+## 核对两个很接近的读数
+
+合同要求区分小数时，先约定[数值格式](messages.md)，再从原件生成记录。这里用模拟编号和摘要展示清单与发件。
+
+```python
+# decimal-handoff
+from decimal import Decimal
+from yanji import channels, exchange
+
+scope = dict(task_id="sample", object_id="reading", version="a" * 64,
+             contract_sha256="b" * 64, run_id="run-1")
+route = channels.transfer("point-1", "business_evidence")
+plan = channels.plan(**scope, transfers=[route], protocol=exchange.DECIMAL_PROTOCOL)
+sent = channels.endpoint("sent", **scope, route=route, plan_sha256=plan["sha256"],
+                         protocol=plan["schema_version"],
+                         payload={"value": Decimal("1.0000000000000001")})
+assert exchange.validate(sent)["data"]["payload"]["value"] != Decimal("1.0")
+```
+
+收件方用同一份清单和自己的实收数据生成 `received`。两方分别保存原件。若收件读数是 `1.0`，信道的 `DIFFERENT` 会指出 `/value`，两端数值都可回查。若旧格式无法保留原值，卷宗在 `handoffs/README.md` 和 `index.json` 的 `channels.unverified` 单独列出可核对摘要的原件。该文件无法证明自己属于哪个任务。缺少合格记录时，不能推断发送或接收动作一定没发生。
+
 ## 给其他组件接线
 
-[信道表](../../src/yanji/exchange.py)列出了每条线的发送方和接收方。它们共用[一套消息格式](../message-v1.schema.json)。[记录和核对接口](../../src/yanji/channels.py)可单独使用。每个组件写自己的记录，原件存放在各自的目录中。
+[信道表](../../src/yanji/exchange.py)列出了每条线的发送方和接收方。默认使用[v1 消息格式](../message-v1.schema.json)。[记录和核对接口](../../src/yanji/channels.py)可单独使用。每个组件写自己的记录，原件存放在各自的目录中。
 
 1. 先用 `transfer` 列出每一次预期交接，再用 `plan` 固定清单。计划和记录共用任务、对象、版本、合同摘要和轮次。另记交接号、检查项、调用号和交付号。多次调用或交付要分开登记。人提供的清单与宿主生成的清单分别标明来源，清单本身不授予权限。
 2. 各方用各自实际观察到的内容调用 `endpoint` 和 `record`。发送方写 `sent`，接收方写 `received`。面向人的入口只记 `available`，表示可查。收到、看过、同意是三件事。接收端不能从发送方档案复制一个收件证明。

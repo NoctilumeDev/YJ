@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import argparse
-import json
 from functools import partial
 import re
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, json_values
 from .human import (HumanArgumentParser, add_display_arguments, choose, render_error,
                     render_attempt, render_file, render_report, requested_language, utf8_output)
 from .records import describe, dumps as format_record
@@ -20,7 +19,7 @@ def dumps(value):
     try:
         text.encode(getattr(sys.stdout, "encoding", None) or "utf-8")
     except UnicodeEncodeError:
-        return json.dumps(value, ensure_ascii=True, indent=2, allow_nan=False)
+        return json_values.dumps(value, ensure_ascii=True, indent=2)
     return text
 
 
@@ -269,8 +268,8 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "authorize-revision":
             from .revision import authorize
             from .reconcile import load_record
-            proposal = load_record(args.proposal)
-            value = authorize(proposal, args.key, load_record(args.decisions), ttl_seconds=args.ttl_seconds)
+            proposal = load_record(args.proposal, legacy=True)
+            value = authorize(proposal, args.key, load_record(args.decisions, legacy=True), ttl_seconds=args.ttl_seconds)
             if args.message:
                 from . import exchange, message_io
                 value = message_io.wrap_approval(proposal, value)
@@ -281,10 +280,10 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "revise":
             from .reconcile import load_record
             from . import exchange, message_io, revision
-            approval = load_record(args.authorization)
+            approval = load_record(args.authorization, legacy=True)
             if isinstance(approval, dict) and approval.get("schema_version") == exchange.PROTOCOL:
                 folder = revision.proposal_directory(product.store, args.task, args.proposal_id)
-                approval = message_io.approval_for(approval, load_record(folder / "proposal.json"))
+                approval = message_io.approval_for(approval, load_record(folder / "proposal.json", legacy=True))
             value = product.revise(args.task, args.proposal_id, approval, args.key)
         elif name == "verify":
             value = product.verify(args.task, channels=args.channels)

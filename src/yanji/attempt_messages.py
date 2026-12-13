@@ -82,7 +82,7 @@ def _check_reply(directory, question, observation):
 
 def decided(attempt, contract, request):
     from .reconcile import load_record
-    source = load_record(attempt / "acceptance" / "acceptance-report.json")
+    source = load_record(attempt / "acceptance" / "acceptance-report.json", legacy=True)
     exchange.save(attempt / "messages" / "verdict.json", _result(attempt, source, _identity(contract, request)))
 
 

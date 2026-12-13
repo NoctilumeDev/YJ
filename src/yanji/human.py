@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-import json
+from decimal import Decimal
 import sys
 from pathlib import Path
 
-from veritrail.canonical import sha256_json
+from . import json_values
+from .json_values import sha256_json
 from .report_evidence import load_attempt, RecordMismatch
 from .report_summary import (check_counts, demo_attempt, headline, is_observation,
                              readings, report_identity, transfer_results)
@@ -375,11 +376,11 @@ class _View:
             return choose(("空值（null）", "null"), self.language)
         if not self.details and isinstance(value, (dict, list)):
             if isinstance(value, list) and len(value) <= 4 and all(not isinstance(x, (dict, list)) for x in value):
-                short = json.dumps(value, ensure_ascii=False)
+                short = json_values.dumps(value)
                 if len(short) <= 64:
                     return short
             return self.t("compound", kind=choose(("对象", "object"), self.language) if isinstance(value, dict) else choose(("列表", "list"), self.language), count=len(value))
-        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        return value if isinstance(value, str) else json_values.dumps(value)
 
     def text(self, value):
         if not isinstance(value, str):
@@ -499,7 +500,10 @@ def render_error(value, *, language="zh"):
          ("请为每份原件指定已选中的任务编号和 .json 文件。", "For each record, name a selected task and a .json file.")),
         (("Choose an output directory outside the selected records",),
          ("请把卷宗放在所选原件目录之外。", "Choose an index directory separate from the selected originals.")),
-        (("Unexpected message event", "Unexpected value", "Wrong type in", "Invalid message", "Missing or unexpected fields"),
+        (("Cannot preserve the decimal at ",),
+         ("旧格式无法保留这份原件的小数精度。请核对原值和约定的数值格式。",
+          "The old format loses decimal precision. Check the original value and agreed number format.")),
+        (("Unsupported message format for this event", "Unexpected message event", "Unexpected value", "Wrong type in", "Invalid message", "Missing or unexpected fields"),
          ("消息类型或内容不符合约定。请核对字段和格式版本。", "The message type or contents do not match the agreed format. Check its fields and version.")),
         (("Reply does not match", "This message is not a reply"),
          ("这份回复和你提供的请求对不上。请检查任务、版本和轮次。", "The reply does not match the supplied request. Check the task, version and run.")),
@@ -664,7 +668,7 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
     for field in ("date", "created_at", "generated_at", "captured_at", "issued_at", "expires_at"):
         if field == "created_at" and rows and value.get("report_kind"):
             continue
-        if isinstance(value.get(field), (str, int, float)) and type(value[field]) is not bool:
+        if isinstance(value.get(field), (str, int, float, Decimal)) and type(value[field]) is not bool:
             displayed_time = value[field]
             if "proposal_id" in value and type(displayed_time) is int and field in {"created_at", "issued_at", "expires_at"}:
                 try:
@@ -714,7 +718,7 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
                         operator = item["operator"]
                         text += " (" + view.operand(item.get("left")) + " " + (choose(OPERATORS[operator], language) if operator in OPERATORS else str(operator)) + " " + view.operand(item.get("right")) + ")"
                     return text
-                if isinstance(item, list) and all(isinstance(entry, (str, int, float, bool)) or entry is None for entry in item):
+                if isinstance(item, list) and all(isinstance(entry, (str, int, float, Decimal, bool)) or entry is None for entry in item):
                     return "; ".join(view.text(entry) for entry in item)
                 return view.text(item)
             action = change.get("required_action", "")
@@ -891,8 +895,9 @@ def render_report(value, *, source=None, contract=None, language="zh", details=F
 def render_file(path, *, contract_path=None, language="zh", details=False):
     """Read the explicitly named files only, without creating a task store."""
     path = Path(path)
-    value = json.loads(path.read_text(encoding="utf-8-sig"))
-    contract = json.loads(Path(contract_path).read_text(encoding="utf-8-sig")) if contract_path is not None else None
+    value = json_values.loads(path.read_text(encoding="utf-8-sig"))
+    contract = (json_values.loads(Path(contract_path).read_text(encoding="utf-8-sig"), legacy=True)
+                if contract_path is not None else None)
     return render_report(value, source=path, contract=contract, language=language, details=details)
 
 

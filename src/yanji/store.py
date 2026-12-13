@@ -5,7 +5,6 @@ from contextlib import contextmanager
 import copy
 from datetime import datetime, timezone
 import errno
-import json
 import os
 from pathlib import Path
 import re
@@ -14,6 +13,7 @@ import time
 import uuid
 
 from veritrail.canonical import canonical_json_bytes, sha256_json
+from yanji import json_values
 from yanji.artifacts import checked_path, paths_overlap, tree_identity
 
 
@@ -28,7 +28,7 @@ _HELD = threading.local()
 
 
 def read_json(path: Path):
-    return json.loads(checked_path(path).read_text(encoding="utf-8"))
+    return json_values.loads(checked_path(path).read_bytes(), legacy=True)
 
 
 def write_json(path: Path, value, *, replace: bool = False) -> None:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
-from yanji import attempt_messages, exchange, message_io
+from yanji import attempt_messages, exchange, json_values, message_io
 from yanji.artifacts import checked_path
 from yanji.attempt_review import review_attempt
 from yanji.contract import is_operand
@@ -31,9 +31,9 @@ _RELATION = {
 def _read_attempt(path, row, contract):
     """Read the public messages and match them to the retained files again."""
     request = row["request"]
-    source = load_record(path / "acceptance/acceptance-report.json")
+    source = load_record(path / "acceptance/acceptance-report.json", legacy=True)
     _, observations = attempt_messages.inputs(
-        path, contract, request, load_record(path / "observations.json"), source=source)
+        path, contract, request, load_record(path / "observations.json", legacy=True), source=source)
     verdict = exchange.load(path / "messages/verdict.json", event="verdict")
     if (verdict["version"] != request["candidate_sha256"] or verdict["run_id"] != path.name
             or verdict["task_id"] != request["task_id"] or verdict["object_id"] != contract["id"]
@@ -153,9 +153,9 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     # The public copy must retain all of the findings before any translation.
     # Keep the native report for both languages, including original Chinese notes.
     try:
-        expected = sha256_json(message_io.technical_review(report))
+        expected = json_values.sha256_json(message_io.technical_review(report))
         message = exchange.validate(message_io.wrap_review(report), event="reconciliation")
-        if sha256_json(message["data"]["report"]) != expected:
+        if json_values.sha256_json(message["data"]["report"]) != expected:
             raise ValueError
     except _ERRORS as exc:
         raise ReportError(with_history(say("发出的消息与原始对账记录对不上，请看原记录。",

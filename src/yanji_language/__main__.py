@@ -85,7 +85,7 @@ def _run(args):
         from veritrail.canonical import sha256_json
         draft = exchange.load(args.agreement / "draft.json", event="draft")
         confirmation = exchange.load(args.agreement / "confirmation.json", event="confirmation", parent=draft)
-        if sha256_json(load_record(args.agreement / "contract.json")) != draft["contract_sha256"]:
+        if sha256_json(load_record(args.agreement / "contract.json", legacy=True)) != draft["contract_sha256"]:
             raise ValueError("Contract differs from the confirmed draft")
         print(up.render(args.store, args.task, args.attempt, draft, confirmation,
                         args.lang, deliveries=args.delivery, details=args.details, focus=args.focus,

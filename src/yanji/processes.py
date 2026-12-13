@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 
+from .json_values import legacy_object
+
 
 def base_python() -> str:
     # A Windows venv python.exe can be a redirector, not the real child process.
@@ -72,22 +74,7 @@ def read_json_object(path: Path) -> dict:
     if getattr(path.lstat(), "st_file_attributes", 0) & 0x400:
         raise ValueError("response cannot be a reparse point")
 
-    def pairs(items: list[tuple[str, object]]) -> dict:
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate JSON field: " + key)
-            result[key] = value
-        return result
-
-    def constant(value: str) -> object:
-        raise ValueError("nonfinite JSON value: " + value)
-
-    value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs,
-                       parse_constant=constant)
-    if not isinstance(value, dict):
-        raise ValueError("response must be a JSON object")
-    return value
+    return legacy_object(path.read_bytes())
 
 
 def _stream_record(path: Path) -> dict:

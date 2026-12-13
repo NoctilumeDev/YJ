@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
-import json
 import os
 from pathlib import Path
 import re
@@ -12,6 +11,7 @@ from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
+from . import json_values
 from .agent_review import review_agents
 from .artifacts import checked_path
 from .attempt_review import review_attempt
@@ -33,20 +33,13 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def _unique(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError("Duplicate JSON key")
-    return obj
-
-
-def load_record(path: Path):
-    """Read a JSON value without following links or accepting ambiguous values."""
+def load_record(path: Path, *, legacy=False):
+    """Read exact JSON. Require a decimal round trip for older consumers."""
     try:
         raw = read_stable_bytes(checked_path(path), label="record", max_bytes=32 * 1024 * 1024)
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
-        sha256_json(value)  # Reject non-finite numbers, overflow and invalid Unicode.
-        return value
+        return json_values.loads(raw, legacy=legacy)
+    except json_values.PrecisionLoss:
+        raise
     except _ERRORS as exc:
         raise ValueError("Could not safely read this JSON record") from exc
 
@@ -89,7 +82,7 @@ class _History:
 
     def read(self, relative):
         try:
-            data = load_record(self.task / relative)
+            data = load_record(self.task / relative, legacy=True)
             if not isinstance(data, dict):
                 raise ValueError
             return data

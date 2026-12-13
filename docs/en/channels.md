@@ -115,9 +115,31 @@ The standalone `channels` command compares records against a plan. Without the o
 
 These steps draw on [R1 examples](../CHANNELS-R1.md). Each channel needs a way to read its own original requirements.
 
+<a id="decimal-handoff"></a>
+## Check two nearly equal readings
+
+When the contract distinguishes decimal readings, agree on a [number format](messages.md) first. Use the original text for each record. This plan and sender use example IDs and digests.
+
+```python
+# decimal-handoff
+from decimal import Decimal
+from yanji import channels, exchange
+
+scope = dict(task_id="sample", object_id="reading", version="a" * 64,
+             contract_sha256="b" * 64, run_id="run-1")
+route = channels.transfer("point-1", "business_evidence")
+plan = channels.plan(**scope, transfers=[route], protocol=exchange.DECIMAL_PROTOCOL)
+sent = channels.endpoint("sent", **scope, route=route, plan_sha256=plan["sha256"],
+                         protocol=plan["schema_version"],
+                         payload={"value": Decimal("1.0000000000000001")})
+assert exchange.validate(sent)["data"]["payload"]["value"] != Decimal("1.0")
+```
+
+The receiver uses the same plan with its own observed data for `received`. Each side retains its original. If the receiver sees `1.0`, `DIFFERENT` points to `/value` and preserves both readings. A v1 original that loses precision can still be inspected when its file hash checks out. Find it in `handoffs/README.md` and `channels.unverified` in `index.json`. Its task is unverified. A missing qualifying record alone cannot establish that nobody sent or received a message.
+
 ## Connect another component
 
-The [route list](../../src/yanji/exchange.py) names both writers for each handoff. All routes share the [public message format](../message-v1.schema.json). You can use the [recording and review API](../../src/yanji/channels.py) on its own. Each writer keeps originals in its own directory.
+The [route list](../../src/yanji/exchange.py) names both writers for each handoff. The default is the [v1 message format](../message-v1.schema.json). You can use the [recording and review API](../../src/yanji/channels.py) on its own. Each writer keeps originals in its own directory.
 
 1. Declare each expected handoff with `transfer` and freeze the list with `plan`. The plan and its records identify the task, object, version, contract digest and run. Include the transfer ID and any check, case, call or delivery ID. Give repeated calls and deliveries distinct IDs. Operator and host plans identify their respective sources. Neither grants permission.
 2. Use `endpoint` and `record` at each end with what that writer actually observed. Senders record `sent` and recipients record `received`. Human inboxes record `available`. Availability cannot establish reading or consent. Never copy the sender's archive to fabricate a receipt.
