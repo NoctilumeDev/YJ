@@ -2,7 +2,9 @@
 
 Yanji checks an agent’s work against the requirements you agree on. See what passed, what failed, and what the evidence leaves open.
 
-[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md)
+[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md) · [Casebook and 82 exercises](casebook/README.en.md)
+
+**How did unequal decimals pass a check?** [Find the first loss of precision](casebook/cases/decimal-ingress/README.en.md), then [follow two adjacent integers into JavaScript](casebook/cases/integer-handoff/README.en.md).
 
 [简体中文](README.md) · [Get started](docs/en/getting-started.md) · [Read a report](docs/en/reporting.md) · [Check delivery records](docs/en/reconcile.md) · [Inspect JSON](docs/en/records.md) · [Exchange JSON](docs/en/messages.md) · [Command guide](docs/en/product.md)
 
