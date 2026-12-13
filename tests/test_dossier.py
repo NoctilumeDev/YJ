@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import unquote
 
-from yanji import channels, revision
+from yanji import channels, exchange, revision
 from yanji.dossier import build_dossier
 from yanji.examples import demo, sample
 from yanji.reconcile import reconcile
@@ -44,6 +44,7 @@ class DossierTests(unittest.TestCase):
         self.task = self.host / "demo"
         self.out = self.root / "index"
         self.handoffs = self.root / "handoffs"
+        self.operator = self.root / "operator"
 
     def check_links(self, index, out):
         self.assertEqual(read_json(out / "index.json"), index)
@@ -52,7 +53,7 @@ class DossierTests(unittest.TestCase):
             for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
                 path = (page.parent / unquote(link)).resolve()
                 self.assertTrue(path.is_file(), path)
-                self.assertTrue(any(path.is_relative_to(p) for p in (out, self.host, self.handoffs)))
+                self.assertTrue(any(path.is_relative_to(p) for p in (out, self.host, self.handoffs, self.operator)))
                 paths.add(path)
         refs = list((index["channels"] or {}).get("records", []))
         refs += [attachment for ref in refs for attachment in ref["attachments"]]
@@ -71,6 +72,95 @@ class DossierTests(unittest.TestCase):
                 value = json.loads(path.read_bytes())
                 for part in ref["pointer"].split("/")[1:]:
                     value = value[int(part) if isinstance(value, list) else part]
+
+    def operator_files(self):
+        self.operator.mkdir()
+        first, second = sorted((self.task / "attempts").iterdir())
+        request = read_json(second / "request.json")
+        contract = read_json(second / "contract.json")
+        common = dict(task_id="demo", contract_sha256=request["contract_sha256"])
+        draft = exchange.make("draft", **common, object_id=contract["id"], run_id="draft-1", version=None,
+                              data=dict(intent="Do not double charge", contract=contract, context={}))
+        note = dict(**common, decision="allow", issued_at=request["created_at"], scope="Local only")
+        decision = dict(**common, attempt_id=second.name, candidate_sha256=request["candidate_sha256"],
+                        action="local_export", decision="hold", destination="unused", recorded_at=request["created_at"])
+        return first, second, {
+            "confirmation": exchange.reply(draft, "confirmation", {"decision": "confirm_draft"}),
+            "draft": draft, "start": dict(**note, action="check", previous_attempt=None),
+            "repair": dict(**note, action="repair", previous_attempt=first.name), "choice": decision}
+
+    def register(self, docs):
+        records = []
+        for name, doc in docs.items():
+            path = self.operator / (name + ".json")
+            write_json(path, doc)
+            records.append(("demo", path))
+        return records
+
+    def test_operator_files_are_read_only_and_decisions_follow_exact_attempts(self):
+        first, second, docs = self.operator_files()
+        records = self.register(docs)
+        before = inventory(self.operator)
+        for lang in ("en", "zh"):
+            out = self.out / lang
+            index = build_dossier(self.host, out, {"demo": "test"}, lang=lang, operator_records=records + records)
+            self.check_links(index, out)
+            task = index["modules"][0]["tasks"][0]
+            roles = lambda n: [r["role"] for r in files(n) if r.get("origin") == "operator"]
+            self.assertCountEqual(roles(task), ["draft", "confirmation", "check_permission", "repair_permission",
+                                                 "delivery_decision"])
+            for run in task["runs"]:
+                expected = ["draft", "confirmation"] if run["kind"] == "attempt" else []
+                if run["run_id"] == second.name:
+                    expected.append("delivery_decision")
+                self.assertCountEqual(roles(run), expected)
+            self.assertEqual(next(r["previous_attempt"] for r in files(task)
+                                  if r.get("role") == "repair_permission"), first.name)
+            self.assertEqual({i["code"] for i in index["findings"]}, {"DELIVERY_NOT_REQUESTED"})
+            for node in ({"directory": ""}, task, task["runs"][1]):
+                text = (out / node["directory"] / "README.md").read_text(encoding="utf-8")
+                self.assertIn("Hold delivery" if lang == "en" else "暂缓交付", text)
+            self.assertTrue(all(run["published"] for run in task["runs"] if run["kind"] == "delivery"))
+        self.assertEqual(before, inventory(self.operator))
+
+    def test_operator_records_cannot_borrow_the_same_contract_or_candidate(self):
+        first, second, docs = self.operator_files()
+        original = docs.pop("choice")
+        wrong = dict(docs["draft"], run_id="another")
+        docs["draft"] = exchange.make("draft", **{k: wrong[k] for k in
+            ("task_id", "contract_sha256", "object_id", "run_id", "version", "data")})
+        docs["repair"]["previous_attempt"] = "unknown"
+        for key, value in (("task_id", "other"), ("contract_sha256", "0" * 64), ("attempt_id", "unknown"),
+                           ("candidate_sha256", "0" * 64), ("action", "check"), ("decision", "auto")):
+            docs[key] = {**original, key: value}
+        docs["earlier"] = dict(original, attempt_id=first.name)
+        records = self.register(docs)
+        records.append(("demo", self.operator / "missing.json"))
+        result = build_dossier(self.host, self.out, {"demo": "ledger"}, operator_records=records)
+        self.check_links(result, self.out)
+        task = result["modules"][0]["tasks"][0]
+        self.assertEqual(sum(i["code"] == "DOSSIER_UNMATCHED" for i in result["findings"]), len(docs) - 2)
+        self.assertIn("DOSSIER_OMITTED", {i["code"] for i in result["findings"]})
+        self.assertEqual(sum(ref.get("matched") is False for ref in files(task)), len(docs) - 2)
+        self.assertEqual({r.get("role") for run in task["runs"] for r in files(run)
+                          if r.get("origin") == "operator"}, {"draft"})
+        self.assertIn("No delivery decision linked", (self.out / "README.md").read_text(encoding="utf-8"))
+
+    def test_two_choices_for_one_attempt_stay_separate_and_a_link_is_not_followed(self):
+        _, _, docs = self.operator_files()
+        note = docs["choice"]
+        records = self.register({"a": note, "b": dict(note, decision="decline")})
+        linked = self.operator / "linked.json"
+        unrelated = self.root / "private.json"
+        write_json(unrelated, dict(note, decision="export"))
+        os.link(unrelated, linked)
+        with self.assertRaises(ValueError):
+            build_dossier(self.host, self.out, {"demo": "ledger"}, operator_records=[("other", linked)])
+        result = build_dossier(self.host, self.out, {"demo": "ledger"}, operator_records=records + [("demo", linked)])
+        self.assertTrue({"DOSSIER_DECISIONS", "DOSSIER_OMITTED"} <= {item["code"] for item in result["findings"]})
+        text = (self.out / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Hold delivery / Decline delivery", text)
+        self.assertNotIn("Allow local export", text)
 
     def test_product_history_read_only_with_separate_runs_and_two_exports(self):
         before = inventory(self.host)

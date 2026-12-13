@@ -90,23 +90,20 @@ def _comparison(item, rule, fields, observations, language):
     actual_text = _value(actual, field["unit"][language], language)
     target_text = _value(expected, limit["unit"][language], language)
     zh, english = _RELATION[item["operator"]]
+    if item["operator"] == "eq" and type(expected) is int:
+        zh, english = "要求恰好", "Expected exactly"
     if en:
         unit = field["unit"]["en"]
         if unit and unit.casefold() not in label.casefold().split():
             label = f"{label} ({unit})"
-        if status == "PASS" and item["operator"] == "eq" and not other:
-            return f"Passed · {label} — {actual_text}, as required."
         target = f"{target_text} ({other})" if other else target_text
         outcome = "Passed" if status == "PASS" else ("Precondition unmet" if item["kind"] == "precondition" else "Failed")
-        return f"{outcome} · {label} — {actual_text}. {english} {target}."
-    subject = f"{label}？{actual_text}" if type(actual) is bool else f"{label} {actual_text}"
-    if status == "PASS" and item["operator"] == "eq" and not other:
-        return f"通过 · {subject}，符合要求。"
+        return f"{outcome} · {label} — {actual_text} (as reported). {english} {target}."
     outcome = "通过" if status == "PASS" else ("前提不成立" if item["kind"] == "precondition" else "未通过")
-    if other:
-        return f"{outcome} · {other} {target_text}，{subject}。" if item["operator"] == "lte" else (
-            f"{outcome} · {other} {target_text}，{subject}（{label}{zh}{other}）。")
-    return f"{outcome} · {subject}，{zh} {target_text}。"
+    target = f"{target_text}（{other}）" if other else target_text
+    if type(actual) is bool:
+        return f"{outcome} · {label}？收到的回答是“{actual_text}”，{zh}“{target}”。"
+    return f"{outcome} · 按收到的记录，{label} {actual_text}，{zh} {target}。"
 
 
 def _summary(counts, total, language):
@@ -131,7 +128,7 @@ def render(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation
 
 def render_both(store: Path, task_id: str, attempt_id: str, draft: dict, confirmation: dict,
                 deliveries=(), details=False, *, focus=(), channels=None, pins=()) -> dict[str, str]:
-    """Render two languages from one review and one set of verified readings."""
+    """Use the same review and received readings for both languages."""
     return _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details, focus,
                     channels, pins)
 
@@ -225,7 +222,8 @@ def _describe(report, row, profile, contract, checks, observations, verdict, lan
     attempt_id = row["attempt_id"]
     relative = f"attempts/{attempt_id}"
     summary = _summary(row["counts"], len(checks), language)
-    title = {"PASS": ("本轮验收通过", "This run passed"), "FAIL": ("本轮验收未通过", "This run failed"),
+    title = {"PASS": ("验迹判定本轮通过", "Yanji verdict · Passed"),
+             "FAIL": ("验迹判定本轮未通过", "Yanji verdict · Failed"),
              "PENDING": ("还缺检查结果", "Some results are still missing"),
              "INCONCLUSIVE": ("本轮无法判断", "No reliable verdict for this run")}[row["source_verdict"]]
     lines = [say(*title), summary]
@@ -237,7 +235,22 @@ def _describe(report, row, profile, contract, checks, observations, verdict, lan
         lines.append(say("有些检查结果不完整。", "Some check results are incomplete."))
     if report["state"]["latest_attempt"] and attempt_id != report["state"]["latest_attempt"]:
         lines.append(say("这是以前的检查结果。", "This is an earlier check."))
-    lines.extend([say("检查范围　", "Scope · ") + profile["scope"][language], ""])
+    lines.append(say("检查范围　", "Scope · ") + profile["scope"][language])
+    # Matching a reply to its attachments does not verify what they mean.
+    # The sender's copy can also differ from the result used for acceptance.
+    lines.append(say("验迹按收到的检查结果核对合同。报告没有独立核实这些读数。",
+                     "Yanji checked the results it received against the contract. This report did not independently verify the readings."))
+    for check in contract["checks"]:
+        key = check["id"]
+        if key not in observations:
+            lines.append(say(f"找不到 {key} 的检查记录。", f"No check record found for {key}."))
+        elif not observations[key].get("raw_evidence"):
+            lines.append(say(f"{key} 的检查记录没有列出原始附件。",
+                             f"The check record for {key} lists no original attachments."))
+    if any(item.get("raw_evidence") for item in observations.values()):
+        lines.append(say("本轮留有附件。无法确认是否由另一方独立保管。",
+                         "The attached files are available. The records do not establish whether a separate party kept them."))
+    lines.append("")
     repeated = {}
     for item, rule in checks:
         text = _comparison(item, rule, profile["fields"], observations, language)
@@ -254,11 +267,17 @@ def _describe(report, row, profile, contract, checks, observations, verdict, lan
     lines.extend(["", say("检查记录　", "Check · ") + attempt_id,
                   say("验收消息保存于 ", "Verdict recorded at ") + verdict["recorded_at"],
                   say("程序版本　", "Program version · ") + verdict["version"],
-                  say("查看原件　", "Original report · ") + relative + "/acceptance/acceptance-report.json"])
+                  say("本轮合同　", "Contract · ") + relative + "/contract.json",
+                  say("收到的检查记录　", "Received results · ") + relative + "/observations.json",
+                  say("原始裁决　", "Original verdict · ") + relative + "/acceptance/acceptance-report.json"])
     if details:
-        lines.extend([relative + "/messages/requirements.json", relative + "/messages/verdict.json",
-                      relative + "/observations.json"])
-        for key, item in observations.items():
+        lines.extend([relative + "/messages/requirements.json", relative + "/messages/verdict.json"])
+        for key in observations:
             lines.append(f"{relative}/messages/findings-{key}.json")
-            lines.extend(f"{relative}/checks/{key}/{raw['path']}" for raw in item.get("raw_evidence", []))
+    for key, item in observations.items():
+        files = item.get("raw_evidence", [])
+        if files and not details and len(files) > 2:
+            lines.append(say(f"{len(files)} 份附件　", f"{len(files)} attachments · ") + f"{relative}/checks/{key}/")
+        else:
+            lines.extend(say("本轮附件　", "Attachment · ") + f"{relative}/checks/{key}/{raw['path']}" for raw in files)
     return "\n".join(lines)

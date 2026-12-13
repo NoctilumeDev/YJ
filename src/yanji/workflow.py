@@ -360,13 +360,17 @@ class Product:
             self.store.append_event(task_id, "ANSWER_RECORDED", record)
         return self.status(task_id)
 
-    def run_agent(self, task_id: str, spec: dict, max_attempts: int) -> dict:
+    def run_agent(self, task_id: str, spec: dict, max_attempts: int, *, channels=None) -> dict:
         # A task has one active owner. Nested calls reuse the same thread's OS
         # lock; another process cannot revise/verify/export midway through a run.
         with self.store.locked(task_id):
-            return self._run_agent_locked(task_id, spec, max_attempts)
+            captures = []
+            outcome = self._run_agent_locked(task_id, spec, max_attempts, channels=channels, captures=captures)
+            if channels is not None:
+                outcome["channel_captures"] = captures
+            return outcome
 
-    def _run_agent_locked(self, task_id: str, spec: dict, max_attempts: int) -> dict:
+    def _run_agent_locked(self, task_id: str, spec: dict, max_attempts: int, *, channels, captures) -> dict:
         if isinstance(max_attempts, bool) or not 1 <= max_attempts <= 100:
             raise ValueError("max_attempts must be between 1 and 100")
         for _ in range(max_attempts):
@@ -375,6 +379,11 @@ class Product:
                 return {"stop_reason": "NEEDS_INPUT", **self.status(task_id)}
             if order["feedback"]["delivery_eligible"]:
                 return {"stop_reason": "VERIFIED", **self.status(task_id)}
+            if channels is not None and not captures:
+                # Reject an unusable configuration before the agent edits the workspace.
+                # Only verify() starts a journal, once the candidate has an attempt ID.
+                from .check_channels import CheckJournal
+                CheckJournal(channels, order["contract"], self.root, Path(order["workspace"]))
             directory = self.store.task_dir(task_id) / "agent-runs" / ("agent-" + uuid.uuid4().hex)
             response = agents.invoke(spec, order, Path(order["workspace"]), directory)
             with self.store.locked(task_id):
@@ -391,7 +400,12 @@ class Product:
             if response["action"] != "candidate":
                 stop = "ABORTED" if (response.get("process") or {}).get("status") == "ABORTED" else response["action"].upper()
                 return {**self.status(task_id), "stop_reason": stop, "aborted": stop == "ABORTED", "agent_response": response}
-            result = self.verify(task_id)
+            result = self.verify(task_id, channels=channels)
+            if channels is not None:
+                # A failed recheck can omit the request. The task lock still binds
+                # latest_attempt to the verification that just returned.
+                attempt_id = result.get("request", {}).get("attempt_id") or self.store.load(task_id)["latest_attempt"]
+                captures.append({"attempt_id": attempt_id, **result["channel_capture"]})
             if result.get("aborted"):
                 return {"stop_reason": "ABORTED", **self.status(task_id)}
             if result["delivery_eligible"]:

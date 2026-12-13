@@ -12,7 +12,7 @@ from unittest.mock import patch
 from yanji.artifacts import tree_identity
 from yanji.workflow import Product
 from yanji_language.down import compile_draft, confirm
-from yanji_language.up import ReportError, _summary, render
+from yanji_language.up import ReportError, _comparison, _summary, render
 
 
 def _profile(pack):
@@ -76,6 +76,10 @@ class LanguageReportTests(unittest.TestCase):
                       for lang in ("zh", "en")]
         self.assertIn("1 项通过，1 项未通过，1 项还无法判断", zh)
         self.assertIn("1 passed, 1 failed", en)
+        self.assertIn("sensor 的检查记录没有列出原始附件", zh)
+        self.assertIn("record for sensor lists no original attachments", en)
+        self.assertNotIn("本轮留有附件", zh)
+        self.assertNotIn("attached files are available", en)
         for text in (zh, en):
             self.assertIn("5701", text)
             self.assertIn("4753", text)
@@ -94,6 +98,23 @@ class LanguageReportTests(unittest.TestCase):
         self.assertIn("Valve closed — no", en)
         self.assertNotIn("注水量", en)
         self.assertEqual(tree_identity(self.store), before)
+
+    def test_old_field_names_are_read_as_claims_even_in_the_short_report(self):
+        # The accepted contract stays the same. A profile may use a confident label.
+        profile = deepcopy(self.profile)
+        profile["fields"]["sensor.volume"]["label"] = {"zh": "实际注水量", "en": "Actual water added"}
+        draft = compile_draft(profile, "Check flow", "demo", {}, "en")
+        self.assertEqual(draft["contract_sha256"], self.draft["contract_sha256"])
+        confirmation = confirm(draft, draft["sha256"])
+        for lang, source, reading, limit in [
+                ("zh", "按收到的记录", "实际注水量 5701 升", "没有独立核实"),
+                ("en", "as reported", "Actual water added (L) — 5701", "did not independently verify")]:
+            text = render(self.store, "demo", self.attempt, draft, confirmation, lang, focus=["volume"])
+            self.assertLess(text.index(limit), text.index(reading))
+            self.assertIn(source, next(line for line in text.splitlines() if reading in line))
+            for name in ("contract.json", "observations.json", "acceptance/acceptance-report.json"):
+                self.assertIn(f"attempts/{self.attempt}/{name}", text)
+            self.assertNotIn("998187712", text)
 
     def test_mismatched_confirmation_keeps_task_review_visible(self):
         other = compile_draft(self.profile, "Check flow", "other", {}, "en")
@@ -148,3 +169,20 @@ class LanguageReportTests(unittest.TestCase):
         self.assertIn("39 项，31 项通过，0 项未通过，8 项还无法判断", _summary(counts, 39, "zh"))
         with self.assertRaises(ValueError):
             _summary({**counts, "expected": 31, "unknown": 0}, 39, "en")
+
+    def test_equal_minimum_and_maximum_keep_different_meanings_on_a_pass(self):
+        field = {"label": {"zh": "成功订单", "en": "Successful orders"},
+                 "unit": {"zh": "笔", "en": "orders"}}
+        received = {"sale": {"facts": {"orders": 1, "remaining": 0},
+                             "fact_validity": {"orders": True, "remaining": True}}}
+        value = {"resolved": True, "value": 1}
+        verdict = {"status": "PASS", "left": value, "right": value}
+        for op, zh, en in (("eq", "要求恰好 1 笔", "Expected exactly 1"),
+                           ("gte", "至少应为 1 笔", "Expected at least 1"),
+                           ("lte", "不能超过 1 笔", "Expected at most 1")):
+            item = {"left": {"check": "sale", "path": "/facts/orders"}, "operator": op,
+                    "kind": "invariant", "right": 1}
+            for lang, phrase in (("zh", zh), ("en", en)):
+                line = _comparison(item, verdict, {"sale.orders": field}, received, lang)
+                self.assertIn(phrase, line)
+                self.assertNotIn("remaining", line)

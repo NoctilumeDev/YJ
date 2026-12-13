@@ -458,6 +458,10 @@ def render_error(value, *, language="zh"):
     key = "error_abort" if error == "ABORTED" else "error_file" if error in {"FileNotFoundError", "PermissionError", "IsADirectoryError"} else "error_json" if error in {"JSONDecodeError", "UnicodeDecodeError"} else "error_other"
     detail = str(value.get("detail", ""))
     known = [
+        (("Select a task and a JSON file for each operator record",),
+         ("请为每份原件指定已选中的任务编号和 .json 文件。", "For each record, name a selected task and a .json file.")),
+        (("Choose an output directory outside the selected records",),
+         ("请把卷宗放在所选原件目录之外。", "Choose an index directory separate from the selected originals.")),
         (("Unexpected message event", "Unexpected value", "Wrong type in", "Invalid message", "Missing or unexpected fields"),
          ("消息类型或内容不符合约定。请核对字段和格式版本。", "The message type or contents do not match the agreed format. Check its fields and version.")),
         (("Reply does not match", "This message is not a reply"),

@@ -70,6 +70,10 @@ def parser(language="zh") -> argparse.ArgumentParser:
         if name == "run":
             p.add_argument("--agent", type=Path, required=True, help=t("助手命令配置 JSON，含 argv 和 timeout_seconds", "agent command JSON with argv and timeout_seconds"))
             p.add_argument("--max-attempts", type=int, default=3, help=t("本次最多尝试次数", "maximum attempts for this run"))
+            p.add_argument("--channels", type=Path, metavar="PATH", help=t(
+                "逐轮另存宿主与公共消息检查器的新交接记录。检查器端须自行记录。不会补记旧轮次。",
+                "Save the host's handoffs for each new check attempt. Public-message checkers must record "
+                "their own side. Earlier attempts stay unchanged."))
         if name == "deliver":
             p.add_argument("--output", type=Path, required=True, help=t("新的导出目录；不会覆盖已有目录", "new export directory; existing directories are not overwritten"))
     p = command("operator-keygen", t("创建操作者密钥，请保存在程序和任务目录之外", "create an operator key outside the candidate and task directories"))
@@ -94,6 +98,9 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
     p = command("dossier", t("按模块、任务和轮次建立原件目录", "index originals by module, task and run"))
     p.add_argument("--task", action="append", required=True, help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
+    p.add_argument("--operator-record", action="append", nargs=2, metavar=("TASK", "FILE"), default=[],
+                   help=t("登记一份需求草案、确认、执行授权或交付决定。每份文件指定一次",
+                          "link a draft, confirmation, execution permission or delivery decision. Repeat for each file"))
     p.add_argument("--output", type=Path, required=True, help=t("新的目录，须在原件目录之外", "new directory outside the original records"))
     p.add_argument("--channels", type=Path, help=t("另存的交接记录目录", "separate directory of handoff records"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
@@ -114,6 +121,25 @@ def parser(language="zh") -> argparse.ArgumentParser:
     group.add_argument("--attempt", type=Path, help=t("完整检查目录，包含本轮要求、收据和原始记录", "attempt directory with its requirements, receipt and original records"))
     p.add_argument("--contract", type=Path, help=t("可选。只有与本次检查用的是同一份要求，才会用它解释结果", "optional requirements file, used only if its identity matches the result"))
     return result
+
+
+def _show_run_handoffs(captures, args):
+    def t(zh, en):
+        return choose((zh, en), args.lang)
+
+    if not captures:
+        print(t("本次没有新的验收，未补记旧轮次的交接记录。",
+                "No new verification ran. No handoff records were added for earlier attempts."))
+        return
+    print(t("下列清单只反映宿主一侧。请另查检查器发出和收到的原件。",
+            "These summaries cover the host only. Check the checker's own sent and received records separately."))
+    print(t("交接记录目录 ", "Handoff directory ") + str(args.channels))
+    for capture in captures:
+        attempt = args.store / args.task / "attempts" / capture["attempt_id"]
+        print(t("本轮原件 ", "Attempt records ") + str(attempt))
+        print(t("交接清单摘要 ", "Handoff plan digest ") + capture["plan_sha256"])
+        if capture["missing"]:
+            print(t("宿主缺少以下记录 ", "Missing host records ") + ", ".join(capture["missing"]))
 
 
 def _emit(value, args, product=None):
@@ -185,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.pin and not args.channels:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
-                                  lang=args.lang, pins=args.pin)
+                                  lang=args.lang, pins=args.pin, operator_records=args.operator_record)
             entry = args.output / "README.md"
             count = len(index["findings"])
             if args.human:
@@ -274,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "answer":
             value = product.answer(args.task, args.text)
         elif name == "run":
-            value = product.run_agent(args.task, read_json(args.agent), args.max_attempts)
+            value = product.run_agent(args.task, read_json(args.agent), args.max_attempts, channels=args.channels)
         elif name == "deliver":
             value = product.deliver(args.task, args.output)
         elif name in {"method-sample", "method-demo"}:
@@ -284,6 +310,8 @@ def main(argv: list[str] | None = None) -> int:
             from .examples import sample, demo
             value = sample(args.domain, args.output) if name == "sample" else demo(args.output)
         _emit(value, args, product)
+        if name == "run" and args.human and args.channels is not None:
+            _show_run_handoffs(value["channel_captures"], args)
         if value.get("aborted") or value.get("stop_reason") == "ABORTED":
             return 130
         if name in {"verify", "run"} and not value.get("delivery_eligible", False):

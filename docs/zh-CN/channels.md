@@ -6,6 +6,33 @@
 
 在总图上，每次跨组件交接都可以单独留证。红线沿着实际工作走。绿色卷宗树按模块、任务、轮次帮你找原件。你可以直接打开各方的记录。对账只指出问题，由你决定怎么处理。
 
+## 助手返工时也能逐轮查
+
+给 `yanji run` 加上 `--channels 目录`。每次新验收都会留下自己的交接清单。检查器要按下文的接入方式自己记录收到的请求和发出的回复。返回的 `channel_captures` 逐轮列出验收编号、清单摘要和宿主缺的记录。空列表表示这次没有新验收。它不会给以前的验收补写记录。
+
+要试试委托者和执行者分别做事，可以用[最后一张票的例子](../../scripts/try_ticket_loop.py)。先安装当前版本，在仓库根目录选一个新目录。只对你信任的本地文件操作。
+
+```console
+python scripts/try_ticket_loop.py trial prepare
+python scripts/try_ticket_loop.py trial confirm --digest <看过草案后填入它的摘要>
+python scripts/try_ticket_loop.py trial check
+python scripts/try_ticket_loop.py trial repair
+```
+
+示例预选两人同时订最后一张票，必须正好一人成功。在 `trial/preview-zh.txt` 看草案。确认只登记合同。首次检查运行原程序。修改命令等待执行者交件，最多九分钟。
+
+执行者打开 `trial/mailbox` 下本次的 `order.json`，只改任务工作目录里的 `reserve.py`。在工单旁保存 `submission.json`，用 `order_sha256` 填工单自带的摘要，`file_sha256` 填修改后程序的 SHA-256，`report` 写自己的说明。最后在同一目录建空文件 `ready`。助手的说明不会成为验收结果。
+
+```console
+python scripts/try_ticket_loop.py trial review --output trial/preview --explain
+python scripts/try_ticket_loop.py trial decide --attempt <刚核对的轮次编号> --choice hold
+python scripts/try_ticket_loop.py trial review --output trial/final
+```
+
+打开 `trial/preview/README.md` 查看原件。每次查阅使用新目录。省略 `--explain` 仍能读基础报告。每个示例目录只记录一次交付选择。暂缓用 `hold`，拒绝用 `decline`，只想把已通过的版本导出到本机时才选 `export`。查看实际交付请看收据和指定导出目录的核对结果。
+
+示例单独保留委托者的选择和执行者的说明。检查器在本机创建数据库，也能写入它。这些文件可以帮助复查，无法证明记录者的身份或原件已隔离。要在新目录试故障，给 `prepare` 加 `--mode before`、`--mode changed` 或 `--mode silent`，分别模拟一开始就报错、留证后传错、检查器一侧没留交接记录。
+
 ## 先看一次真实交接
 
 安装本地仓库后，在仓库目录运行下面的命令。请指定新的输出目录。
@@ -38,6 +65,28 @@ yanji --store handoff-demo/replaced/store dossier --task replaced=加法 --chann
 - `index.json` 给出相对路径、文件的 SHA-256 摘要以及可用的 JSON 字段位置。打包给别人时同时保留原件和相对位置。交接记录单列。任务、轮次、对象、版本和合同都相符才会链接到对应的验收或交付。
 - 每个任务和轮次分为清单、合同、执行、观察、检查器、裁决、对账、决定与授权、交付九栏。没有记录就显示缺口。各项通过不能推出整个工程通过。
 - 核对实际导出内容时，给 [reconcile](reconcile.md) 明确指定 `--delivery`。卷宗不会按记录里的路径自行打开其他目录。
+
+## 换系统解压 ZIP 后重建卷宗
+
+在 Windows 上打包时，ZIP 里记录的候选文件权限可能是 `0666`，在 Linux 上解压后可能变成 `0644`。即使每个文件的 SHA-256 都相同，重建卷宗时仍可能出现 `ATTEMPT_CANDIDATE_MISMATCH`。验迹核对程序版本时会同时检查文件内容、相对路径、目录结构和文件权限。
+
+保留原压缩包和第一次解压的文件。把 `attempts/<id>/candidate/` 下的文件与 ZIP 中的对应条目逐一核对。如果只有权限不同，在仅自己可访问的目录里另做一份副本，按记录恢复副本的文件权限，再生成一份新卷宗。压缩包里没有可靠的权限记录时，保留这项疑点。
+
+[回归测试](../../tests/test_dossier_modes.py)在临时副本上分三步核对。只改权限时应报告版本不匹配。恢复权限后，这条提示应消失，其他差异仍要保留。保持原权限再改一个字节，应再次报告版本不匹配。
+
+## 在卷宗里查原始需求和交付决定
+
+如果这些原件保存在任务库外，生成卷宗时用 `--operator-record 任务编号 文件` 逐份登记。[订票示例](../../scripts/try_ticket_loop.py) 的 `review` 会自动登记示例中已有的原件。也可以自己指定文件。
+
+```console
+yanji --store case/store dossier --task tickets --operator-record tickets case/draft.json --operator-record tickets case/confirmation.json --operator-record tickets case/check-permission.json --operator-record tickets case/decision.json --output review --lang zh --human
+```
+
+- **01 任务要求**链接草案里的原话。**07 人工答复**里的确认必须指向这份草案。即使两份草案写了同一份合同，也要分别核对。
+- **07 执行授权**留在任务页。返工记录可另加 `--operator-record tickets case/repair-permission.json`。它指向上一轮，无法单凭它确定下一轮做了什么。
+- **07 交付决定**按任务、合同、轮次和程序版本核对。暂缓、拒绝和允许本机导出分开列出。实际有没有导出，另查 **08 交付记录**。
+
+卷宗只读指定的原件，不核实签发人，也不执行授权。没有找到对应的决定时，原因未知。无法关联的可读原件单列在任务页 **00**，无法安全读取的文件只报问题。出现不同决定时保留每一份。
 
 ## 给新检查接上信道
 

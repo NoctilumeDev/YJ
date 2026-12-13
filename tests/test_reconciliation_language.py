@@ -101,7 +101,10 @@ class TechnicalReviewTests(unittest.TestCase):
                        "questions": [], "scenarios": []}
             draft = down.compile_draft(profile, "检查", "task", {}, "zh")
             confirmation = down.confirm(draft, draft["sha256"])
-            observations = {"domain": {"facts": facts, "fact_validity": facts, "execution_complete": True}}
+            # An extra reading in the response does not add a new contract rule.
+            observations = {"domain": {"facts": {**facts, "remaining_stock": 0},
+                                       "fact_validity": {**facts, "remaining_stock": True},
+                                       "execution_complete": True}}
             verdict = {"recorded_at": "2026-12-11T11:22:33Z", "version": "a" * 64, "data": {"rule_results": rules}}
             request = {"task_id": "task", "attempt_id": attempt, "candidate_sha256": verdict["version"],
                        "contract_sha256": draft["contract_sha256"]}
@@ -124,6 +127,10 @@ class TechnicalReviewTests(unittest.TestCase):
                     self.assertIn(piece, both[lang])
             self.assertIn(f"{len(rules)} 项通过", both["zh"])
             self.assertIn(f"{len(rules)} passed", both["en"])
+            for report in both.values():
+                self.assertNotIn("remaining_stock", report)
+                for check in contract["obligations"]:
+                    self.assertEqual(report.count(f"[{check['id']}]"), 1)
             for lang, end, first, second in (("zh", "检查范围", "第 1 次交付", "第 2 次交付"),
                                              ("en", "Scope ·", "Delivery 1", "Delivery 2")):
                 headline = both[lang].split(end)[0]

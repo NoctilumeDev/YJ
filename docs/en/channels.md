@@ -6,6 +6,33 @@
 
 Each arrow between components can have its own record at each end. The red lines follow the work. The green dossier tree helps you find the originals by module, task and run. You can read each source without the tree. Reconciliation reports differences. You decide what to do.
 
+## Follow a repair across attempts
+
+Pass `--channels DIR` to `yanji run`. Each new verification gets its own plan. The checker must record what it received and sent, as described below. Each entry in `channel_captures` identifies the attempt, plan digest and missing host records. An empty list means there was no new verification. The host never fills in old records.
+
+The [last-ticket example](../../scripts/try_ticket_loop.py) separates the operator from the worker. Install the current package and run these commands from the repository. Use a new directory and trusted local files.
+
+```console
+python scripts/try_ticket_loop.py trial prepare
+python scripts/try_ticket_loop.py trial confirm --digest <reviewed-draft-digest>
+python scripts/try_ticket_loop.py trial check
+python scripts/try_ticket_loop.py trial repair
+```
+
+The example requires exactly one of two customers to get the last ticket. Read `trial/preview-en.txt` before confirming. Confirmation only registers the contract. The check runs the original program. The repair command waits up to nine minutes for a worker.
+
+The worker reads the current `order.json` under `trial/mailbox` and edits only `reserve.py` in the assigned workspace. Next to the order, write `submission.json` with the order's own digest in `order_sha256`, the edited file's SHA-256 in `file_sha256`, and the worker's explanation in `report`. Create an empty `ready` file there last. Yanji checks the program independently of the explanation.
+
+```console
+python scripts/try_ticket_loop.py trial review --output trial/preview --explain
+python scripts/try_ticket_loop.py trial decide --attempt <reviewed-attempt-id> --choice hold
+python scripts/try_ticket_loop.py trial review --output trial/final
+```
+
+Open `trial/preview/README.en.md` to find each original. Choose a fresh output folder per review. Basic reports work without `--explain`. The example records one choice per directory. Choose `hold` to defer, `decline` to decline, or `export` to request a local export of a passing version. Check the receipt and the export folder separately.
+
+The example saves the operator's choice and worker's explanation separately. The local checker creates the database and can write to it. These records cannot establish writer identity or independent custody. For a fault exercise in a fresh folder, add `--mode before`, `--mode changed`, or `--mode silent` to `prepare`. These simulate an incorrect initial report, a change in transit, and missing checker handoff records respectively.
+
 ## Try a live handoff
 
 After installing the local checkout, run these commands from the repository. Pick a new output directory.
@@ -38,6 +65,28 @@ Repeat `--task ID=module` to group several tasks. Choose a new folder outside th
 - `index.json` lists relative paths, SHA-256 hashes and locations inside JSON files where available. Include the original files at the same relative paths when sharing an index. Handoffs have a separate list. A link to a verification or delivery requires matching task, run, object, version and contract.
 - Each task and run has nine sections covering inventory, agreement, execution, observations, checker, verdict, reconciliation, decisions and permissions, and delivery. Empty sections stay visible. Passing individual tasks cannot establish a joint result.
 - To inspect the actual export, specify `--delivery` in [reconcile](reconcile.md). The index never follows destinations found in records.
+
+## Rebuild an index after moving a ZIP archive
+
+A ZIP made on Windows may record a candidate file's permissions as `0666`. Linux may extract it as `0644`. Even if every file's SHA-256 matches, rebuilding the index can report `ATTEMPT_CANDIDATE_MISMATCH`. Yanji includes file permissions in the program version alongside file contents, relative paths and directory structure.
+
+Keep the archive and the first extraction intact. Compare the files under `attempts/<id>/candidate/` with the ZIP entries. If only permissions differ, restore the recorded permissions on a separate copy in a private directory and build a fresh index. If the archive lacks reliable permission records, leave the discrepancy open.
+
+The [regression test](../../tests/test_dossier_modes.py) uses temporary copies. Changing only permissions should flag a version mismatch. Restoring the recorded permissions should clear that finding while leaving other discrepancies visible. Changing one byte with the original permissions should flag the version again.
+
+## Find the original request and delivery decision
+
+If the operator keeps these files outside the task store, repeat `--operator-record TASK FILE` for each one. The [ticket example](../../scripts/try_ticket_loop.py) registers its own files when you run `review`. You can also select them yourself.
+
+```console
+yanji --store case/store dossier --task tickets --operator-record tickets case/draft.json --operator-record tickets case/confirmation.json --operator-record tickets case/check-permission.json --operator-record tickets case/decision.json --output review --lang en --human
+```
+
+- **01 Requirements** links to the original words in the draft. A confirmation in **07** must reference that exact draft, even when another draft contains the same contract.
+- **07 Permissions** on the task page lists permission to check or repair. Add `--operator-record tickets case/repair-permission.json` for a repair. It names the prior attempt and cannot establish what happened on the next one.
+- **07 Delivery decisions** link to a run only when the task, contract, attempt and program version match. Hold, decline and permission to export locally are distinct choices. Check **08 Delivery** for the actual outcome.
+
+The index reads the selected originals without authenticating the issuer or acting on permissions. A missing decision leaves the reason unknown. See **00** on the task page for readable files that did not match. Unsafe files get a warning without a link. If decisions differ, you can inspect each one.
 
 ## Capture new checks
 
