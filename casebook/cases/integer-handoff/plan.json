@@ -1,0 +1,19 @@
+{
+  "question": "Are the two integer counts equal at scale 16?",
+  "obligations": ["preserve both counts", "preserve equality", "do not infer a missing operand"],
+  "scale": 16,
+  "source": "fixture/response.json",
+  "pairs": [
+    {"id":"actual",       "source":"fixture",                                   "changed":["b"],     "wrongEquality":true},
+    {"id":"same",         "a":"10000000000000000", "b":"10000000000000000", "changed":[],        "wrongEquality":false},
+    {"id":"same-shifted", "a":"10000000000000001", "b":"10000000000000001", "changed":["a","b"], "wrongEquality":false},
+    {"id":"shift-only",   "a":"10000000000000001", "b":"10000000000000004", "changed":["a"],     "wrongEquality":false},
+    {"id":"safe",         "a":"9007199254740990",  "b":"9007199254740991",  "changed":[],        "wrongEquality":false},
+    {"id":"safe-limit",   "a":"9007199254740991",  "b":"9007199254740992",  "changed":[],        "wrongEquality":false},
+    {"id":"adjacent",     "a":"9007199254740992",  "b":"9007199254740993",  "changed":["b"],     "wrongEquality":true},
+    {"id":"separated",    "a":"9007199254740992",  "b":"9007199254740994",  "changed":[],        "wrongEquality":false},
+    {"id":"negative",     "a":"-9007199254740992", "b":"-9007199254740993", "changed":["b"],     "wrongEquality":true},
+    {"id":"reverse",      "a":"10000000000000001", "b":"10000000000000000", "changed":["a"],     "wrongEquality":true},
+    {"id":"restore",      "a":"-1",                "b":"0",                 "changed":[],        "wrongEquality":false}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "facts": {
+    "present": true,
+    "pair": {
+      "a": 10000000000000000,
+      "b": 10000000000000001
+    }
+  },
+  "fact_validity": {
+    "present": true,
+    "pair": true
+  },
+  "execution_complete": true,
+  "raw_evidence": [
+    "readings.json",
+    "conversion.json"
+  ]
+}
