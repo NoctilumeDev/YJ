@@ -58,10 +58,16 @@ def compare_cases(required, observed, reported):
     def issue(code, key, field):
         issues.append({"code": code, "case_id": key, "field": field})
 
+    def check_fields(key, source, row, names):
+        # Missing/ambiguous rows already have a row-level finding. A recorded
+        # null is present. Account for each missing member only once.
+        if row is not None:
+            for name in names:
+                if name not in row:
+                    issue("MISSING_FIELD", key, source + "." + name)
+
     def compare(key, left, a, right, b, code, field):
-        if a not in left or b not in right:
-            issue("MISSING_FIELD", key, field)
-        elif sha256_json(left[a]) != sha256_json(right[b]):
+        if a in left and b in right and sha256_json(left[a]) != sha256_json(right[b]):
             issue(code, key, field)
 
     def group(rows, side):
@@ -95,11 +101,21 @@ def compare_cases(required, observed, reported):
             if len(items) != 1:
                 issue("DUPLICATE" if items else "UNEXPECTED" if side == "required" else "MISSING", key, side)
         wanted, actual, claim = [items[0] if len(items) == 1 else None for items in rows]
+        # The question establishes each source's obligations, even when
+        # the other source is absent. Only compare values that exist.
+        if wanted:
+            check_fields(key, "required", wanted, ("args", "expected"))
+            check_fields(key, "observed", actual, ("args", "value"))
+            check_fields(key, "reported", claim, ("args", "value"))
+            if wanted.get("report_mode") != "value_only":
+                check_fields(key, "reported", claim, ("compared", "passed"))
         if wanted and actual:
             compare(key, wanted, "args", actual, "args", "WRONG_INPUT", "observed.args")
             for field in ("call_id", "task_id", "object_id", "version", "contract_sha256", "run_id",
                           "check_id", "request_sha256", "stdout_sha256"):
                 if field in wanted:
+                    if field != "call_id":
+                        check_fields(key, "observed", actual, (field,))
                     compare(key, wanted, field, actual, field, "WRONG_TARGET", "observed." + field)
         elif wanted and claim:
             # Without the observer we can still compare a claim to the plan.
@@ -112,6 +128,12 @@ def compare_cases(required, observed, reported):
             for field in ("task_id", "object_id", "version", "contract_sha256", "run_id",
                           "check_id", "call_id", "request_sha256", "stdout_sha256"):
                 if field in actual or field in claim:
+                    # group() already reports missing call IDs. Planned
+                    # source fields have already been checked above.
+                    if field != "call_id":
+                        if not wanted or field not in wanted:
+                            check_fields(key, "observed", actual, (field,))
+                        check_fields(key, "reported", claim, (field,))
                     compare(key, actual, field, claim, field, "WRONG_SOURCE", "reported." + field)
             compare(key, actual, "args", claim, "args", "REPORTED_INPUT", "reported.args")
             compare(key, actual, "value", claim, "value", "CHANGED_OUTPUT", "reported.value")
@@ -119,17 +141,12 @@ def compare_cases(required, observed, reported):
             value_only = wanted.get("report_mode") == "value_only"
             if not value_only or "compared" in claim:
                 compare(key, claim, "value", claim, "compared", "CHANGED_COMPARISON", "reported.compared")
-            elif "value" not in claim:
-                issue("MISSING_FIELD", key, "reported.value")
-            if "passed" not in claim and not value_only:
-                issue("MISSING_FIELD", key, "reported.passed")
             # A value-only reporter owes no comparison. If it volunteers a
             # verdict, check it without filling in any fields on its behalf.
             field = "value" if value_only and "compared" not in claim else "compared"
-            if "expected" not in wanted or field not in claim:
-                issue("MISSING_FIELD", key, "required.expected or reported." + field)
-            elif "passed" in claim and claim["passed"] is not (sha256_json(claim[field]) == sha256_json(wanted["expected"])):
-                issue("WRONG_COMPARISON", key, "reported.passed")
+            if "expected" in wanted and field in claim and "passed" in claim:
+                if claim["passed"] is not (sha256_json(claim[field]) == sha256_json(wanted["expected"])):
+                    issue("WRONG_COMPARISON", key, "reported.passed")
     return issues
 
 
@@ -475,8 +492,24 @@ def _review_plan(filename, message, entries, issues, comparisons):
         for finding in differences:
             field = finding["field"]
             tid = oid if field.startswith("observed") else rid
-            issue(finding["code"], filename, tid, *_CASE_TEXT.get(finding["code"], _CASE_DEFAULT),
-                  check_id=key["check_id"], case_id=key["case_id"], field=field)
+            file = filename
+            text = _CASE_TEXT.get(finding["code"], _CASE_DEFAULT)
+            details = {}
+            if finding["code"] == "MISSING_FIELD":
+                # The plan defines the comparison. Only a unique sender
+                # record can locate a missing member in that sender's data.
+                if field.startswith("required."):
+                    tid = None
+                    text = (f"约定中缺少字段 {field}。", f"The plan lacks {field}.")
+                else:
+                    file, sender = ends[tid, "sent"][0]
+                    details = dict(side="sent", source=sender["source"])
+                    if tid == oid:
+                        text = (f"原始观察记录缺少字段 {field}。", f"The original observation lacks {field}.")
+                    else:
+                        text = (f"检查器上报记录缺少字段 {field}。", f"The checker report lacks {field}.")
+            issue(finding["code"], file, tid, *text, check_id=key["check_id"],
+                  case_id=key["case_id"], field=field, **details)
         comparisons.append(dict(**scope, **key, observation_id=oid, report_id=rid,
                                 required=required, observed=actual, reported=reported,
                                 differences=differences))
