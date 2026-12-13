@@ -1,0 +1,38 @@
+{
+  "scope": "Review casebook-3/view/1 using its serialized JSON entry. Synthetic controls only. This probes the view test itself, outside the 7,812 scalar tests. No product or case conversion is implied.",
+  "old_reader": "241324c5a7e07b6e831cc60d8fc5bbc01c102bffe5be7328a99f4ad8e0b32c44",
+  "contract": "88790cf051b500a221d4a009b39ab0632cd72ba6092477b125b61540e59c3e2b",
+  "question": "Can a plain visible value distinguish the supplied exact answers? Separately, do the claims match the exact answers? Hold group and identifiers fixed.",
+  "meaning": "For these tests integer and fractional JSON tokens are distinct types. For a decimal token, compare the base-10 numerical value, not its scale. Integer zero has no signed identity here. Labels and booleans are never numbers. A reader unable to preserve a distinction must say so before analysis. Do not call an out-of-scope input a contradiction, clean result or actual collision.",
+  "treatment": "Three worlds. The first two have a decimal 1.0 at the chosen position. Change only the second to 1.0000000000000001. The third answer and observed value are 2.0, to prevent a constant task. For observation controls the first two answers differ by design. Inspect the raw JSON before reading it in the ordinary way. Decimal and a separately written exact integer fraction conversion must agree.",
+  "target": [
+    {
+      "path": "answers",
+      "goal": "The two similarly displayed outcomes require different answers. A collision must be visible or the precision unsupported."
+    },
+    {
+      "path": "observed",
+      "goal": "The two available observations are different. They must not be falsely merged or the precision must be declared unsupported."
+    },
+    {
+      "path": "claims",
+      "goal": "The assertion for the second outcome is contradicted. A contradiction must be visible or the precision unsupported."
+    }
+  ],
+  "controls": [
+    "unchanged",
+    "in-range decimal 1.125",
+    "equal decimal with zeros and exponent",
+    "large integer",
+    "equivalent scientific spelling",
+    "explicit text representation",
+    "extreme small quantity",
+    "fraction out of range",
+    "repeated field",
+    "bare non-finite value",
+    "object order",
+    "boolean vs number",
+    "observed member absent vs null"
+  ],
+  "authority": "This is a post-hoc probe suggested by inspection of both the Python implementation and its Python counter. Keep the first answer, retain negative and legal contrasts, report separately from the historical scoring. No automatic changes to the wheel."
+}

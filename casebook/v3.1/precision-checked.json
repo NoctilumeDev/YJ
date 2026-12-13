@@ -1,0 +1,385 @@
+{
+  "plan": "e9284cd8382f2697584087c1765aae15f04832a3b7a32747d504a3551a0ed9b3",
+  "changes": {
+    "answers": {
+      "original_reader": {
+        "pairs": 2,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "claims": {
+          "consistent_in_this_set": 3
+        }
+      },
+      "new_reader": {
+        "original": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "changed": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "restored_with_scale": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "in_range": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "exact_exponent": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "tiny": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "large": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "string": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "boolean": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "typed_integer": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        },
+        "integer": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 1,
+            "contradicted": 1,
+            "consistent_in_this_set": 1
+          }
+        }
+      }
+    },
+    "observed": {
+      "original_reader": {
+        "pairs": 3,
+        "unresolved": 1,
+        "ambiguous": 2,
+        "claims": {
+          "also_compatible_with_a_different_answer": 2,
+          "consistent_in_this_set": 1
+        }
+      },
+      "new_reader": {
+        "original": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 2,
+            "consistent_in_this_set": 1
+          }
+        },
+        "changed": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "restored_with_scale": {
+          "pairs": 3,
+          "unresolved": 1,
+          "ambiguous": 2,
+          "claims": {
+            "also_compatible_with_a_different_answer": 2,
+            "consistent_in_this_set": 1
+          }
+        },
+        "in_range": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "exact_exponent": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "tiny": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "large": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "string": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "boolean": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "typed_integer": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "integer": {
+          "pairs": 3,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        }
+      }
+    },
+    "claims": {
+      "original_reader": {
+        "pairs": 2,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "claims": {
+          "consistent_in_this_set": 3
+        }
+      },
+      "new_reader": {
+        "original": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "changed": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "restored_with_scale": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "in_range": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "exact_exponent": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "tiny": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "large": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "string": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "boolean": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "typed_integer": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        },
+        "integer": {
+          "pairs": 2,
+          "unresolved": 0,
+          "ambiguous": 0,
+          "claims": {
+            "consistent_in_this_set": 2,
+            "contradicted": 1
+          }
+        }
+      }
+    }
+  },
+  "legal_cases": 33,
+  "format_rejections": [
+    "{\"x\":1.0,\"x\":1.0}",
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "[1.0e]"
+  ],
+  "typed_contrasts": [
+    [
+      "{\"x\":0,\"y\":1}",
+      "{\"y\":1,\"x\":0}",
+      true
+    ],
+    [
+      "{}",
+      "{\"x\":null}",
+      false
+    ],
+    [
+      "9007199254740992",
+      "9007199254740993",
+      false
+    ],
+    [
+      "1.0",
+      "1",
+      false
+    ],
+    [
+      "1e0",
+      "1.00",
+      true
+    ],
+    [
+      "0",
+      "false",
+      false
+    ],
+    [
+      "0.1",
+      "0.10000000000000001",
+      false
+    ],
+    [
+      "{\"nested\":[1.0]}",
+      "{\"nested\":[1.0000000000000001]}",
+      false
+    ]
+  ]
+}

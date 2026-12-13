@@ -1,0 +1,716 @@
+{
+  "982c023be0808dbb95": {
+    "label": "F09/original",
+    "role": "baseline",
+    "question": "Use the specified contract at the invocation.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "f4177f1459891425d4": {
+    "label": "F09/changed",
+    "role": "effect",
+    "question": "Use the specified contract at the invocation.",
+    "expected": [
+      "inconsistent",
+      "eq.used"
+    ]
+  },
+  "7ff26d47cb21e5beee": {
+    "label": "F09/removed",
+    "role": "unknown",
+    "question": "Use the specified contract at the invocation.",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "67b3a41997161e72d1": {
+    "label": "F09/other",
+    "role": "contract",
+    "question": "Only check the independently retained result.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "054123ab081beaa067": {
+    "label": "F09/new-good",
+    "role": "lawful",
+    "question": "Use the specified contract at the invocation.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "e85f30fd95936b85a8": {
+    "label": "F09/new-bad",
+    "role": "effect",
+    "question": "Use the specified contract at the invocation.",
+    "expected": [
+      "inconsistent",
+      "eq.used"
+    ]
+  },
+  "d31325fa00644c0795": {
+    "label": "F11/original",
+    "role": "baseline",
+    "question": "Do the two readings use disjoint transformation paths?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "d681436fcd319d38c5": {
+    "label": "F11/changed",
+    "role": "effect",
+    "question": "Do the two readings use disjoint transformation paths?",
+    "expected": [
+      "inconsistent",
+      "disjoint.write_path"
+    ]
+  },
+  "8aae7a27084366c3ce": {
+    "label": "F11/removed",
+    "role": "unknown",
+    "question": "Do the two readings use disjoint transformation paths?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "137235e7cc02563ee1": {
+    "label": "F11/other",
+    "role": "contract",
+    "question": "Only check that the displayed numbers agree.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "6020180bb095a5bc64": {
+    "label": "F11/new-good",
+    "role": "lawful",
+    "question": "Do the two readings use disjoint transformation paths?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "5e9fe548a4b8b6f282": {
+    "label": "F11/new-bad",
+    "role": "effect",
+    "question": "Do the two readings use disjoint transformation paths?",
+    "expected": [
+      "inconsistent",
+      "disjoint.write_path"
+    ]
+  },
+  "8e36fff3a8d4778f78": {
+    "label": "F17/original",
+    "role": "baseline",
+    "question": "Was every predeclared occurrence scheduled exactly once?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "0fba7fa95a3d42718e": {
+    "label": "F17/changed",
+    "role": "effect",
+    "question": "Was every predeclared occurrence scheduled exactly once?",
+    "expected": [
+      "inconsistent",
+      "bag.plan"
+    ]
+  },
+  "9eb5a7b6cc96f36632": {
+    "label": "F17/removed",
+    "role": "unknown",
+    "question": "Was every predeclared occurrence scheduled exactly once?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "adcce15fe4bf0f1eff": {
+    "label": "F17/other",
+    "role": "contract",
+    "question": "Only compare the issued list with the received list.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "530566c5c5cb53b63f": {
+    "label": "F17/new-good",
+    "role": "lawful",
+    "question": "Was every predeclared occurrence scheduled exactly once?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "f4d7daca98af8c614a": {
+    "label": "F17/new-bad",
+    "role": "effect",
+    "question": "Was every predeclared occurrence scheduled exactly once?",
+    "expected": [
+      "inconsistent",
+      "bag.plan"
+    ]
+  },
+  "bc9deddf629d370e02": {
+    "label": "F18/original",
+    "role": "baseline",
+    "question": "Did the zero-row explanation retain the actual reason recorded at selection?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "03870d96f2d84203a9": {
+    "label": "F18/changed",
+    "role": "effect",
+    "question": "Did the zero-row explanation retain the actual reason recorded at selection?",
+    "expected": [
+      "inconsistent",
+      "eq.reported_reason"
+    ]
+  },
+  "10f1e56f5cd434e51f": {
+    "label": "F18/removed",
+    "role": "unknown",
+    "question": "Did the zero-row explanation retain the actual reason recorded at selection?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "b5aa010d4e649532f7": {
+    "label": "F18/other",
+    "role": "contract",
+    "question": "Only display the observed count, with no completeness claim.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "1dc09c370b5916469d": {
+    "label": "F18/new-good",
+    "role": "lawful",
+    "question": "Did the zero-row explanation retain the actual reason recorded at selection?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "85e7a1954aea1347d3": {
+    "label": "F18/new-bad",
+    "role": "effect",
+    "question": "Did the zero-row explanation retain the actual reason recorded at selection?",
+    "expected": [
+      "inconsistent",
+      "eq.reported_reason"
+    ]
+  },
+  "3ca932f81e5daf7fd8": {
+    "label": "F19/original",
+    "role": "baseline",
+    "question": "Is the display label supported by this specific integer-sum contract?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "9e2803081ae0fca123": {
+    "label": "F19/changed",
+    "role": "effect",
+    "question": "Is the display label supported by this specific integer-sum contract?",
+    "expected": [
+      "inconsistent",
+      "member.label"
+    ]
+  },
+  "c17524e8335aec2298": {
+    "label": "F19/removed",
+    "role": "unknown",
+    "question": "Is the display label supported by this specific integer-sum contract?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "ebad5d109ab1cb76c9": {
+    "label": "F19/other",
+    "role": "contract",
+    "question": "Separate account contract explicitly defines the term.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "d3790a6c5ec67899bf": {
+    "label": "F19/new-good",
+    "role": "lawful",
+    "question": "Is the display label supported by this specific integer-sum contract?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "5d7cf813c6dbc71d78": {
+    "label": "F19/new-bad",
+    "role": "effect",
+    "question": "Is the display label supported by this specific integer-sum contract?",
+    "expected": [
+      "inconsistent",
+      "member.label"
+    ]
+  },
+  "7938ff3d7b9ce7e189": {
+    "label": "F22/original",
+    "role": "baseline",
+    "question": "Does the observation belong to the current attempt?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "851251d5a3f656f886": {
+    "label": "F22/changed",
+    "role": "effect",
+    "question": "Does the observation belong to the current attempt?",
+    "expected": [
+      "inconsistent",
+      "eq.observed_attempt"
+    ]
+  },
+  "66900ccaebebf59c4f": {
+    "label": "F22/removed",
+    "role": "unknown",
+    "question": "Does the observation belong to the current attempt?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "811757d7d35b24d8e1": {
+    "label": "F22/other",
+    "role": "contract",
+    "question": "Compare numbers historically with no claim of current eligibility.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "95ae2d6acfa7062ebc": {
+    "label": "F22/new-good",
+    "role": "lawful",
+    "question": "Does the observation belong to the current attempt?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "e018ce6e748d7fec99": {
+    "label": "F22/new-bad",
+    "role": "effect",
+    "question": "Does the observation belong to the current attempt?",
+    "expected": [
+      "inconsistent",
+      "eq.observed_attempt"
+    ]
+  },
+  "cfb2e10d21d75ed6c5": {
+    "label": "F23/original",
+    "role": "baseline",
+    "question": "Do the two event IDs represent exactly the prescribed pair?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "bd838ed01eb419a5be": {
+    "label": "F23/changed",
+    "role": "effect",
+    "question": "Do the two event IDs represent exactly the prescribed pair?",
+    "expected": [
+      "inconsistent",
+      "bag.joined_ids"
+    ]
+  },
+  "f37a1861812a0e5f7b": {
+    "label": "F23/removed",
+    "role": "unknown",
+    "question": "Do the two event IDs represent exactly the prescribed pair?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "4d2a3c2dbb9cfc027c": {
+    "label": "F23/other",
+    "role": "contract",
+    "question": "Only compare payloads and counts.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "23c79b08ee3094dea7": {
+    "label": "F23/new-good",
+    "role": "lawful",
+    "question": "Do the two event IDs represent exactly the prescribed pair?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "9465e85c65a00e0097": {
+    "label": "F23/new-bad",
+    "role": "effect",
+    "question": "Do the two event IDs represent exactly the prescribed pair?",
+    "expected": [
+      "inconsistent",
+      "bag.joined_ids"
+    ]
+  },
+  "c9634bf234bf79c8ee": {
+    "label": "F31/original",
+    "role": "baseline",
+    "question": "Does the indexed decision explicitly name the selected task and round?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "817034a0cfecc3c876": {
+    "label": "F31/changed",
+    "role": "effect",
+    "question": "Does the indexed decision explicitly name the selected task and round?",
+    "expected": [
+      "inconsistent",
+      "eq.document_scope"
+    ]
+  },
+  "e659c819ab7d28e101": {
+    "label": "F31/removed",
+    "role": "unknown",
+    "question": "Does the indexed decision explicitly name the selected task and round?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "c8764138c69081a88a": {
+    "label": "F31/other",
+    "role": "contract",
+    "question": "Compare candidate contents only, not authorization.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "5bc6f14821de61f342": {
+    "label": "F31/new-good",
+    "role": "lawful",
+    "question": "Does the indexed decision explicitly name the selected task and round?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "28b158d746bb38f29d": {
+    "label": "F31/new-bad",
+    "role": "effect",
+    "question": "Does the indexed decision explicitly name the selected task and round?",
+    "expected": [
+      "inconsistent",
+      "eq.document_scope"
+    ]
+  },
+  "85f466f85886701615": {
+    "label": "F32/original",
+    "role": "baseline",
+    "question": "Was the rejection caused by the targeted property?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "a5d07b88ff99a1ab51": {
+    "label": "F32/changed",
+    "role": "effect",
+    "question": "Was the rejection caused by the targeted property?",
+    "expected": [
+      "inconsistent",
+      "eq.observed_cause"
+    ]
+  },
+  "ff75f414783f0898a5": {
+    "label": "F32/removed",
+    "role": "unknown",
+    "question": "Was the rejection caused by the targeted property?",
+    "expected": [
+      "unknown",
+      "missing"
+    ]
+  },
+  "6dfb643b22255dfc43": {
+    "label": "F32/other",
+    "role": "contract",
+    "question": "Check the exit code alone. No detection claim.",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "0e859046c30d31be68": {
+    "label": "F32/new-good",
+    "role": "lawful",
+    "question": "Was the rejection caused by the targeted property?",
+    "expected": [
+      "consistent",
+      "matched"
+    ]
+  },
+  "8a31bf3367dc0ca29f": {
+    "label": "F32/new-bad",
+    "role": "effect",
+    "question": "Was the rejection caused by the targeted property?",
+    "expected": [
+      "inconsistent",
+      "eq.observed_cause"
+    ]
+  },
+  "7edf007748b6ced0aa": {
+    "label": "M6/same failure",
+    "role": "baseline",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [],
+      "MATCH"
+    ]
+  },
+  "f91843c480a2c68b1f": {
+    "label": "M6/same outcome different value",
+    "role": "baseline",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [
+        "actual"
+      ],
+      "DRIFT"
+    ]
+  },
+  "42e36227a9e9a4a7e2": {
+    "label": "M6/shared observation",
+    "role": "unknown",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [],
+      "INCONCLUSIVE"
+    ]
+  },
+  "2ca6ba06632fe5d8cb": {
+    "label": "M6/different plans",
+    "role": "unknown",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [],
+      "INCONCLUSIVE"
+    ]
+  },
+  "78ceb5c99bcc0c0c91": {
+    "label": "M6/interruption",
+    "role": "unknown",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [
+        "status"
+      ],
+      "INCONCLUSIVE"
+    ]
+  },
+  "4d5181795ddaab7f4d": {
+    "label": "M6/legal metadata",
+    "role": "lawful",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [],
+      "MATCH"
+    ]
+  },
+  "9f6f8990078cd0b66f": {
+    "label": "M6/changed operands remove drift",
+    "role": "effect",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [],
+      "MATCH"
+    ]
+  },
+  "e699856f6c567de623": {
+    "label": "M6/different seed with actual drift",
+    "role": "unknown",
+    "question": "Compare values and reasons only for separate completed draws with the same seed and plan.",
+    "expected": [
+      [
+        "actual"
+      ],
+      "INCONCLUSIVE"
+    ]
+  },
+  "e21baee52b3bb3c125": {
+    "label": "M7/normal",
+    "role": "baseline",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "SUPPORTED"
+  },
+  "3dc0d838e1692286a2": {
+    "label": "M7/no_effect",
+    "role": "effect",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "CONTRADICTED"
+  },
+  "bf8440883eeeb24577": {
+    "label": "M7/no_restore",
+    "role": "unknown",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "INCONCLUSIVE"
+  },
+  "89027f89d285231f64": {
+    "label": "M7/not_triggered",
+    "role": "unknown",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "INCONCLUSIVE"
+  },
+  "cc1fc384c6e1c0676a": {
+    "label": "M7/negative_affected",
+    "role": "unknown",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "INCONCLUSIVE"
+  },
+  "4eaf22482a25c216f5": {
+    "label": "M7/reused",
+    "role": "unknown",
+    "question": "A-prime used only under a verified intervention.",
+    "expected": "INCONCLUSIVE"
+  },
+  "9ac14e9002934354a4": {
+    "label": "M7/lawful",
+    "role": "lawful",
+    "question": "Four distinct named events. A and A-prime are the only declared operands. Undertaken use must agree with the reported outcome.",
+    "expected": "SUPPORTED"
+  },
+  "fa50819f6c51519dd6": {
+    "label": "M7/empty intervention identity",
+    "role": "unknown",
+    "question": "Four distinct named events. A and A-prime are the only declared operands. Undertaken use must agree with the reported outcome.",
+    "expected": "INCONCLUSIVE"
+  },
+  "a3a950df7bdf332082": {
+    "label": "M7/contradictory consequence",
+    "role": "unknown",
+    "question": "Four distinct named events. A and A-prime are the only declared operands. Undertaken use must agree with the reported outcome.",
+    "expected": "INCONCLUSIVE"
+  },
+  "55c48f15d53cdb0d50": {
+    "label": "M7/unknown origin",
+    "role": "unknown",
+    "question": "Four distinct named events. A and A-prime are the only declared operands. Undertaken use must agree with the reported outcome.",
+    "expected": "INCONCLUSIVE"
+  },
+  "5c5865e98dc28d3493": {
+    "label": "M8/original",
+    "role": "baseline",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "COMPLETE",
+      "SUPPORTED"
+    ]
+  },
+  "cd30d3bd353505fdc7": {
+    "label": "M8/lawful",
+    "role": "lawful",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "COMPLETE",
+      "SUPPORTED"
+    ]
+  },
+  "f09e406ccf9ca4a748": {
+    "label": "M8/different effect",
+    "role": "effect",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "COMPLETE",
+      "CONTRADICTED"
+    ]
+  },
+  "5ef1ead1fc3fe7f4e2": {
+    "label": "M8/missing",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCOMPLETE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "9aa6e04bad70524146": {
+    "label": "M8/inconsistent phases",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "COMPLETE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "dae3cff9b280095aa5": {
+    "label": "M8/wrong receiver",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCONCLUSIVE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "88b43468b6f134547b": {
+    "label": "M8/integer axis",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCONCLUSIVE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "2cda4aba051abf5dc2": {
+    "label": "M8/wrong order",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCONCLUSIVE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "cd0c875a13b98970c2": {
+    "label": "M8/foreign implementation",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCONCLUSIVE",
+      "INCONCLUSIVE"
+    ]
+  },
+  "b9e5b98a2a4c1e6f46": {
+    "label": "M8/empty event identity",
+    "role": "unknown",
+    "question": "Estimate the P11-only effect for the registered distinct identified executions.",
+    "expected": [
+      "INCONCLUSIVE",
+      "INCONCLUSIVE"
+    ]
+  }
+}

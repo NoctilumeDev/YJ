@@ -1,0 +1,76 @@
+{
+  "topic": "同一字段 balance，报告最多能说明什么？",
+  "worlds": 3,
+  "groups": 1,
+  "questions": {
+    "数值": {
+      "contrast_pairs": 2,
+      "groups_with_contrast": 1,
+      "views": {
+        "简报": {
+          "status": "NO_COLLISION_OBSERVED",
+          "unresolved_pairs": 0,
+          "ambiguous_worlds": 0,
+          "groups_with_collision": 0,
+          "witness": null,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        },
+        "附带合同": {
+          "status": "NO_COLLISION_OBSERVED",
+          "unresolved_pairs": 0,
+          "ambiguous_worlds": 0,
+          "groups_with_collision": 0,
+          "witness": null,
+          "claims": {}
+        }
+      }
+    },
+    "对象类别": {
+      "contrast_pairs": 2,
+      "groups_with_contrast": 1,
+      "views": {
+        "简报": {
+          "status": "COLLISION",
+          "unresolved_pairs": 1,
+          "ambiguous_worlds": 2,
+          "groups_with_collision": 1,
+          "witness": {
+            "group": "示例",
+            "visible": {
+              "field": "balance",
+              "value": 7
+            },
+            "pair": [
+              {
+                "id": "S1",
+                "answer": "普通整数累计",
+                "source": "假设 A 规定累计整数"
+              },
+              {
+                "id": "S2",
+                "answer": "账户余额",
+                "source": "假设 B 规定账户余额"
+              }
+            ]
+          },
+          "claims": {
+            "contradicted": 1,
+            "also_compatible_with_a_different_answer": 1
+          }
+        },
+        "附带合同": {
+          "status": "NO_COLLISION_OBSERVED",
+          "unresolved_pairs": 0,
+          "ambiguous_worlds": 0,
+          "groups_with_collision": 0,
+          "witness": null,
+          "claims": {
+            "consistent_in_this_set": 3
+          }
+        }
+      }
+    }
+  }
+}
