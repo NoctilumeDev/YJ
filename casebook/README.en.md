@@ -9,8 +9,9 @@ First state why two situations need different answers. Find the step at which th
 | How do I design a case, answer it and test the grader? | [82 questions and answers in V3.1](v3.1/README.en.md) | Python 3.10+ |
 | Why did different decimals become eligible for delivery? | [One input under two contracts](cases/decimal-ingress/README.en.md) | Install this repository's Python package |
 | Do exact integers remain distinguishable at the next step? | [Reading and displaying values in JavaScript](cases/integer-handoff/README.en.md) | Node.js 22.16.0 or 24.14.0 and Python for the cross-check |
+| Can the records reveal an oversale even if the checker and verdict agree? | [Five bookings and 27 handoffs](cases/component-review/README.en.md) | Install this repository's Python package |
 
-The last two examples extend the exercises. They leave the V3.1 questions, answers and historical verdicts intact. A successful reproduction means the registered outcomes were observed. It gives no delivery permission and does not imply two readings are equal.
+The additional examples extend the exercises. They leave the V3.1 questions, answers and historical verdicts intact. A successful reproduction means the registered outcomes were observed. It gives no delivery permission and does not imply two readings are equal.
 
 ## Where to keep each kind of material
 

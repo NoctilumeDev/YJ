@@ -37,7 +37,7 @@ _CHANNEL_SECTIONS = {
     2: {"assignment", "tool_request", "dispatch", "tool_result", "tool_reply", "tool_history", "claim", "agent_report"},
     3: {"execution", "business_evidence", "original"},
     4: {"check_request", "checker_findings"},
-    5: {"verdict", "verdict_report", "verdict_explanation"},
+    5: {"verdict", "verdict_report", "verdict_explanation", "explanation"},
     6: {"differences", "difference_explanation"},
     7: {"confirmation", "execution_permission", "delivery_permission"},
     8: {"delivery", "readback"},
@@ -113,6 +113,8 @@ def _category(kind, name):
         return 1, "id" if name == "contract.json" else None
     if name == "request.json":
         return 0, "candidate_sha256"
+    if re.fullmatch(r"checks/[^/]+/observation\.json", name):
+        return 4, None
     if name.startswith("checks/") and not name.endswith(("/result.json", "/response.json")):
         return 3, None
     if name.startswith(("checks/", "messages/", "tool-sources/")) or name in ("observations.json", "selection.json"):
