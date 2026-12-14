@@ -2,13 +2,13 @@
 
 Yanji checks an agent’s work against the requirements you agree on. See what passed, what failed, and what the evidence leaves open.
 
-[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md)
+[The checker sent 41 and Yanji received 42. See how channels and dossiers help you trace it.](docs/en/channels.md)
 
 [简体中文](README.md) · [Get started](docs/en/getting-started.md) · [Read a report](docs/en/reporting.md) · [Check delivery records](docs/en/reconcile.md) · [Inspect JSON](docs/en/records.md) · [Exchange JSON](docs/en/messages.md) · [Command guide](docs/en/product.md)
 
-[**Open the interactive diagram**](https://noctilumedev.github.io/test/#en1) · [Go to the full map](https://noctilumedev.github.io/test/#en9) · [All nine screenshots](#nine-screenshots) · [中文交互版](https://noctilumedev.github.io/test/#zh1)
+[**Open the interactive diagram**](https://noctilumedev.github.io/test/#en1) · [Go to the full map](https://noctilumedev.github.io/test/#en10) · [All ten screenshots](#ten-screenshots) · [中文交互版](https://noctilumedev.github.io/test/#zh1)
 
-[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/test/#en9)
+[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/test/#en10)
 
 [Full-size image](docs/architecture/yanji-en.png) · [Scalable diagram](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html). The 39 checks and the refund policy are examples.
 
@@ -102,7 +102,7 @@ For earlier work, see the [experiment archive](docs/en/examples/history.md), the
 
 [Writing guide](docs/LANGUAGE.md) · [Contributor instructions](AGENTS.md)
 
-## Nine screenshots
+## Ten screenshots
 
 Select a picture to see it full size, or open the corresponding step in the interactive diagram.
 
@@ -134,10 +134,14 @@ Select a picture to see it full size, or open the corresponding step in the inte
 
 [![Reconciliation · What if the two verdicts disagree?](docs/architecture/en/07.png)](docs/architecture/en/07.png)
 
-### [8 · Two-way language](https://noctilumedev.github.io/test/#en8)  Review the rules and understand the results
+### [8 · Channels & Dossiers](https://noctilumedev.github.io/test/#en8)  The checker sent 41. Yanji received 42. Where are the originals?
 
-[![Two-way language · Review the rules and understand the results](docs/architecture/en/08.png)](docs/architecture/en/08.png)
+[![Channels & Dossiers · The checker sent 41. Yanji received 42. Where are the originals?](docs/architecture/en/08.png)](docs/architecture/en/08.png)
 
-### [9 · Full map](https://noctilumedev.github.io/test/#en9)  Inspect the evidence, read the reports and hear the agent’s account
+### [9 · Two-way language](https://noctilumedev.github.io/test/#en9)  Review the rules and understand the results
 
-[![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/09.png)](docs/architecture/en/09.png)
+[![Two-way language · Review the rules and understand the results](docs/architecture/en/09.png)](docs/architecture/en/09.png)
+
+### [10 · Full map](https://noctilumedev.github.io/test/#en10)  Inspect the evidence, read the reports and hear the agent’s account
+
+[![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/10.png)](docs/architecture/en/10.png)

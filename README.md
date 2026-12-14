@@ -2,13 +2,13 @@
 
 验迹按你和 Agent 约定的要求检查程序。你可以直接看到哪些要求做到了、哪些没做到、还有哪些暂时判断不了。
 
-[检查器发出 41，验迹却收到了 42，怎么查？看交接记录和卷宗树](docs/zh-CN/channels.md)
+[检查器发出 41，验迹却收到了 42，怎么查？看信道与卷宗](docs/zh-CN/channels.md)
 
 [English](README.en.md) · [开始使用](docs/zh-CN/getting-started.md) · [怎么看报告](docs/zh-CN/reporting.md) · [核对交付记录](docs/zh-CN/reconcile.md) · [查看 JSON](docs/zh-CN/records.md) · [收发 JSON 消息](docs/zh-CN/messages.md) · [使用说明](docs/zh-CN/product.md)
 
-[**打开交互版**](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh9) · [逐页看九张截图](#九张分步图) · [English](https://noctilumedev.github.io/test/#en1)
+[**打开交互版**](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh10) · [逐页看十张截图](#十张分步图) · [English](https://noctilumedev.github.io/test/#en1)
 
-[![人可以直接听 Agent 汇报、看验收和对账报告，也能绕过它们查原件。](docs/architecture/yanji-zh-CN.png)](https://noctilumedev.github.io/test/#zh9)
+[![人可以直接听 Agent 汇报、看验收和对账报告，也能绕过它们查原件。](docs/architecture/yanji-zh-CN.png)](https://noctilumedev.github.io/test/#zh10)
 
 [高清原图](docs/architecture/yanji-zh-CN.png) · [可放大的矢量图](docs/architecture/yanji-zh-CN.svg) · [离线网页](docs/architecture/yanji-architecture.html)。图里的 39 项检查和退款规则是例子。
 
@@ -102,7 +102,7 @@ Linux 上安装 GCC 后，使用 `.venv/bin/python`。运行 `.venv/bin/python -
 
 [写作指南](docs/LANGUAGE.zh-CN.md) · [维护者须知](AGENTS.zh-CN.md)
 
-## 九张分步图
+## 十张分步图
 
 点图片看高清原图，点每页标题进入对应的交互页面。
 
@@ -134,10 +134,14 @@ Linux 上安装 GCC 后，使用 `.venv/bin/python`。运行 `.venv/bin/python -
 
 [![全局对账 · 两边的验收结果对不上怎么办？](docs/architecture/zh-CN/07.png)](docs/architecture/zh-CN/07.png)
 
-### [8 · 双向语言](https://noctilumedev.github.io/test/#zh8)  怎样说清要求、看懂结果？
+### [8 · 信道与卷宗](https://noctilumedev.github.io/test/#zh8)  发出 41，收到 42，去哪儿查原件？
 
-[![双向语言 · 怎样说清要求、看懂结果？](docs/architecture/zh-CN/08.png)](docs/architecture/zh-CN/08.png)
+[![信道与卷宗 · 发出 41，收到 42，去哪儿查原件？](docs/architecture/zh-CN/08.png)](docs/architecture/zh-CN/08.png)
 
-### [9 · 总图](https://noctilumedev.github.io/test/#zh9)  看报告、听解释、查原件
+### [9 · 双向语言](https://noctilumedev.github.io/test/#zh9)  怎样说清要求、看懂结果？
 
-[![总图 · 看报告、听解释、查原件](docs/architecture/zh-CN/09.png)](docs/architecture/zh-CN/09.png)
+[![双向语言 · 怎样说清要求、看懂结果？](docs/architecture/zh-CN/09.png)](docs/architecture/zh-CN/09.png)
+
+### [10 · 总图](https://noctilumedev.github.io/test/#zh10)  看报告、听解释、查原件
+
+[![总图 · 看报告、听解释、查原件](docs/architecture/zh-CN/10.png)](docs/architecture/zh-CN/10.png)

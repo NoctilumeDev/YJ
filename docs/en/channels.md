@@ -1,10 +1,10 @@
-# Trace a handoff and find the originals
+# Channels & Dossiers
 
 [Home](../../README.en.md) · [简体中文](../zh-CN/channels.md) · [Public JSON](messages.md) · [Cases from R1](../CHANNELS-R1.md)
 
 **The checker recorded 41. Yanji received 42.** A pass based on 42 can coexist with a discrepancy. Open both originals. These records alone cannot tell you who changed the value or why.
 
-Each arrow between components can have its own record at each end. The red lines follow the work. The green dossier tree helps you find the originals by module, task and run. You can read each source without the tree. Reconciliation reports differences. You decide what to do.
+In [step 8](../architecture/en/08.png), the red line traces a handoff. Each handoff can have its own channel. The sender records what it sent and the receiver records what it got. The dossier groups related records. Follow the green tree by module, task and run to find the originals. You can also open each source directly. Reconciliation shows you the differences. You decide what to do.
 
 ## Try a live handoff
 
