@@ -33,3 +33,14 @@ python -I casebook/cases/component-review/browser.py order-review
 ```
 
 只用本机可信示例。脚本在离线浏览器内检查 18 个入口、两个范围和两种语言，包括筛选合同字段、复制引用、核对原判和决定。它单独核对证据齐全检查 FAIL、消息数未判断、整轮 PENDING，并逐份比较打开页面前后的文件摘要。没有测量人的理解程度。
+
+## 复核 Codex 接口
+
+在安装了 [MCP 可选依赖](../../../docs/zh-CN/codex.md)的环境中，用上面的中文订单示例运行第一条命令。第二条命令另需 Playwright 和 Chromium。输出文件名须未被占用。
+
+```sh
+python -I casebook/cases/component-review/mcp_probe.py order-review panel.html
+python -I casebook/cases/component-review/mcp_ui.py panel.html
+```
+
+第一步用 SDK 启动已安装的服务，从查询结果找到库存轮次，读出订单并验证九种错参或错配。第二步把刚取到的界面放进本地模拟的客户端，在三种宽度下检查点击前后的显示、核验同一条引用、切换语言和外观。两步都不会调用模型。客户端能否在当前对话中显示工具入口，需要另查实际客户端。

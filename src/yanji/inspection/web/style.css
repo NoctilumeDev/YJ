@@ -91,24 +91,37 @@ summary:hover{color:var(--text)}
 .separator{height:17px;border-left:1px solid var(--edge)}
 .project-name{font-size:14px;color:var(--dim)}
 .tools{margin-left:auto;gap:3px;flex-wrap:nowrap}
-.tabs{height:47px;gap:12px;border-bottom:1px solid var(--edge)}
-.band,.windowed{display:flex;align-items:center;position:relative;min-width:0;height:100%}
-.band{flex:1}
-.band .icon-button{display:none;width:23px;height:29px;color:var(--muted)}
-.band.scrollable .icon-button{display:flex}
-.windowed{overflow:auto;scrollbar-width:none;gap:3px;overscroll-behavior-inline:contain}
-.windowed::-webkit-scrollbar,.trail::-webkit-scrollbar{display:none}
-.tab{height:100%;flex:none;position:relative;border-radius:0;gap:6px;white-space:nowrap;
-  padding:0 11px;color:var(--muted);font-size:13px;isolation:isolate}
+/* Keep each component visible. Rows follow the reading and keyboard order. */
+.tabs{--columns:9;display:grid;grid-template-columns:repeat(var(--columns),minmax(max-content,1fr));
+  column-gap:8px;padding-block:4px;border-bottom:1px solid var(--edge)}
+.trail::-webkit-scrollbar{display:none}
+.tab{width:max-content;min-height:35px;position:relative;border-radius:0;gap:6px;
+  white-space:nowrap;color:var(--muted);font-size:13px;isolation:isolate}
 .tab:hover:not(:disabled){background:none}
-.tab:hover:before{position:absolute;inset:7px 1px;content:"";z-index:-1;background:var(--soft);border-radius:7px}
-.tabs>.tab{padding:0 9px 0 4px}
+.tab:hover:before{position:absolute;inset:2px -6px;content:"";z-index:-1;background:var(--soft);border-radius:7px}
 .tab[aria-current]{color:var(--text);font-weight:600}
-.tab[aria-current]:after{content:"";position:absolute;bottom:0;left:8px;right:8px;height:2px;background:var(--text);border-radius:3px}
-.tabs>.tab:after{left:3px}
-.tab:focus-visible{outline-offset:-4px}
-.all-tabs{color:var(--dim);border-left:1px solid var(--edge);border-radius:0;padding:4px 0 4px 13px;gap:6px;font-size:12px;flex:none}
-.all-tabs:not(:disabled):hover{background:none;color:var(--text)}
+.tab[aria-current]:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--text);border-radius:3px}
+.tab:focus-visible{outline-offset:1px}
+.all-tabs{color:var(--dim);margin-right:4px;padding:6px;gap:5px;font-size:12px;flex:none}
+.all-tabs:not(:disabled):hover{color:var(--text)}
+@media (min-width:1840px){.tabs{--columns:18;padding-block:6px}}
+@media (max-width:1019px){.tabs{--columns:6}}
+@media (max-width:705px){
+ .tab>svg{display:none}
+ .tab{min-height:32px}
+ .tabs{column-gap:6px}
+}
+@media (max-width:565px){
+ .tabs{display:flex;flex-wrap:wrap;column-gap:clamp(10px,3vw,16px)}
+}
+@media (max-height:550px){#header{position:static}}
+#main.launcher{padding:12px 14px;gap:0}
+.launch-row{display:flex;align-items:center;gap:12px}
+.launch-row .details{min-width:0;display:grid;gap:2px}
+.launch-row .details strong{font-weight:500}
+.launch-row .open-dossier{border-radius:10px;border:1px solid var(--outline);
+  padding:10px 13px;gap:9px;background:var(--surface);font-weight:600;flex:none}
+.launch-row .open-dossier:hover{background:var(--hover);border-color:var(--muted)}
 .scope-bar{height:43px;gap:12px;box-shadow:0 1px var(--line);background:var(--bg)}
 .crumbs,.trail,.crumb{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
 .crumbs{margin-left:-6px}
@@ -155,6 +168,8 @@ kbd{line-height:16px;height:17px;padding:0 4px;color:var(--faint);border:1px sol
 .module .node-label{font-weight:600}
 .module .node-text{flex-direction:row;align-items:center;gap:10px}
 .tree-caption{font-size:12px;color:var(--muted)}
+.tree-name .node-label,.tree-caption{white-space:normal;display:-webkit-box;line-clamp:3;
+  -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere;text-wrap:pretty}
 .tree-stats,.tree-attention{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted)}
 .tree-stats .muted,.tree-attention .muted,.tree-attention .subtle{font-size:12px}
 .tree-lead{position:relative}
@@ -326,7 +341,6 @@ dialog.wide{width:min(710px,calc(100vw - 30px))}
 @media (max-width:880px) {
  .directory{--scol:minmax(135px,24%);--fcol:minmax(96px,18%);--gap:9px}
  .bar{height:49px}
- .tabs{gap:7px;height:44px}
  .scope-bar{height:41px}
  .check-meta{gap:7px}
  .use-body{flex-direction:column;align-items:flex-start;gap:5px}
@@ -337,12 +351,9 @@ dialog.wide{width:min(710px,calc(100vw - 30px))}
 }
 @media (max-width:670px) {
  :root{--in:17px}
- .date,.menu-label,.tab>svg,.find kbd{display:none}
- .tab{padding-inline:9px}
- .tabs>.tab>svg{display:block}
+ .date,.menu-label,.all-tabs svg:last-child,.find kbd{display:none}
+ .all-tabs{margin:0;padding:6px 7px}
  .bar{gap:9px}
- .tabs{gap:5px}
- .all-tabs{padding-left:9px}
  .tools{gap:0}
  .directory{--scol:minmax(107px,28%);--fcol:0px;--gap:6px}
  .tree-head{grid-template-columns:minmax(0,1fr) var(--scol) 14px;padding:9px 12px}
@@ -410,9 +421,6 @@ dialog.wide{width:min(710px,calc(100vw - 30px))}
  .bar,.tabs,.scope-bar{padding-inline:12px}
  .scope-bar{gap:4px}
  .snapshot{font-size:11px}
- .tab{padding:0 7px}
- .tabs>.tab{padding-inline:2px 5px}
- .band .icon-button{width:18px}
  .project-name{font-size:13px}
  .tools .icon-button,.language{width:28px}
  .brand{gap:5px}
@@ -421,7 +429,6 @@ dialog.wide{width:min(710px,calc(100vw - 30px))}
  .tree-lead{align-self:stretch}
  .tree-lead .fold{min-height:34px}
  .tree-name>svg{width:15px}
- .tree-caption{white-space:normal;display:-webkit-box;line-clamp:2;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
  .quiet-tip .muted{margin-top:5px}
  .jump-links{gap:6px}
  .jump-links .action{padding:5px 7px;font-size:12px}
@@ -453,10 +460,10 @@ dialog.wide{width:min(710px,calc(100vw - 30px))}
  .tools .icon-button,.language{width:26px}
  .project-name{font-size:12px}
  .bar{gap:6px}
- .tabs>.tab svg{display:none}
+ .tabs{column-gap:8px}
+ .tab{font-size:12px}
  .end .mini-file svg{display:none}
 }
-@media(max-height:530px){#header{position:static}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
 @media print{#header{position:static}.tabs,.tools,.icon-button,.tree-tools>.flex,.foot{display:none}
  body{background:white;color:black;--text:#111;--dim:#222;--muted:#444;--inset:white;--surface:white}}

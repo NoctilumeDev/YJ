@@ -105,7 +105,7 @@ function fileCitation(n,r,pointer) {
   const c=n.checks.find(c=>r.check_id===c.check_id);
   const target=review.files[r.file];
   return citation(n,{check_id:r.check_id,checker_version:c?.version,transfer_id:r.transfer_id,
-    channel:r.channel,side:r.side,role:r.role,file:r.name,path:target.path,sha256:target.sha256,
+    channel:r.channel,side:r.side,role:r.role,file:r.name,file_id:r.file,path:target.path,sha256:target.sha256,
     pointer:pointer||r.pointer,field:r.field});
 }
 function preview(n,r,pointer="") {
@@ -116,7 +116,8 @@ function preview(n,r,pointer="") {
   if(pointer||r.pointer||r.field) body.push(fullValue(t("字段","Field"),pointer||r.pointer||r.field));
   if(r.check_id) body.push(meta(t("检查项","Check"),r.check_id));
   const actions=div("flex",action(t("复制原件引用","Copy reference"),()=>copy(fileCitation(n,r,pointer)),"copy"));
-  if(p.state!=="changed"&&p.state!=="unavailable"){
+  if(embedded) body.push(hint(originalHint()));
+  else if(p.state!=="changed"&&p.state!=="unavailable"){
     const raw=anchor(p.href,t("下载原件","Download original"),"action",true);
     raw.prepend(icon("download",15));actions.append(raw);
   }

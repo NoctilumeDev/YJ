@@ -1,6 +1,6 @@
 # 按任务查原件，按检查器版本追查影响
 
-[首页](../../README.md) · [English](../en/review.md) · [交接记录](channels.md) · [错题本对照](../../casebook/cases/component-review/README.md)
+[首页](../../README.md) · [English](../en/review.md) · [交接记录](channels.md) · [接入 Codex](codex.md) · [错题本对照](../../casebook/cases/component-review/README.md)
 
 同一个检查器可以核对订单数和消息数。发现它数错了消息时，先找出哪些轮次用过这一版，再看哪些裁决真正引用了消息数。只登记了工具的任务、查订单的任务和缺证的轮次需要分开处理。
 

@@ -139,13 +139,23 @@ def _asset(name):
 
 def render(output, review, lang):
     """Keep values as exact text through the DOM, including JSON in original files."""
-    data = json_values.dumps({"review": review, "previews": _previews(output, review)},
-                             compact=True, exact=True)
+    return render_snapshot(review, _previews(output, review), lang)
+
+
+def render_snapshot(review, previews, lang, *, embedded=False, snapshot_sha256=None):
+    """Render saved data with the installed assets. Never reuse scripts from an imported page."""
+    payload = {"review": review, "previews": previews}
+    if embedded:
+        payload["snapshot_sha256"] = snapshot_sha256
+    data = json_values.dumps(payload, compact=True, exact=True)
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     css = _asset("style.css")
-    js = '(() => {\n"use strict";\n' + "\n".join(_asset(n + ".js") for n in SCRIPTS) + "\n})();"
+    boot = _asset("app.js") if embedded else "render();"
+    js = '(() => {\n"use strict";\n' + "\n".join(_asset(n + ".js") for n in SCRIPTS) + "\n" + boot + "\n})();"
     language, title, fallback = (("zh-CN", "验迹", "如无法打开互动视图，请查阅文字卷宗。")
                                  if lang == "zh" else ("en", "Yanji", "Open the text dossier if this page cannot load."))
+    fallback_html = title if embedded else f'<a href="README.md">{fallback}</a>'
+    mode = " data-app" if embedded else ""
     policy = (f"default-src 'none'; script-src 'sha256-{_integrity(js)}'; style-src 'sha256-{_integrity(css)}'; "
               "base-uri 'none'; form-action 'none'; object-src 'none'; img-src data:; connect-src 'none'")
     return f"""<!doctype html>
@@ -160,11 +170,11 @@ def render(output, review, lang):
 <link rel="icon" href="data:,">
 <style>{css}</style>
 </head>
-<body>
+<body{mode}>
 <!-- {_asset("LICENSE.lucide")} -->
 {_asset("symbols.svg")}
 <header id="header"></header>
-<main id="main" tabindex="-1"><p><a href="README.md">{fallback}</a></p></main>
+<main id="main" tabindex="-1"><p>{fallback_html}</p></main>
 <dialog id="overlay" aria-labelledby="dialog-title"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>
 <script id="payload" type="application/json">{data}</script>

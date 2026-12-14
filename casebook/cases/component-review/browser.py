@@ -79,6 +79,19 @@ def inspect(page, guide):
     require(find('[data-node="task/planned"] .verdict').count() == 0, "registration without verdict")
     names = {row["id"]: row["label"]["zh"] for row in review["components"]}
     require(list(names) == list(plan["components"]), "independent component list")
+    # Keyboard order and the component inventory must survive line wrapping.
+    widths = {}
+    for width, expected in ((390, 3), (700, 3), (1080, 2), (1920, 1)):
+        page.set_viewport_size({"width": width, "height": 790})
+        layout = find(".tabs .tab").evaluate_all("""tabs => {
+            const boxes=tabs.map(t=>t.getBoundingClientRect());
+            return {order:tabs.map(t=>t.dataset.tab),rows:new Set(boxes.map(r=>r.y)).size,
+              visible:boxes.every(b=>b.width>0 && b.height>0 && b.left>=0 && b.right<=innerWidth)};
+        }""")
+        require(layout["rows"] == expected and layout["visible"], (width, layout))
+        require(layout["order"] == ["dossier", *(key for key in names if key != "dossier")], layout)
+        widths[width] = expected
+    page.set_viewport_size({"width": 1080, "height": 790})
     click(".all-tabs")
     require(find(".topic-entry").count() == len(names), "all components in the menu")
     page.keyboard.press("Escape")
@@ -94,12 +107,19 @@ def inspect(page, guide):
     click('[data-use^="attempt/stock/"] + .use-info summary')
     find(".use-info[open] .originals").wait_for()
     trace("stock", ["1"] * 6, "PASS")
+    page.set_viewport_size({"width": 390, "height": 790})
+    click('[data-tab="delivery"]')
+    wait(run("stock")["id"], "delivery")
+    page.set_viewport_size({"width": 1080, "height": 790})
+    click('[data-tab="checker"]')
+    wait(run("stock")["id"], "checker")
     click('.source-part button[title$=" /orders"]')
     require(json.loads(find(".selected-value").inner_text()) == [["A-410", 1], ["A-410", 2]], "original orders")
     click('dialog [title="复制原件引用"]')
     ref = page.evaluate("window.copied")
     require(ref["pointer"] == "/orders" and ref["task_id"] == "stock" and
             ref["run_id"] == run("stock")["run_id"] and ref["check_id"] == "retry", "copied coordinates")
+    require(review["files"][ref["file_id"]] == {"path": ref["path"], "sha256": ref["sha256"]}, "copied record")
     require(sha256((guide / ref["path"]).read_bytes()).hexdigest() == ref["sha256"], "copied hash")
     page.keyboard.press("Escape")
     click(".reply-row")
@@ -167,7 +187,7 @@ def inspect(page, guide):
     wait("", "")
     require(find("main .verdict").count() == 0 and find("main .empty").count() == 1, "unknown scope")
     return dict(components=len(names), runs=5, task_selections=5, languages=["zh", "en"],
-                views=4 * len(names), cases=["same-source", "in-transit", "invalid", "repair", "hold", "planned"])
+                rows_by_width=widths, views=4 * len(names), cases=["same-source", "in-transit", "invalid", "repair", "hold", "planned"])
 
 
 def main():

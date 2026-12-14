@@ -258,18 +258,13 @@ function render(reset=false) {
       action(t("回到全工程","Project home"),()=>go(project,"dossier")));
   } else if(state.tab==="dossier") main.append(showScope(scope));
   else main.append(componentPage(state.tab));
-  const links=div("foot",span("",t("只读 · 所选原件","Read-only · Selected originals")),span("stretch"),
+  const links=embedded?div("foot",hint(originalHint())):div("foot",span("",t("只读 · 所选原件","Read-only · Selected originals")),span("stretch"),
     anchor("README.md",t("文字卷宗","Text guide"),"",true),anchor("review.json","review.json","",true),
     anchor("index.json","index.json","",true));
   main.append(links);
   if(reset){window.scrollTo(0,0);main.focus({preventScroll:true});}
 }
-window.addEventListener("hashchange",()=>render(true));
-let resized;
-window.addEventListener("resize",()=>{
-  clearTimeout(resized);resized=setTimeout(topBar,120);
-});
+if(!embedded) window.addEventListener("hashchange",()=>render(true));
 document.addEventListener("keydown",e=>{
-  if(!dialog.open&&e.key==="/"&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();search();}
+  if(scope&&!dialog.open&&e.key==="/"&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();search();}
 });
-render();

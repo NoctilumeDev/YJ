@@ -1,6 +1,9 @@
 // Offline reader. Only the appearance preference persists.
 const data = JSON.parse(document.getElementById("payload").textContent);
 const {review, previews} = data;
+const embedded = document.body.hasAttribute("data-app");
+let appRoute = "";
+const originalHint = () => t("原件保存在本地卷宗。按路径和 SHA-256 复核。","Check originals in the local dossier using the path and SHA-256.");
 document.getElementById("payload").remove();
 const byId = new Map(review.nodes.map(n => [n.id, n]));
 const components = new Map(review.components.map(c => [c.id, c]));
@@ -21,8 +24,7 @@ const labels = {
   checker: "scan-line", adapter: "shuffle", m: "shield-check", channels: "arrow-left-right",
   reconciliation: "diff", up: "languages", authorization: "user-round", delivery: "package", host: "workflow",
 };
-const navOrder = Array.from(new Set(["dossier","contract","checker","channels","m","reconciliation",
-  "delivery", ...components.keys()])).filter(k => components.has(k));
+const navOrder = ["dossier", ...Array.from(components.keys()).filter(k=>k!=="dossier")];
 const treeIcon = {project:"boxes", module:"folder", task:"file-text", agent:"bot",
   attempt:"file-check", delivery:"package-check"};
 const t = (zh, en) => lang === "zh" ? zh : en;
@@ -152,7 +154,7 @@ function citation(n=scope, extra={}) {
   const context=Object.fromEntries(keys.filter(k=>n[k]!=null).map(k=>[k,n[k]]));
   const filter=n===scope&&state.check?{check_id:state.check}:{};
   return JSON.stringify({project:review.project,index:"review.json",generated_at:review.generated_at,
-    component:state.tab,node:n.id,...context,...filter,...extra},null,2);
+    snapshot_sha256:data.snapshot_sha256,component:state.tab,node:n.id,...context,...filter,...extra},null,2);
 }
 function closeDialog() {
   if(dialog.open) dialog.close();
@@ -179,7 +181,7 @@ dialog.addEventListener("close",()=>{
   if(activeFocus?.isConnected) activeFocus.focus({preventScroll:true});
 });
 function readState() {
-  const p=new URLSearchParams(location.hash.slice(1));
+  const p=new URLSearchParams((embedded?appRoute:location.hash).slice(1));
   const id=p.get("at")||"project", tab=p.get("view")||"dossier";
   const version=p.get("version")||"";
   const check=p.get("check")||"";
@@ -198,13 +200,14 @@ function go(n,tab=state.tab,version="",check="") {
   if (version) params.set("version",version);
   if (check) params.set("check",check);
   const target=params.size?"#"+params.toString():"#";
+  if(embedded){appRoute=target;render(true);return;}
   if(location.hash===target || (!location.hash && target==="#")) render(true);
   else location.hash=target;
 }
 function topicList() {
   const grid=div("topic-list");
-  for (const c of review.components) {
-    const name=c.label[lang];
+  for (const key of navOrder) {
+    const c=components.get(key), name=c.label[lang];
     const active=c.id===state.tab;
     const row=btn(name,"topic-entry"+(active?" chosen":""),()=>go(scope,c.id),icon(labels[c.id],19),
       div("",el("strong","",name),span("subtle",c.question[lang])),icon(active?"check":"chevron-right",15));
@@ -234,7 +237,7 @@ function help() {
     hint(t("这是所选记录的只读快照。没有记录的环节仍然未知。这里不能核实所有记录者的身份或云端权限，也不能授权或交付。",
       "This read-only snapshot covers selected records. Missing records leave questions open. It cannot authenticate all writers, verify cloud permissions or authorize delivery.")),
     div("metadata",t("生成时间","Generated"),code(review.generated_at)),
-    div("flex",anchor("README.md",t("文字卷宗","Text guide"),"action",true),
+    embedded?hint(originalHint()):div("flex",anchor("README.md",t("文字卷宗","Text guide"),"action",true),
       anchor("review.json",t("组件索引","Component index"),"action",true),
       anchor("index.json",t("完整目录","Dossier index"),"action",true)),
   ]);
@@ -271,46 +274,17 @@ function topBar() {
   tabs.setAttribute("aria-label",t("组件","Components"));
   const menu=btn(t("全部组件","All components"),"all-tabs",topicList,icon("sliders-horizontal",15),
     span("menu-label",t("全部组件","All")),icon("chevron-down",12));
-  const windowed=div("windowed");
+  actions.prepend(menu);
   for(const key of navOrder) {
     const tab=btn(nameOf(key),"tab",()=>go(scope,key),icon(labels[key],16),nameOf(key));
     tab.dataset.tab=key;
     if (key===state.tab) tab.setAttribute("aria-current","page");
-    if(key==="dossier") tabs.append(tab);
-    else windowed.append(tab);
+    tabs.append(tab);
   }
-  const forward=tool("chevron-right",t("更多组件","More components"),()=>showPage(page+1));
-  const back=tool("chevron-left",t("前面的组件","Earlier components"),()=>showPage(page-1));
-  const band=div("band",back,windowed,forward);
-  tabs.append(band,menu);
   const scopeBar=div("scope-bar",breadcrumb(),
     span("snapshot",icon("clock-3",14),t("只读快照","Snapshot"),span("date",review.generated_at.slice(0,16).replace("T"," ")+" UTC")));
   scopeBar.lastChild.title=review.generated_at;
   header.replaceChildren(row,tabs,scopeBar);
-  // Fit whole names only. The complete list remains available in the menu at any width.
-  band.classList.toggle("scrollable",windowed.scrollWidth>windowed.clientWidth);
-  const pages=[[]];
-  let used=0, page=0;
-  const max=windowed.clientWidth;
-  for(const item of windowed.children) {
-    const w=item.getBoundingClientRect().width;
-    if (used && used+w>max){pages.push([]);used=0;}
-    pages.at(-1).push(item);
-    if(item.hasAttribute("aria-current"))page=pages.length-1;
-    used+=w+3;
-  }
-  function showPage(value){
-    page=Math.max(0,Math.min(value,pages.length-1));
-    pages.forEach((set,i)=>set.forEach(b=>{b.hidden=i!==page;}));
-    back.disabled=page===0;forward.disabled=page===pages.length-1;
-  }
-  let start;
-  windowed.addEventListener("touchstart",e=>{start=e.touches[0].clientX;},{passive:true});
-  windowed.addEventListener("touchend",e=>{
-    const delta=e.changedTouches[0].clientX-start;
-    if(Math.abs(delta)>39) showPage(page-Math.sign(delta));
-  });
-  showPage(page);
 }
 function alertRow(n,item) {
   const f=recordForIssue(n,item);

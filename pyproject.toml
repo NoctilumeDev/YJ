@@ -10,6 +10,9 @@ requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
 dependencies = []
 
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
+
 [project.scripts]
 testlab = "testlab.__main__:main"
 yanji = "yanji.__main__:main"

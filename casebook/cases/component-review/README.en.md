@@ -33,3 +33,14 @@ python -I casebook/cases/component-review/browser.py order-review
 ```
 
 Use the trusted local example only. The offline browser checks 18 entries at two levels in both languages. It filters contract fields, copies a reference and checks original verdicts and delivery decisions. The test checks a coverage failure, an unevaluated count and a PENDING run separately. It also compares file hashes before and after viewing. It cannot measure reader comprehension.
+
+## Check the Codex interface
+
+Use the Chinese order demo above with the [MCP extra](../../../docs/en/codex.md) installed. The second command also needs Playwright and Chromium. Choose a new output file.
+
+```sh
+python -I casebook/cases/component-review/mcp_probe.py order-review panel.html
+python -I casebook/cases/component-review/mcp_ui.py panel.html
+```
+
+The SDK starts the installed server, locates the stock run through the tools, reads the orders and checks nine invalid requests. A local test host then renders that resource at three widths, checks the opt-in button and copied reference and switches languages and themes. Neither step calls a model. Whether a specific Codex client shows the button in a given conversation requires a separate check.

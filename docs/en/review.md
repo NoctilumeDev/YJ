@@ -1,6 +1,6 @@
 # Find the originals and trace a checker version
 
-[Home](../../README.en.md) · [简体中文](../zh-CN/review.md) · [Handoffs](channels.md) · [Casebook controls](../../casebook/cases/component-review/README.en.md)
+[Home](../../README.en.md) · [简体中文](../zh-CN/review.md) · [Handoffs](channels.md) · [Connect Codex](codex.md) · [Casebook controls](../../casebook/cases/component-review/README.en.md)
 
 One checker can count orders and messages. If you discover that it counts messages incorrectly, find the runs linked to that version. Then check which decisions actually used the message count. Distinguish registrations, decisions about orders and runs with missing evidence.
 
