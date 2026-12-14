@@ -2,7 +2,7 @@
 
 验迹按你和 Agent 约定的要求检查程序。你可以直接看到哪些要求做到了、哪些没做到、还有哪些暂时判断不了。
 
-[检查器发出 41，验迹却收到了 42，怎么查？看交接记录和卷宗](docs/zh-CN/channels.md) · [错题本与 82 道练习](casebook/README.md) · [按检查器版本反查卷宗](docs/zh-CN/review.md)
+[检查器发出 41，验迹却收到了 42，怎么查？看交接记录和卷宗](docs/zh-CN/channels.md) · [错题本与 82 道练习](casebook/README.md) · [打开验迹，查卷宗和检查器版本](docs/zh-CN/review.md)
 
 **两个小数不同，为什么还能通过验收？** [沿原始回复查到丢失精度的位置](casebook/cases/decimal-ingress/README.md)，再看[两个相邻整数传到 JavaScript 后发生了什么](casebook/cases/integer-handoff/README.md)。
 

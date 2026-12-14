@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 
 from yanji import exchange
+from yanji.artifacts import tree_identity
 from yanji.dossier import build_dossier
 from yanji.store import write_json
 from yanji.workflow import Product
@@ -71,6 +72,13 @@ def register(product, root, task, topic, mode, lang="zh"):
 def example(root, lang="zh"):
     product = prepare(root, lang)
     journal = root / "handoffs"
+    note = root / "operator/checker-note.json"
+    write_json(note, dict(schema_version="yanji-checker-note/1", version_kind="pack",
+                          version_sha256=tree_identity(root / "checker")["sha256"],
+                          declared_by="scripts/try_dossier.py", author="Codex",
+                          statement=pair("示例程序与检查器由同一个 Agent 编写。部分场景故意改变上报值。",
+                                         "One agent wrote both the example and checker. Some cases deliberately "
+                                         "change the reported value.")[lang]))
     pins, selected, operators = [], {}, []
     for task, topic, mode in (("stock", "orders", "source"), ("confirm", "notifications", "normal"),
                               ("retry", "notifications", "changed"), ("receipt", "notifications", "missing"),
@@ -98,7 +106,7 @@ def example(root, lang="zh"):
         operators.extend((task, p) for p in sorted(op.glob("*.json")))
     write_json(root / "pins.json", pins)
     return dict(store=product.root, tasks=selected, lang=lang, channels=journal, pins=pins,
-                operator_records=operators, review=True)
+                operator_records=operators, review=True, checker_notes=[note])
 
 
 if __name__ == "__main__":
@@ -107,5 +115,6 @@ if __name__ == "__main__":
     parser.add_argument("--lang", choices=["zh", "en"], default="zh")
     args = parser.parse_args()
     path = args.output.resolve()
-    build_dossier(output=path / "guide", **example(path, args.lang))
+    build_dossier(output=path / "guide", web=True, **example(path, args.lang))
+    print(path / "guide/index.html")
     print(path / "guide/review.json")

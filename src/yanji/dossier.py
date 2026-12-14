@@ -431,7 +431,7 @@ def _text(value):
     return re.sub(r"([\\\x60*[\]<>!#|])", r"\\\1", text)
 
 
-def _pages(index, output, lang, review=False):
+def _pages(index, output, lang, review=False, web=False):
     def say(zh, en):
         return en if lang == "en" else zh
 
@@ -520,14 +520,22 @@ def _pages(index, output, lang, review=False):
                  "Revision approvals cover only those changes. An unlinked decision remains unknown. "
                  "Check delivery records to see whether files were exported.")
     findings = index["findings"]
-    root = ["# " + say("项目 ", "Project ") + _text(index["project"]), "",
-            (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
-             if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records.")),
+    overview = (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
+               if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records."))
+    extra = index.get("review_notes", 0)
+    if extra:
+        overview = say(f"对账与原件目录列出 {len(findings)} 处差异。[组件索引](review.json) 另有 {extra} 条待核实提示。",
+                      f"Reconciliation and directory findings · {len(findings)}. "
+                      f"Additional [component index](review.json) notes · {extra}.")
+    root = ["# " + say("项目 ", "Project ") + _text(index["project"]), "", overview,
             "", limits, "",
             say("生成时间 ", "Generated at ") + index["generated_at"], "",
             say("[机器索引](index.json) 列出相对路径和文件的 SHA-256。链接后的斜杠路径指向 JSON 中的具体位置。",
                 "The [machine index](index.json) lists relative paths and file SHA-256 hashes. "
                 "A slash path after a link points to a field inside the JSON file."), ""]
+    if web:
+        root[2:2] = [say("[打开验迹](index.html) · 先选卷宗范围，或直接查看全工程的组件。",
+                         "[Open Yanji](index.html) · Choose a scope or inspect a component across the project."), ""]
     if review:
         root.extend([say("[组件与版本反查](review.json) 按合同要求关联原件。可先核对检查器的取值和本轮原始结果。",
                          "The [component and version index](review.json) links records by requirement. "
@@ -623,7 +631,8 @@ def _pages(index, output, lang, review=False):
 
 
 def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
-                  pins=(), lang: str = "en", operator_records=(), review: bool = False) -> dict:
+                  pins=(), lang: str = "en", operator_records=(), review: bool = False, web: bool = False,
+                  checker_notes=()) -> dict:
     """Group selected task IDs by module. Only the new output directory is writable."""
     if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
         raise ValueError("Select tasks and use en or zh")
@@ -678,11 +687,16 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
               "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
                          "matching-identifiers-only"]}
+    review = bool(review or web or checker_notes)
     if review:
         from .inspection import build_review
-        inspection = build_review(result, output, _SECTIONS)
+        inspection = build_review(result, output, _SECTIONS, checker_notes)
+        result["review_notes"] = sum(len(row["notes"]) for row in inspection["nodes"])
         _write(output / "review.json", _json(inspection))
-    _pages(result, output, lang, review)
+        if web:
+            from .inspection.page import render
+            _write(output / "index.html", render(output, inspection, lang))
+    _pages(result, output, lang, review, web)
     for item in result["findings"] + (handoffs or {}).get("findings", []):
         item.pop("zh", None)
     _write(output / "index.json", _json(result))

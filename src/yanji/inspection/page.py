@@ -1,0 +1,174 @@
+"""Write a self-contained, read-only view from the new dossier inventory only."""
+from __future__ import annotations
+
+from base64 import b64encode
+from collections import defaultdict
+from hashlib import sha256
+from pathlib import Path, PurePosixPath
+from urllib.parse import quote
+
+from veritrail.jsonio import read_stable_bytes
+
+from .. import json_values
+from ..artifacts import checked_path
+from .bindings import ERRORS, field, NO_VALUE, show
+
+
+ASSETS = Path(__file__).with_name("web")
+SCRIPTS = ("shell", "files", "checks", "viewer")
+TEXT = frozenset((".json", ".jsonl", ".txt", ".log", ".csv", ".md", ".out", ".sql", ".toml"))
+MAX_FILE = 128 * 1024
+MAX_TOTAL = 8 * 1024 * 1024
+
+
+def _address(name):
+    """Paths came from the writer. Only allow relative, segment-encoded links."""
+    if not name or name.startswith(("/", "\\")) or "\\" in name or ":" in name:
+        raise ValueError("Expected a relative dossier reference")
+    return quote(name, safe="/")
+
+
+def _priority(ref):
+    path = PurePosixPath(ref["path"])
+    if path.suffix.lower() not in TEXT:
+        return 4
+    if path.name in {"readback.json", "draft.json", "contract.json", "decision.json", "response.json"}:
+        return 0
+    if path.name in {"record.json", "observation.json", "request.json", "observations.json", "process.json"}:
+        return 1
+    return 3 if path.name in {"reconciliation.json", "selection.json"} else 2
+
+
+def _fields(review):
+    """Point into the same originals as the component view, using only declared operands."""
+    pointers = defaultdict(set)
+    for node in review["nodes"]:
+        local = {r["name"]: r["file"] for r in node["records"] if not r.get("origin")}
+        for ref in node["records"]:
+            for key in ("field", "pointer"):
+                if ref.get(key):
+                    pointers[ref["file"]].add(ref[key])
+            for path in ref.get("values", {}):
+                pointers[ref["file"]].add("/data/payload/message/data" + path)
+        checks = {c["check_id"]: c for c in node["checks"]}
+        report = local.get("acceptance/acceptance-report.json")
+        for check in checks.values():
+            for item in check.get("evidence_rules", []):
+                if report and item["pointer"]:
+                    pointers[report].add(item["pointer"])
+        for rule in node["rules"]:
+            if rule["pointer"] and "acceptance/acceptance-report.json" in local:
+                pointers[local["acceptance/acceptance-report.json"]].add(rule["pointer"])
+            for op in [rule["left"], rule["right"]]:
+                if "check_id" not in op:
+                    continue
+                key, path = op["check_id"], op["path"]
+                check = checks[key]
+                locations = [(check["evidence"], path), ("observations.json", "/" + key + path)]
+                if check["reply"] in {"linked", "local_only"}:
+                    prefix = "/data" if check["reply"] == "linked" else ""
+                    locations.append(("checks/" + key + "/response.json", prefix + path))
+                for name, pointer in locations:
+                    if name in local:
+                        pointers[local[name]].add(pointer)
+    return pointers
+
+
+def _describe(entry, pointers):
+    """Count JSON elements, without interpreting a key or inferring a business fact."""
+    try:
+        value = json_values.loads(entry["text"])
+        arrays = [("", value)] if isinstance(value, list) else []
+        if isinstance(value, dict):
+            arrays = [("/" + key.replace("~", "~0").replace("/", "~1"), rows)
+                      for key, rows in value.items() if isinstance(rows, list)]
+        if arrays:
+            entry["arrays"] = [{"path": key, "size": len(rows)} for key, rows in arrays[:8]]
+            entry["more_arrays"] = len(arrays) > 8
+        fields = {}
+        # List lengths link to the escaped pointer for the same list, even without a rule.
+        paths = pointers | {name for name, _ in arrays[:8] if name}
+        for pointer in sorted(paths)[:200]:
+            part = field(value, pointer)
+            if part is not NO_VALUE:
+                token = show(part)
+                if len(token) <= 2048:
+                    fields[pointer] = token
+        if fields:
+            entry["fields"] = fields
+    except ERRORS:
+        pass  # Keep the original text even if the file is invalid or uses an unsupported number.
+
+
+def _previews(root, review):
+    """No subprocess, database parser or URL fetch. Copy whole small text files only."""
+    files = review["files"]
+    pointers = _fields(review)
+    remaining = MAX_TOTAL
+    output = {}
+    for fid in sorted(files, key=lambda key: _priority(files[key])):
+        ref = files[fid]
+        entry = output[fid] = dict(href=_address(ref["path"]), state="link")
+        if _priority(ref) == 4:
+            continue
+        try:
+            path = checked_path(root / ref["path"])
+            if path.stat().st_size > min(remaining, MAX_FILE):
+                entry["state"] = "large"
+                continue
+            raw = read_stable_bytes(path, label="dossier preview", max_bytes=min(MAX_FILE, remaining))
+            if sha256(raw).hexdigest() != ref["sha256"]:
+                entry["state"] = "changed"
+                continue
+            entry.update(state="preview", text=raw.decode("utf-8"))
+            remaining -= len(raw)
+            if path.suffix.lower() == ".json":
+                _describe(entry, pointers[fid])
+        except ERRORS:
+            entry["state"] = "unavailable"
+    return output
+
+
+def _integrity(content):
+    return b64encode(sha256(content.encode("utf-8")).digest()).decode("ascii")
+
+
+def _asset(name):
+    return (ASSETS / name).read_text(encoding="utf-8")
+
+
+def render(output, review, lang):
+    """Keep values as exact text through the DOM, including JSON in original files."""
+    data = json_values.dumps({"review": review, "previews": _previews(output, review)},
+                             compact=True, exact=True)
+    data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    css = _asset("style.css")
+    js = '(() => {\n"use strict";\n' + "\n".join(_asset(n + ".js") for n in SCRIPTS) + "\n})();"
+    language, title, fallback = (("zh-CN", "验迹", "如无法打开互动视图，请查阅文字卷宗。")
+                                 if lang == "zh" else ("en", "Yanji", "Open the text dossier if this page cannot load."))
+    policy = (f"default-src 'none'; script-src 'sha256-{_integrity(js)}'; style-src 'sha256-{_integrity(css)}'; "
+              "base-uri 'none'; form-action 'none'; object-src 'none'; img-src data:; connect-src 'none'")
+    return f"""<!doctype html>
+<html lang="{language}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{policy}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<title>{title}</title>
+<link rel="icon" href="data:,">
+<style>{css}</style>
+</head>
+<body>
+<!-- {_asset("LICENSE.lucide")} -->
+{_asset("symbols.svg")}
+<header id="header"></header>
+<main id="main" tabindex="-1"><p><a href="README.md">{fallback}</a></p></main>
+<dialog id="overlay" aria-labelledby="dialog-title"></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<script id="payload" type="application/json">{data}</script>
+<script>{js}</script>
+</body>
+</html>
+""".encode("utf-8")

@@ -1,0 +1,275 @@
+// The tree chooses the review scope. A component never changes the selected run.
+function nodeJump(n,tab=state.tab,detail="") {
+  const name=locationName(n);
+  const a=btn(name,"jump",()=>go(n,tab),icon(treeIcon[n.kind],16),span("wrap",name),
+    n.kind==="attempt"?verdict(n.source_verdict):null,detail?span("subtle",detail):null,icon("chevron-right",14));
+  a.dataset.node=n.id;
+  return a;
+}
+function compactTree(root) {
+  const list=div("scope-tree");
+  function add(n,depth){
+    const label=n===project?t("全工程","Project"):runName(n);
+    const a=btn(label,"tree-jump level-"+depth+(n===scope?" chosen":""),()=>go(n,state.tab),
+      icon(treeIcon[n.kind],15),span("truncate",label),n.kind==="attempt"?verdict(n.source_verdict):null,
+      n===scope?icon("check",14):null);
+    a.title=locationName(n);
+    a.dataset.node=n.id;
+    list.append(a);
+    children.get(n.id).forEach(child=>add(child,depth+1));
+  }
+  add(root,0);
+  return list;
+}
+function folderRow(n,depth,redraw) {
+  const kids=children.get(n.id), all=members(n), target=nodesBy(all,"attempt");
+  const expanded=kids.length&& !folded.has(n.id);
+  const group=n.kind==="module";
+  const task=n.kind==="task";
+  const problem=issueCount(all);
+  const row=div("tree-item level-"+depth+(group?" module":""));
+  const lead=div("tree-lead");
+  if(kids.length){
+    const text=(expanded?t("收起","Collapse"):t("展开","Expand"))+" "+runName(n);
+    const toggle=btn(text,"fold",()=>{
+      if(expanded) folded.add(n.id);else folded.delete(n.id);
+      redraw(n.id);
+    },icon(expanded?"chevron-down":"chevron-right",14));
+    toggle.setAttribute("aria-expanded",String(!!expanded));
+    toggle.dataset.fold=n.id;
+    lead.append(toggle);
+  }else lead.append(span("fold-space"));
+  const label=task?n.task_id:runName(n);
+  const extra=group?count(kids.length,"个任务","task"):task?n.goal:n.run_id;
+  const primary=div("tree-name",icon(group&&expanded?"folder-open":treeIcon[n.kind],17),
+    div("node-text",span("node-label",label),extra?span("tree-caption",extra):null));
+  const stats=div("tree-stats");
+  if (group) stats.append(span("subtle",count(target.length,"轮验收","run")));
+  else if (task) {
+    if(!target.length) stats.append(span("muted",t("未见验收","No run")));
+    else if(target.length<=3) {
+      for(const a of target) {
+        const v=verdict(a.source_verdict);
+        v.title=runName(a)+" · "+a.run_id;
+        stats.append(v);
+      }
+    } else stats.append(span("subtle",count(target.length,"轮验收","run")));
+  } else if (n.kind==="attempt") stats.append(verdict(n.source_verdict));
+  else if (n.kind==="agent") stats.append(span("subtle",n.action||unknown()));
+  else stats.append(span("subtle",publication(n)));
+  const detail=div("tree-attention");
+  if (problem) detail.append(span("flag",icon("triangle-alert",13),count(problem,"处待核实","finding")));
+  else if (n.kind==="attempt"&&decisions(n).length){
+    for(const rec of decisions(n)) detail.append(span("subtle",decisionName(rec.decision)));
+  } else if(task && !target.length) detail.append(span("muted",n.checks.length?t("仅登记","Registered"):unknown()));
+  else if (target.some(a=>a.source_verdict==="PENDING")) detail.append(span("subtle",t("证据未齐","Incomplete")));
+  else if(!group && target.length) detail.append(span("muted",t("未列出差异","No listed differences")));
+  const enter=btn(locationName(n),"enter",()=>go(n,"dossier"),primary,stats,detail,icon("chevron-right",14));
+  enter.dataset.node=n.id;
+  enter.title=[locationName(n),extra].filter(Boolean).join("\n");
+  row.append(lead,enter);
+  return row;
+}
+for(const n of review.nodes) if(n.kind==="task") folded.add(n.id);
+function directory(n) {
+  const list=div("tree-rows");
+  const folder=div("directory");
+  const head=div("tree-head",span("",t("目录","Directory")),span("",t("验收记录","Acceptance")),span("",t("核对提示","Review")));
+  const actions=div("flex");
+  const collapsible=region.filter(x=>children.get(x.id).length&&x!==scope);
+  const tools=div("tree-tools",groupHeading(t("卷宗目录","Dossier")),actions);
+  folder.append(tools,head,list);
+  function draw(focusID) {
+    actions.replaceChildren();
+    if(collapsible.length) {
+      const canExpand=collapsible.some(x=>folded.has(x.id));
+      actions.append(action(canExpand?t("全部展开","Expand all"):t("全部收起","Collapse all"),
+        ()=>{for(const x of collapsible) if(canExpand) folded.delete(x.id);else folded.add(x.id);
+          draw();actions.querySelector("button")?.focus();},canExpand?"expand":"shrink","plain-action"));
+    }
+    const find=btn(t("查找卷宗","Search dossier"),"find",search,icon("search",14),span("",t("查找","Find")),el("kbd","","/"));
+    actions.append(find);
+    list.replaceChildren();
+    function add(row,depth) {
+      list.append(folderRow(row,depth,draw));
+      if(!folded.has(row.id))children.get(row.id).forEach(child=>add(child,depth+1));
+    }
+    children.get(n.id).forEach(row=>add(row,0));
+    if(!list.childElementCount)list.append(noData(t("没有已登记的操作","No runs on file"),
+       t("未见验收、返工或交付记录。","No acceptance, agent or delivery run was found.")));
+    if(focusID)Array.from(list.querySelectorAll("[data-fold]")).find(x=>x.dataset.fold===focusID)?.focus({preventScroll:true});
+  }
+  draw();
+  return folder;
+}
+function titleRow(title,below="",...buttons) {
+  return div("title-row",div("title-copy",el("h1","",title),below?div("subtitle",below):null),div("flex",...buttons));
+}
+function scopeNumbers() {
+  const mods=nodesBy(region,"module").length,tasks=nodesBy(region,"task").length,runs=nodesBy(region,"attempt").length;
+  const info=[];
+  if(scope.kind==="project")info.push(count(mods,"个模块","module"));
+  if(scope.kind!=="task")info.push(count(tasks,"个任务","task"));
+  info.push(count(runs,"轮验收","run"));
+  return info.join("   ·   ");
+}
+function concerns(list) {
+  const box=div("concerns");
+  for (const n of list) {
+    const items=issues(n);
+    if (!items.length)continue;
+    const part=div("issue-group");
+    if(n!==scope) part.append(nodeJump(n,"reconciliation"));
+    for (const item of items)part.append(alertRow(n,item));
+    box.append(part);
+  }
+  return box.childElementCount?box:null;
+}
+function showScope(n) {
+  const panel=div("stack");
+  const num=issueCount(region);
+  if(!n.run_id){
+    const title=n===project?review.project:n.label;
+    const jumps=num?[btn(t("查看核对提示","Review findings"),"attention",()=>go(scope,"reconciliation"),
+      icon("triangle-alert",15),count(num,"处待核实","finding"),icon("chevron-right",14))]:[];
+    panel.append(titleRow(title,scopeNumbers(),...jumps));
+    if (n.goal) panel.append(btn(n.goal,"goal",()=>go(n,"contract"),icon("scroll-text",16),
+        span("wrap",n.goal),icon("chevron-right",14)));
+    panel.append(directory(n));
+    if (n===project) {
+      const note=t("先选卷宗，再沿上方组件核对这件事。也可以直接点组件，查全工程。","Choose a folder to narrow the scope, or a component to review the entire project.");
+      const tip=div("quiet-tip",icon("info",15),div("",span("",note),
+        span("muted",t("原判只覆盖合同与当时采用的证据。收发一致时，仍可抽查原件。",
+        "Verdicts cover the agreed checks and evidence used. Even matching records can share an error."))));
+      panel.append(tip);
+    }
+    if(n.kind==="task"&&n.checks.length) panel.append(action(t("查当前合同登记的检查器","View registered checkers"),()=>go(n,"checker"),"scan-line","plain-action"));
+  } else {
+    panel.append(titleRow(runName(n),n.goal||n.run_id,action(t("复制引用","Copy reference"),()=>copy(citation(n)),"copy")));
+    panel.append(executive(n));
+    if(n.kind==="attempt"){
+      const line=div("jump-links");
+      for(const key of ["checker","provider","channels","m"])line.append(btn(nameOf(key),"action",()=>go(n,key),icon(labels[key]),nameOf(key)));
+      panel.append(line);
+      const orig=originalSet(n);
+      if(orig) panel.append(div("block",groupHeading(t("本轮业务原件","Run originals")),orig));
+      if(n.rules.length) panel.append(div("block",groupHeading(t("合同逐项核对","Contract checks"),n.rules.length),
+        ruleList(n,n.rules,"m")));
+    }
+  }
+  const issuesHere=concerns([n]);
+  if(issuesHere)panel.insertBefore(issuesHere,n.run_id?panel.children[1]:panel.children[2]||null);
+  const records=material(n,"dossier",n.kind==="agent"||n.kind==="delivery");
+  if(records) panel.append(records);
+  return panel;
+}
+
+function componentItems(tab) {
+  const list=div("component-list");
+  const direct=region.filter(n=>filesBy(n,tab).length>0 || (tab==="delivery"&&n.kind==="attempt")
+    || (tab==="contract"&&n.goal)||(tab==="channels"&&n.handoffs.length));
+  const openSet=direct.length===1?new Set(direct):new Set([scope]);
+  const total=direct.reduce((sum,n)=>sum+filesBy(n,tab).length,0);
+  if(scope.run_id) {
+    const target=byId.get(scope.parent);
+    const context=filesBy(target,tab);
+    if(!filesBy(scope,tab).length&&context.length)list.append(div("context-link",
+      hint(t("下面只列本次记录。另可查任务级材料，不能把它们当作本轮的执行证据。",
+        "Only run records are shown here. Task-level records do not establish activity in this run.")),
+      nodeJump(target,tab,t("查任务原件","Task originals"))));
+    list.append(componentContent(scope,tab));
+    return list;
+  }
+  if(!direct.length){
+    if(tab==="channels")list.append(handoffs(scope));
+    else list.append(noData(t("当前范围未见相关记录","No related records in this scope"),
+      t("可能未接入、未发生或未留证。仅凭缺失不能确定原因。",
+       "The component may be disconnected, unused or unrecorded. Missing data cannot distinguish these cases.")));
+  }else{
+    list.append(groupHeading(t("相关记录","Related records"),count(total,"处引用","reference")));
+    for (const n of direct) {
+      const row=el("details","node-entry");
+      const title=el("summary","",icon("chevron-right",15),
+        div("node-title",span("wrap",locationName(n)),n.run_id?span("muted mono",n.run_id):
+          n.goal?span("muted",n.goal):null),
+        n.kind==="attempt"?verdict(n.source_verdict):null,span("count",filesBy(n,tab).length));
+      row.append(title);
+      row.dataset.node=n.id;
+      row.open=openSet.has(n);
+      function populate() {
+        if(!row.open||row.children.length>1)return;
+        const body=div("node-content");
+        if (n!==scope)body.append(action(t("只看此范围","Narrow to this scope"),()=>go(n,tab),"arrow-right","text-action"));
+        body.append(componentContent(n,tab));row.append(body);
+      }
+      row.addEventListener("toggle",populate);populate();list.append(row);
+    }
+  }
+  const absent=region.filter(n=>n.kind==="task"&&!direct.some(row=>row.task_id===n.task_id));
+  if(absent.length){
+    const text=t("未见相关记录的任务","Tasks without related records");
+    list.append(el("details","material",el("summary","",icon("chevron-right",14),text,span("count",absent.length)),
+      div("plain-list",absent.map(n=>nodeJump(n,tab)))));
+  }
+  return list;
+}
+function componentPage(tab) {
+  const c=components.get(tab);
+  const title=titleRow(c.label[lang],scope.run_id?locationName(scope):scopeNumbers(),
+    action(t("切换范围","Change scope"),scopePicker,"list-tree","plain-action"));
+  const panel=div("stack",title,div("question",icon(labels[tab],19),
+    div("",el("h3","",c.question[lang]),hint(c.guide[lang]))));
+  const problems=concerns(region);
+  if (problems) {
+    if (tab==="reconciliation"||scope.run_id) panel.append(problems);
+    else panel.append(btn(t("查看范围内的核对提示","See findings in this scope"),"finding-strip",()=>go(scope,"reconciliation"),
+      icon("triangle-alert"),count(issueCount(region),"处待核实","finding"),span("muted",t("当前范围的对账与索引","Across the current scope")),icon("chevron-right",14)));
+  } else if(tab==="reconciliation"){
+    panel.append(cue(t("所选材料未列出差异","No listed differences"),
+      review.channels_selected?t("仍需留意共同遗漏和源头的错误。","Shared omissions and source errors can still occur."):
+        t("本卷没有选入交接目录。","No handoff directory was selected.")));
+  }
+  if(tab==="checker"&&["project","module","task"].includes(scope.kind)) {
+    panel.append(checkerIndex());
+    if(scope.kind==="task"){
+      const raw=material(scope,"checker");
+      if(raw)panel.append(raw);
+    }
+  } else {
+    if(["ai","sandbox","harness"].includes(tab)) panel.append(cue(t("独立取证情况未知","Independent collection unknown"),
+      t("以下仅列关联材料，无法据此确认厂商留证或云端权限隔离。",
+        "These references alone cannot establish provider logging or cloud isolation.")));
+    panel.append(componentItems(tab));
+  }
+  return panel;
+}
+function render(reset=false) {
+  closeDialog();
+  state=readState();scope=byId.get(state.id);region=members(scope);
+  document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+  document.title=t("验迹","Yanji");
+  topBar();
+  main.replaceChildren();
+  main.dataset.node=state.missing?"":scope.id;
+  main.dataset.component=state.missing?"":state.tab;
+  if(state.missing) {
+    main.append(noData(t("找不到指定范围或版本","Unknown scope or version"),
+      t("此引用与当前卷宗不匹配。","The reference does not match this dossier.")),
+      action(t("回到全工程","Project home"),()=>go(project,"dossier")));
+  } else if(state.tab==="dossier") main.append(showScope(scope));
+  else main.append(componentPage(state.tab));
+  const links=div("foot",span("",t("只读 · 所选原件","Read-only · Selected originals")),span("stretch"),
+    anchor("README.md",t("文字卷宗","Text guide"),"",true),anchor("review.json","review.json","",true),
+    anchor("index.json","index.json","",true));
+  main.append(links);
+  if(reset){window.scrollTo(0,0);main.focus({preventScroll:true});}
+}
+window.addEventListener("hashchange",()=>render(true));
+let resized;
+window.addEventListener("resize",()=>{
+  clearTimeout(resized);resized=setTimeout(topBar,120);
+});
+document.addEventListener("keydown",e=>{
+  if(!dialog.open&&e.key==="/"&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();search();}
+});
+render();

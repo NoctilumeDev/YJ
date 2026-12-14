@@ -352,6 +352,27 @@ def _collect(files, check, selection, request, source, receipt, object_id):
     return record, ({} if reply_state == "unverified" else reply, observation, proof)
 
 
+def _evidence_rules(check_id, results, request):
+    """The plan requires three admission checks per checker, even if the report is incomplete."""
+    for name, category, key, target in (
+        ("complete", "SUFFICIENCY", "coverage", "COMPLETE"),
+        ("request", "INTEGRITY", "request_seal_digest", sha256_json(request)),
+        ("attempt", "INTEGRITY", "collection_session_id", request["attempt_id"]),
+    ):
+        rule_id = _id(name + "-", check_id)
+        position, rule = results.get(rule_id, (None, {}))
+        left, right = obj(rule.get("left")), obj(rule.get("right"))
+        path = "/metadata/veritrail_observation/" + key
+        matches = (rule.get("category") == category and rule.get("operator") == "eq"
+                   and left.get("kind") == "EVIDENCE" and left.get("path") == path
+                   and left.get("requirement_id") == _id("check-", check_id)
+                   and right.get("kind") == "LITERAL" and right.get("value") == target)
+        yield dict(rule_id=rule_id, field=path, expected=show(target),
+                   observed=show(left["value"]) if matches and left.get("resolved") is True and "value" in left else None,
+                   status=text(rule.get("status")) if matches else None,
+                   pointer=f"/rule_results/{position}" if matches else None)
+
+
 def inspect_contract(node, files, task_files, *, changed=False):
     """Keep the contract denominator when a check, reply, decision or entire attempt is missing."""
     attempt = node["kind"] == "attempt"
@@ -409,7 +430,11 @@ def inspect_contract(node, files, task_files, *, changed=False):
         record, captured[check["id"]] = _collect(
             files, check, chosen, request, source, receipt, contract["id"])
         record["archive"], record["frozen"] = pack_status(chosen, check["id"], task_files, files)
-        if not attempt:
+        if attempt:
+            record["evidence_rules"] = list(_evidence_rules(check["id"], results, request))
+            if any(r["status"] is None for r in record["evidence_rules"]):
+                node["coverage"] = "partial"
+        else:
             record["execution"] = "selection_only"
         node["checks"].append(record)
     if attempt and len(results) != len(rows(source.get("rule_results"))):

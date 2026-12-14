@@ -100,6 +100,11 @@ def parser(language="zh") -> argparse.ArgumentParser:
     scope.add_argument("--task", action="append", help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
     scope.add_argument("--all-tasks", action="store_true", help=t("登记本目录中的所有任务，含未完成任务",
                                                                   "include all tasks in this store, including unfinished ones"))
+    p.add_argument("--checker-note", type=Path, action="append", default=[],
+                   help=t("另列检查器版本的来源声明，未经独立核实。可重复指定，包含 --review",
+                          "link an unverified checker version declaration. Repeat for more files. Includes --review"))
+    p.add_argument("--web", action="store_true", help=t("另存离线只读页面、原文预览和 review.json",
+                                                        "include a read-only offline page, text previews and review.json"))
     p.add_argument("--review", action="store_true", help=t("另存含字段值和版本引用的 review.json",
                                                            "also write review.json with field values and version links"))
     p.add_argument("--operator-record", action="append", nargs=2, metavar=("TASK", "FILE"), default=[],
@@ -232,15 +237,23 @@ def main(argv: list[str] | None = None) -> int:
             if args.pin and not args.channels:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
-                                  lang=args.lang, pins=args.pin, operator_records=args.operator_record, review=args.review)
+                                  lang=args.lang, pins=args.pin, operator_records=args.operator_record,
+                                  review=args.review, web=args.web, checker_notes=args.checker_note)
             entry = args.output / "README.md"
             count = len(index["findings"])
-            extra = {"review": str(args.output / "review.json")} if args.review else {}
+            extra = {"review": str(args.output / "review.json")} if args.review or args.web or args.checker_note else {}
+            if extra:
+                extra["review_notes"] = index["review_notes"]
+            if args.web:
+                extra["page"] = str(args.output / "index.html")
             if args.human:
-                print(choose((f"有 {count} 处需要核实。打开 {entry} 查看原件。",
-                              f"Items to check · {count}. Open {entry} to find the originals."), args.lang))
+                total = count + extra.get("review_notes", 0)
+                print(choose((f"有 {total} 处需要核实。打开 {entry} 查看原件。",
+                              f"Items to check · {total}. Open {entry} to find the originals."), args.lang))
                 if extra:
                     print(choose(("组件反查", "Component index"), args.lang), extra["review"])
+                if args.web:
+                    print(choose(("打开验迹", "Open Yanji"), args.lang), extra["page"])
             else:
                 print(dumps({"index": str(args.output / "index.json"), "guide": str(entry), "findings": count, **extra}))
             return 0

@@ -18,6 +18,8 @@ def check_id(name, ref):
 def roles(kind, section, ref):
     """Input, basis and output are separate even when they point at one original."""
     name = ref["name"]
+    if ref.get("origin") == "checker_note":
+        return {"checker": "declaration"}
     if ref.get("origin") == "channels":
         if "side" not in ref:
             # Unreadable v1 numbers leave a byte reference, never an inferred endpoint.
@@ -136,3 +138,55 @@ class Inventory:
                             item["intent"] = intent
                     elif text(data.get("reason")):
                         item["reason"] = data["reason"]
+
+
+
+def attach_checker_notes(review, inventory, output, paths):
+    """A named declaration about a build is neither identity proof nor a claim about any run."""
+    from pathlib import Path
+    from veritrail.jsonio import read_stable_bytes
+    from veritrail.canonical import sha256_bytes
+    from ..artifacts import checked_path, _name
+    from ..dossier import _relative
+    from .. import json_values
+    from .bindings import ERRORS, digest
+
+    root = review["nodes"][0]
+    known = {(v["kind"], v["sha256"]) for v in review["reverse"]["versions"]}
+    seen = set()
+    for given in paths:
+        path = Path(given)
+        try:
+            _name(path.name)
+            path = checked_path(path)
+            if path in seen:
+                continue
+            seen.add(path)
+            if path.suffix.lower() != ".json" or path.is_relative_to(output):
+                raise ValueError("Expected a separate JSON original")
+            raw = read_stable_bytes(path, label="checker note", max_bytes=1024 * 1024)
+            ref = dict(name=path.name, origin="checker_note", path=_relative(path, output), sha256=sha256_bytes(raw))
+        except ERRORS:
+            root["notes"].append(dict(code="CHECKER_NOTE_UNAVAILABLE", file=path.name,
+                zh="这份检查器来源说明无法安全读取。请核对路径和文件。",
+                en="Could not read this checker note safely. Check the file and its path."))
+            continue
+        item = inventory.record(root, "04", ref)
+        item["matched"] = False
+        try:
+            note = json_values.loads(raw)
+            keys = {"schema_version", "version_kind", "version_sha256", "declared_by", "author", "statement"}
+            if (not isinstance(note, dict) or set(note) != keys or note["schema_version"] != "yanji-checker-note/1"
+                    or note["version_kind"] not in ("pack", "builtin_bundle")
+                    or not digest(note["version_sha256"])
+                    or not all(text(note[k]) and note[k].strip() and len(note[k]) <= limit
+                               for k, limit in (("author", 256), ("declared_by", 256), ("statement", 4096)))):
+                raise ValueError("Invalid declaration")
+            item["declaration"] = note
+            item["matched"] = (note["version_kind"], note["version_sha256"]) in known
+        except ERRORS:
+            pass
+        if not item["matched"]:
+            root["notes"].append(dict(code="CHECKER_NOTE_UNMATCHED", file=path.name, file_id=item["file"],
+                zh="检查器来源说明的格式或版本未对应。保留原件，不归入任一轮。",
+                en="This checker note has an unknown format or version. Its original stays separate from runs."))

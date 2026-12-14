@@ -79,11 +79,22 @@ def query(review, version, *, pointer=None, equals=NO_VALUE):
                         condition = "matches" if show(actual) == show(equals) else "differs"
                 deps.append({**item, "condition": condition, "statement": rule["statement"],
                              "adopted": side["adopted"], "pointer": rule["pointer"]})
+            check, = [c for c in node["checks"] if c["check_id"] == use["check_id"]]
             matches.append({**use, "kind": record["kind"], "module": node["module"],
+                            "evidence_rules": check.get("evidence_rules", []),
                             "verdict": node.get("source_verdict"), "contract_sha256": node.get("contract_sha256"),
                             "candidate_sha256": node.get("candidate_sha256"), "dependencies": deps,
                             "requested_path_recorded": bool(deps) if pointer is not None else None})
+    notes = []
+    kinds = {v["kind"] for v in review["reverse"]["versions"] if v["sha256"] == version}
+    for rec in nodes["project"]["records"]:
+        if rec.get("origin") != "checker_note" or not rec.get("matched"):
+            continue
+        note = rec["declaration"]
+        if note["version_sha256"] == version and note["version_kind"] in kinds:
+            notes.append({"statement": note, "original": review["files"][rec["file"]]})
     return dict(project=review["project"], generated_at=review["generated_at"], version=version,
+                declarations=notes,
                 tasks=review["selected_tasks"], registrations=registrations, runs=matches,
                 unresolved=review["reverse"]["unresolved"], limits=review["limits"])
 
@@ -131,11 +142,20 @@ def describe_trace(result, lang):
              say(f"另有 {unknown} 条范围或版本待核实。版本相同不能证明同一缺陷发生过。",
                  f"{unknown} records have unknown scope or version. A shared version cannot establish a shared defect."),
              result["version"]]
+    for entry in result["declarations"]:
+        note = entry["statement"]
+        lines.append(" · ".join((say("作者声明，未经独立核实", "Unverified authorship claim"),
+                                 note["declared_by"], note["author"], entry["original"]["path"])))
     for row in result["registrations"]:
         lines.append(" · ".join((row["task_id"], row["check_id"], say("当前登记", "Current registration"))))
     for row in rows:
         lines.append(" · ".join((row["task_id"], row["run_id"], row["check_id"], term(row["execution"]),
                                  row.get("verdict") or "?")))
+        for rule in row["evidence_rules"]:
+            if rule["status"] != "PASS":
+                lines.append("  " + " · ".join((say("证据检查", "Evidence check"), rule["rule_id"],
+                                                rule["status"] or "?", rule["observed"] or "?",
+                                                rule["expected"])))
         if row["requested_path_recorded"] is False:
             lines.append(say("  本次检查没有引用指定路径。", "  No reference to this path in this check."))
         for dep in row["dependencies"]:

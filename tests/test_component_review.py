@@ -101,6 +101,13 @@ class ComponentReview(unittest.TestCase):
         self.assertTrue(all(d["rule_id"] == "one-notifications" for d in rows))
         pending, = self.attempts("receipt")
         self.assertEqual(pending["source_verdict"], "PENDING")
+        self.assertEqual(pending["rules"][0]["status"], "NOT_EVALUATED")
+        coverage, request, attempt = pending["checks"][0]["evidence_rules"]
+        self.assertEqual((coverage["status"], coverage["observed"], coverage["expected"]),
+                         ("FAIL", '"PARTIAL"', '"COMPLETE"'))
+        self.assertEqual((request["status"], attempt["status"]), ("PASS", "PASS"))
+        linked = next(r for r in report["runs"] if r["task_id"] == "receipt")
+        self.assertEqual(linked["evidence_rules"][0], coverage)
         claim = pending["rules"][0]["left"]
         self.assertEqual((claim["reported"], claim["validity"], claim["adopted"]), ("2", False, None))
         changed, = self.attempts("retry")
@@ -175,11 +182,18 @@ class ComponentReview(unittest.TestCase):
         doc = read(path)
         idx = next(i for i, r in enumerate(doc["rule_results"]) if r["id"] == "obligation-one-orders")
         doc["rule_results"].append(doc["rule_results"][idx])
+        next(r for r in doc["rule_results"] if r["id"] == "complete-retry")["right"]["value"] = "PARTIAL"
         doc["rule_results"].reverse()
         path.write_text(json_values.dumps(doc), encoding="utf-8")
         run, = self.attempts("stock", self.rebuild(root))
         self.assertEqual(run["coverage"], "partial")
         self.assertEqual(run["checks"][0]["reply"], "unverified")
+        coverage, request, attempt = run["checks"][0]["evidence_rules"]
+        self.assertIsNone(coverage["status"])
+        self.assertIsNone(coverage["pointer"])
+        self.assertEqual(coverage["expected"], '"COMPLETE"')
+        self.assertEqual((request["status"], attempt["status"]), ("PASS", "PASS"))
+        self.assertEqual(attempt["pointer"], "/rule_results/3")
         self.assertIsNone(run["rules"][0]["left"]["reported"])
         self.assertIsNone(run["rules"][0]["status"])
         self.assertEqual(run["rules"][1]["status"], "PASS")
@@ -283,3 +297,33 @@ class ComponentReview(unittest.TestCase):
         self.assertEqual([r["task_id"] for r in rows["runs"]], ["stock"])
         self.assertFalse(rows["unresolved"])
         self.assertEqual(query(read(out / "review.json"), "a" * 64)["runs"], [])
+
+    def test_declarations_stay_with_their_build_and_never_establish_independence(self):
+        root, _ = self.variant()
+        note = read(self.args["checker_notes"][0])
+        self.assertEqual(note["version_sha256"], self.version)
+        paths = []
+        for name, fields in (("declared", note), ("elsewhere", {**note, "author": "other"}),
+                             ("stale", {**note, "version_sha256": "f" * 64}),
+                             ("wrong-kind", {**note, "version_kind": "builtin_bundle"}),
+                             ("truncated", {**note, "version_sha256": self.version[:10]})):
+            path = root / (name + ".json")
+            path.write_text(json.dumps(fields), encoding="utf-8")
+            paths.append(path)
+        extra = [root / "absent.json", paths[0]]
+        build_dossier(root / "store", root / "review", {"stock": "module"}, checker_notes=paths + extra)
+        view = read(root / "review/review.json")
+        index = read(root / "review/index.json")
+        self.assertEqual(index["review_notes"], 4)
+        self.assertIn("Additional [component index](review.json) notes · 4",
+                      (root / "review/README.md").read_text(encoding="utf-8"))
+        trace = query(view, self.version)
+        self.assertEqual([n["statement"]["author"] for n in trace["declarations"]], ["Codex", "other"])
+        self.assertEqual(len(view["nodes"][0]["records"]), 5)
+        self.assertCountEqual([n["code"] for n in view["nodes"][0]["notes"]],
+                              ["CHECKER_NOTE_UNMATCHED"] * 3 + ["CHECKER_NOTE_UNAVAILABLE"])
+        self.assertFalse(query(view, "f" * 64)["declarations"])
+        run, = self.attempts("stock", view)
+        self.assertEqual(run["source_verdict"], "PASS")
+        self.assertFalse(any(v is not None for v in run["checks"][0]["provenance"].values()))
+        self.assertFalse(any(r.get("origin") == "checker_note" for r in run["records"]))

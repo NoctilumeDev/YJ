@@ -7,7 +7,7 @@ from ..channels import describe_changes
 from ..exchange import ROUTES
 from .bindings import ERRORS, Originals, inspect_contract, show
 from .catalog import catalogue, ROUTE_COMPONENTS
-from .records import Inventory
+from .records import Inventory, attach_checker_notes
 from .trace import reverse_index
 
 
@@ -111,7 +111,7 @@ def _attach_findings(findings, nodes, report, by_dir):
         target["findings"].append(event)
 
 
-def build_review(index, output, sections):
+def build_review(index, output, sections, checker_notes=()):
     """Only consume a new in-memory index. Never open paths supplied by a saved review."""
     project = _node("project", "project", index["project"])
     nodes = [project]
@@ -147,13 +147,15 @@ def build_review(index, output, sections):
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)
     pairs = [{"channel": name, "source": src, "recipient": dst,
               "components": list(ROUTE_COMPONENTS.get(name, ()))} for name, (src, dst) in ROUTES.items()]
-    return dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
+    review = dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
                 selected_tasks=selected, components=catalogue(), routes=pairs, files=refs.files, nodes=nodes,
                 sections=[dict(id=k[:2], zh=zh, en=en) for k, (zh, en) in sections.items()],
                 reverse=reverse_index(nodes), channels_selected=index["channels"] is not None,
                 pins=(index["channels"] or {}).get("pins", []),
                 limits=index["limits"] + ["selection-only", "authorship-unverified", "custody-unverified",
                                           "historical-verdict", "no-live-monitoring"])
+    attach_checker_notes(review, refs, output, checker_notes)
+    return review
 
 
 def all_tasks(store):

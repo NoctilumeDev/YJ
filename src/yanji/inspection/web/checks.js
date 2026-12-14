@@ -1,0 +1,506 @@
+// Keep version, process, response, evidence and each adopted operand visibly separate.
+function executionName(c) {
+  return ({
+    selection_only:t("已登记","Registered"),recorded:t("有启动记录","Launch recorded"),
+    observation_only:t("内置观察","Built-in observation"),unbound:t("启动待核实","Launch unverified"),
+    unobserved:t("未见启动记录","No launch record")
+  })[c.execution]||unknown();
+}
+function archiveName(c) {
+  return ({
+    retained:t("原件在卷","On file"),sources_retained:t("保留了源码快照","Sources on file"),
+    different:t("摘要不一致","Digest differs"),absent:t("未找到原件","Original missing"),
+    unverified:t("未核实","Unverified")
+  })[c.archive||c.status]||unknown();
+}
+function bindingName(value) {
+  return value==="linked"?t("证据对应","Linked"):
+         value==="unverified"?t("引用待核实","Unverified"):t("未确认采用","Unresolved");
+}
+function opName(value){
+  return ({eq:"=",ne:"≠",gt:">",gte:"≥",lt:"<",lte:"≤",ge:"≥",le:"≤"})[value]||value;
+}
+const ruleText = op => Object.hasOwn(op,"literal")?op.literal:op.check_id+" "+op.path;
+function ruleEquation(r) {
+  return div("equation",code(ruleText(r.left)),span("operator",opName(r.operator)),code(ruleText(r.right)));
+}
+function endpointRecords(n,cid) {
+  return n.records.filter(r=>r.origin==="channels"&&r.channel==="checker_findings"&&r.check_id===cid);
+}
+function stage(n,title,value,rec,pointer="",valid=true) {
+  const val=span("stage-value"+(value==null?" missing":""),value==null?unknown():code(value));
+  const content=[span("stage-title",title,rec?icon("arrow-up-right",12):null),val];
+  const cls="stage"+(!valid?" invalid":"");
+  if (!rec) return div(cls,...content);
+  const b=btn(title+" · "+(value??unknown()),cls+" linked",()=>preview(n,rec,pointer),...content);
+  b.dataset.file=rec.name;
+  return b;
+}
+function operandTrace(n,op,r) {
+  const id=op.check_id, check=n.checks.find(c=>c.check_id===id);
+  const box=div("trace"); box.dataset.operand=op.path;
+  const channels=endpointRecords(n,id);
+  const shown=channels.filter(rec=>rec.values && Object.hasOwn(rec.values,op.path));
+  const steps=div("steps");
+  const planned=n.handoffs.some(h=>h.channel==="checker_findings"&&h.check_id===id);
+  if (channels.length||planned){
+    for (const side of ["sent","received"]){
+      const rows=channels.filter(rec=>rec.side===side);
+      if(!rows.length) steps.append(stage(n,roleName(side),null));
+      for (const rec of rows) steps.append(stage(n,roleName(side),rec.values?.[op.path],rec,
+        "/data/payload/message/data"+op.path));
+    }
+  }
+  if(check?.adapter==="command"){
+    const doc=findOwned(n,"checks/"+id+"/response.json");
+    steps.append(stage(n,t("回复文件","Reply"),op.reported,doc,
+                      check.reply==="linked"?"/data"+op.path:check.reply==="local_only"?op.path:""));
+  }
+  steps.append(stage(n,t("适配后","Observation"),op.observed,findOwned(n,"observations.json"),"/"+id+op.path,
+                    op.validity!==false),
+    stage(n,t("证据值","Evidence"),op.evidence,findOwned(n,check?.evidence),op.path),
+    stage(n,t("M 采用","Used by M"),op.adopted,findOwned(n,"acceptance/acceptance-report.json"),
+          r.pointer||"",op.binding==="linked"));
+  const copyRule=()=>copy(citation(n,{checker_version:check?.version,check_id:id,field:op.path,rule:r.id,
+    verdict_pointer:r.pointer,evidence:check?.evidence,adopted_json:op.adopted,binding:op.binding}));
+  const tools=div("trace-label",code(id+" · "+op.path),span("stretch"),
+     span(op.binding==="linked"?"muted":"warning",bindingName(op.binding)),
+     tool("copy",t("复制证据引用","Copy evidence reference"),copyRule));
+  box.append(tools,steps);
+  if(op.validity===false) box.append(el("p","warning",t("观察记录把这个值标为无效。","The observation marks this value invalid.")));
+  if(check?.reply==="unverified") box.append(el("p","warning",
+    t("无法把回复与这轮请求对应。","Could not match the reply to this request.")));
+  if(shown.length<channels.length) box.append(hint(t("部分交接无法与这个字段对应，请查两端原件。",
+    "Some handoffs could not be linked to this field. Check the originals.")));
+  return box;
+}
+function ruleCard(n,rule,component=state.tab) {
+  const box=div("rule");
+  box.dataset.rule=rule.id;box.tabIndex=-1;
+  const copyRef=()=>copy(citation(n,{rule:rule.id,pointer:rule.pointer,
+    file:rule.pointer?"acceptance/acceptance-report.json":undefined}));
+  const source=findOwned(n,"acceptance/acceptance-report.json");
+  const caption=div("rule-head",el("h4","",rule.statement),
+    n.kind==="attempt"?verdict(rule.status):null,tool("copy",t("复制规则引用","Copy rule reference"),copyRef));
+  box.append(caption,ruleEquation(rule));
+  if(n.kind==="attempt" && !["contract","intent","down"].includes(component)) {
+    for(const op of [rule.left,rule.right]) if(op.check_id) box.append(operandTrace(n,op,rule));
+  }
+  const end=div("rule-end",code(rule.id));
+  if(source&&rule.pointer) end.append(fileLink(n,source,t("查原判","Verdict"),"mini-file",rule.pointer));
+  const contract=findOwned(n,"contract.json");
+  if (contract) end.append(fileLink(n,contract,t("本轮合同","Contract")));
+  box.append(end);
+  return box;
+}
+function ruleList(n,rules=n.rules,component=state.tab) {
+  if(!rules.length) return null;
+  const list=div("rule-list");
+  function fill(start) {
+    const slice=rules.slice(start,start+12);
+    list.append(...slice.map(r=>ruleCard(n,r,component)));
+    if(start+12<rules.length) {
+      const button=btn(t("更多规则","More rules"),"more-line",()=>{
+        button.remove();fill(start+12);
+      },t("更多规则","More rules"),icon("chevron-down",15));
+      button.dataset.moreRules=n.id;
+      list.append(button);
+    }
+  }
+  fill(0);
+  return list;
+}
+function focusRule(id) {
+  let dest;
+  while(!(dest=Array.from(main.querySelectorAll("[data-rule]")).find(r=>r.dataset.rule===id))) {
+    const next=main.querySelector("[data-more-rules]");if(!next) return; next.click();
+  }
+  dest.scrollIntoView({block:"center"}); dest.focus({preventScroll:true});
+}
+function authorship(kind,version) {
+  const notes=project.records.filter(r=>r.origin==="checker_note" && r.matched===true &&
+    r.declaration.version_kind===kind && r.declaration.version_sha256===version);
+  if(!notes.length) return hint(t("作者未知，未见对应版本的来源声明。","Author unknown. No declaration for this version."));
+  const box=div("author-notes");
+  for(const r of notes){
+    const a=r.declaration;
+    box.append(div("author-note",div("note-heading",icon("user-round",14),
+      span("subtle",t("声明的作者","Declared author")),el("strong","wrap",a.author),
+      badge(t("未经独立核实","Unverified")),fileLink(project,r,t("查声明","Read note"))),
+      el("p","note-text",a.statement),span("muted",t("声明方 ","Declared by ")+a.declared_by)));
+  }
+  if(notes.length>1)box.append(hint(t("这版有多份声明，请逐份比对。","Review the separate declarations for this version.")));
+  return box;
+}
+function evidenceRules(n,checks) {
+  const rows=checks.flatMap(c=>(c.evidence_rules||[]).map(rule=>({id:c.check_id,rule})));
+  if(!rows.length)return null;
+  const original=findOwned(n,"acceptance/acceptance-report.json");
+  const block=el("details","evidence-rules");
+  const flagged=rows.filter(x=>x.rule.status!=="PASS").length;
+  block.open=flagged>0;
+  block.append(el("summary","",icon("chevron-right",13),t("原判中的证据检查","Evidence checks in the verdict"),
+    span("count",rows.length),flagged?badge(count(flagged,"项需查看","to review","to review"),"warn"):null));
+  for(const {id,rule} of rows){
+    const title=({
+      coverage:t("证据是否齐全","Evidence coverage"),
+      request_seal_digest:t("请求摘要是否一致","Request digest"),
+      collection_session_id:t("轮次编号是否一致","Run identity")
+    })[rule.field.split("/").at(-1)];
+    const link=rule.pointer&&original?fileLink(n,original,t("查原判","View rule"),"mini-file",rule.pointer):null;
+    const heading=div("flex",span("subtle",title),code(id),verdict(rule.status),span("stretch"),link);
+    const values=div("admission-values",span("muted",t("记录值","Recorded")),code(rule.observed??unknown()),
+      span("muted",t("要求值","Required")),code(rule.expected));
+    const item=div("evidence-check",heading,values);
+    item.dataset.admission=rule.rule_id;
+    block.append(item);
+  }
+  return block;
+}
+function checkerMeta(n,c) {
+  const top=div("check-meta",div("flex",icon("scan-line",17),el("strong","mono",c.check_id),
+      badge(executionName(c)),c.process_status?code(c.process_status):null),
+    div("flex",span("subtle",c.version_kind==="builtin_bundle"?t("内置工具组合","Built-in bundle"):t("检查器版本","Pack")),
+      hashValue(c.version)));
+  const full=el("details","meta-box");
+  full.append(el("summary","",icon("chevron-right",14),t("工具来源与实际调用","Provenance and invocation")));
+  const values=div("meta-grid",meta(t("封存材料","Archive"),archiveName(c)),
+    meta(t("完成取证","Collection complete"),c.execution_complete==null?unknown():c.execution_complete?t("是","Yes"):t("否","No")),
+    meta(t("配置摘要","Configuration"),hashValue(c.configuration)),
+    meta(t("实际命令摘要","Command"),hashValue(c.command_sha256)));
+  for (const key of Object.keys(c.provenance)) {
+    const label={
+      checker_author:t("已核实的检查器作者","Verified checker author"),candidate_author:t("已核实的程序作者","Verified program author"),
+      positive_control:t("正对照","Positive control"),negative_control:t("负对照","Negative control"),
+      independent_custody:t("独立保管","Independent custody")
+    }[key];
+    values.append(meta(label||key,c.provenance[key]));
+  }
+  full.append(values,hint(t("可查启动参数和输入，不能仅凭启动记录认定内部使用了这些值。",
+               "A launch can document arguments and input. It cannot establish their use inside the program.")));
+  const task=n.kind==="task"?n:byId.get(n.parent);
+  const links=div("chips");
+  for (const rec of [findOwned(n,"selection.json"),findOwned(n,"checks/"+c.check_id+"/process/process.json"),
+       findOwned(n,"checks/"+c.check_id+"/process/stdin.json"),findOwned(task,c.frozen)])
+    if (rec) links.append(fileLink(rec.name===c.frozen?task:n,rec));
+  full.append(links);
+  const files=div("raw-check");
+  const counts=div("array-counts");
+  for(const row of c.raw){
+    const rec=findOwned(n,row.file);
+    if(rec && row.status==="retained" && previews[rec.file].arrays){
+      for(const arr of previews[rec.file].arrays) {
+        const name=arr.path||t("根列表","Root array");
+        const source=fileLabel(rec);
+        counts.append(btn(source+" "+name,"array-row",()=>preview(n,rec,arr.path),
+          span("muted",source),code(name),span("array-num",count(arr.size,"项","item")),icon("arrow-up-right",12)));
+      }
+    }
+    files.append(div("raw-ref",rec?fileLink(n,rec):code(row.file),
+      span(row.status==="retained"?"muted":"warning",archiveName(row))));
+  }
+  const intro=div("checker-info",top);
+  intro.dataset.check=c.check_id;
+  intro.append(authorship(c.version_kind,c.version));
+  if (c.version) intro.append(action(t("全工程反查此版本","Trace version across project"),
+    ()=>go(project,"checker",c.version),"git-branch","text-action"));
+  if(files.childElementCount) intro.append(files);
+  const sources=div("source-compare");
+  if(counts.childElementCount) {
+    sources.append(div("source-part",div("list-note",span("subtle",t("原件中的列表","Lists in the originals")),
+      span("muted",t("仅计元素","Element counts only"))),counts));
+  }
+  const reply=findOwned(n,"checks/"+c.check_id+"/response.json");
+  if(reply && c.adapter==="command"){
+    const fields=new Map();
+    for(const rule of n.rules) for(const op of [rule.left,rule.right])
+      if(op.check_id===c.check_id)fields.set(op.path,op.reported);
+    if(fields.size){
+      const lines=div("array-counts");
+      const rows=Array.from(fields);
+      for(const [path,value] of rows.slice(0,8)){
+        const dest=c.reply==="linked"?"/data"+path:c.reply==="local_only"?path:"";
+        lines.append(btn(path+" · "+(value??unknown()),"array-row reply-row",()=>preview(n,reply,dest),
+          code(path),span("array-num",value==null?unknown():code(value)),icon("arrow-up-right",12)));
+      }
+      const info=div("list-note",span("subtle",t("检查器回复","Checker reply")),
+        span(c.reply==="unverified"?"warning":"muted",c.reply==="unverified"?t("归属待核实","Unverified"):
+          rows.length>8?t("前 8 个字段","First 8 fields"):t("合同引用的字段","Fields in the contract")));
+      sources.append(div("source-part",info,lines));
+    }
+  }
+  if(sources.childElementCount)intro.append(sources);
+  if(sources.childElementCount>1)intro.append(hint(t("两份记录各自列出。字段之间的关系以合同为准。",
+    "Read each source separately. Check the contract for how the fields relate.")));
+  if(c.raw.length===0&&n.kind==="attempt") intro.append(hint(t("未见单列的原始附件。","No separately listed attachments.")));
+  const rules=evidenceRules(n,[c]);
+  if(rules)intro.append(rules);
+  intro.append(full);
+  return intro;
+}
+function checkerDetail(n, list=n.checks) {
+  const out=div("check-details");
+  out.append(div("run-result",span("subtle",t("整轮原判","Overall verdict")),verdict(n.source_verdict),
+    span("stretch"),hint(n.goal)));
+  if(!list.length){
+    out.append(noData(t("未能确定本轮检查器","Checker unknown"),
+      t("请查本轮请求、合同和工具选择记录。","Inspect this request, contract and tool selection.")));
+    return out;
+  }
+  for(const c of list) {
+    const rules = n.rules.filter(r=>r.left.check_id===c.check_id||r.right.check_id===c.check_id);
+    out.append(checkerMeta(n,c));
+    if(rules.length) out.append(ruleList(n,rules));
+  }
+  return out;
+}
+function pathSelect(paths,records) {
+  const label=t("按合同字段查找","Find by contract field");
+  const pick=el("select","field-select");
+  pick.setAttribute("aria-label",label);
+  pick.add(new Option(t("全部字段","All fields"),""));
+  for(const p of paths) pick.add(new Option(p,p));
+  const summary=span("muted");
+  summary.setAttribute("aria-live","polite");
+  pick.addEventListener("change",()=>{
+    const visible=new Set();
+    let listed=0,runs=0;
+    for(const r of records){
+      r.summary.hidden=!!pick.value&&!r.fields.includes(pick.value);
+      if(!r.summary.hidden) {
+        visible.add(r.folder);
+        if(r.registered)listed++;else runs++;
+      }
+    }
+    for(const r of records)r.folder.hidden=!visible.has(r.folder);
+    summary.textContent=pick.value?t("引用此字段的登记 "+listed+" 项，轮次检查 "+runs+" 项。其他关联已隐藏。",
+      listed+" registrations and "+runs+" run checks reference this field. Other links are hidden."):"";
+  });
+  return div("field-filter",el("label","",icon("filter",14),span("subtle",label),pick),summary);
+}
+function checkerIndex() {
+  const out=div("stack");
+  const local=new Set(region.map(n=>n.id));
+  const missing=review.reverse.unresolved.filter(u=>local.has(u.node));
+  const versions=review.reverse.versions.filter(v=>!state.version||state.version===v.sha256)
+    .map(v=>({...v,uses:v.uses.filter(u=>local.has(u.node))})).filter(v=>v.uses.length);
+  if(state.version) out.append(div("filter-row",icon("filter"),code(short(state.version,16)),
+    action(t("显示全部版本","Show all versions"),()=>go(scope,"checker"),"x","text-action")));
+  if(scope===project) {
+    const separate=project.records.filter(r=>r.origin==="checker_note"&&!r.matched);
+    if(separate.length)out.append(groupHeading(t("未关联的来源声明","Unmatched declarations")),sectionFiles(project,separate));
+  }
+  if (!versions.length) out.append(noData(t("没有可确认的版本","No confirmed version"),
+    t("查看当前范围的合同和执行记录。","See the contracts and runs in this scope.")));
+  if(missing.length) {
+    const box=div("block",groupHeading(t("无法确认范围或版本","Scope or version unknown"),missing.length));
+    for (const use of missing) box.append(nodeJump(byId.get(use.node),"checker",unknown()));
+    out.append(box);
+  }
+  for (const v of versions){
+    const entries=v.uses.filter(u=>u.run_id);
+    const tasks=new Map();
+    for(const u of v.uses){
+      if(!tasks.has(u.task_id)) tasks.set(u.task_id,[]);
+      tasks.get(u.task_id).push(u);
+    }
+    const same=entries.filter(u=>u.execution==="recorded");
+    const box=div("version");
+    const id=div("version-id",icon(v.kind==="pack"?"box":"boxes",18),
+      el("strong","",v.kind==="pack"?t("检查器包","Checker pack"):t("内置工具组合","Built-in bundle")),hashValue(v.sha256));
+    const jumps=scope!==project?action(t("全工程反查","Trace across project"),()=>go(project,"checker",v.sha256),"git-branch"):
+      state.version?null:action(t("只看这版","Only this version"),()=>go(project,"checker",v.sha256),"filter");
+    box.append(div("version-top",id,jumps),
+      div("version-stats",count(tasks.size,"个任务","task")," · ",
+        count(v.uses.length-entries.length,"项当前登记","current registration")," · ",
+        count(entries.length,"项轮次关联","run reference")," · ",count(same.length,"份启动记录","launch record")));
+    box.append(div("version-author",authorship(v.kind,v.sha256)));
+    const records=[];
+    const paths=Array.from(new Set(v.uses.flatMap(u=>u.dependencies.map(d=>d.path)))).sort();
+    if(paths.length>1)box.append(pathSelect(paths,records));
+    for(const [tid,uses] of tasks) {
+      const tn=byId.get("task/"+tid);
+      const folder=div("uses",btn(locationName(tn),"use-label",()=>go(tn,"checker",v.sha256),
+        icon("folder",15), span("wrap",locationName(tn)),icon("chevron-right",14)));
+      for(const u of uses){
+        const n=byId.get(u.node);
+        const fields=Array.from(new Set(u.dependencies.map(d=>d.path)));
+        const summary=div("use-row");
+        const top=div("use-meta",
+          span("name",n.kind==="task"?t("当前登记","Registered"):runName(n)),
+          code(u.check_id),n.kind==="task"?null:verdict(n.source_verdict),
+          u.issues.length?badge(t("本轮有差异","Run finding"),"warn"):null);
+        const lines=div("use-body",top,div("paths",fields.map(p=>code(p))));
+        const button=btn(locationName(n)+" · "+u.check_id,"use-link",
+          ()=>n.kind==="task"?go(n,"contract"):go(n,"checker",v.sha256,u.check_id),lines,icon("chevron-right",16));
+        button.dataset.use=n.id;
+        button.dataset.check=u.check_id;
+        records.push({folder,summary,fields,registered:n.kind==="task"});
+        summary.append(button);
+        const details=el("details","use-info",el("summary","",icon("chevron-right",13),
+          n.kind==="task"?t("约定","Planned"):t("依据","Evidence")));
+        const refs=div("trace-refs");
+        refs.append(meta(t("配置","Config"),hashValue(u.configuration)));
+        if(n.kind!=="task") {
+          refs.append(meta(t("执行","Execution"),executionName(u)),
+            meta(t("实际命令","Command"),hashValue(u.command_sha256)));
+          const originals=originalSet(n,u.check_id); if(originals) refs.append(originals);
+        }
+        for (const d of u.dependencies){
+          const rule=n.rules.find(r=>r.id===d.rule_id);
+          const text=div("dep",span("wrap",rule.statement),span("muted mono",d.path),
+            n.kind==="task"?null:span("subtle",bindingName(d.binding)),d.status?verdict(d.status):null);
+          refs.append(text);
+        }
+        details.append(refs);summary.append(details);folder.append(summary);
+      }
+      box.append(folder);
+    }
+    out.append(box);
+  }
+  out.append(hint(t("同版工具可以处理不同问题。重复出现的版本只指出复核范围，不能证明每一轮都受影响。",
+    "A version can handle different questions. Check each run separately before drawing a conclusion.")));
+  return out;
+}
+
+function handoffs(n, filter=null) {
+  const seq=filter||n.handoffs;
+  const panel=div("handoffs");
+  for(const h of seq) {
+    const row=div("transfer");
+    row.dataset.transfer=h.transfer_id;
+    const route=review.routes.find(r=>r.channel===h.channel);
+    const opts=[];
+    if(h.plan.length!==1) opts.push(badge(t("清单待核实","Check plan"),"warn"));
+    if(!h.pinned) opts.push(badge(t("未提供外存摘要","No separate digest")));
+    const sender=h.sent, recipient=h[h.recipient_side];
+    const original=(fid)=>n.records.find(v=>v.file===fid);
+    const paired=h.plan.length===1&&sender.length===1&&recipient.length===1;
+    const title=div("transfer-head",code(h.transfer_id),...opts);
+    row.append(title);
+    const ends=div("ends");
+    for(const [key,name,items] of [["sent",route.source,sender],[h.recipient_side,route.recipient,recipient]]) {
+      const end=div("end",div("end-top",span("",name),span("subtle",roleName(key))));
+      if (!items.length) end.append(span("warning",t("缺少这端的记录","Record missing")));
+      else if(items.length>1) end.append(span("warning",t("有多份记录","Multiple records")));
+      for(const fid of items) {
+        const rec=original(fid);
+        if(rec.values) for(const [path,value] of Object.entries(rec.values))
+          end.append(div("wire-value",span("muted mono",path),code(value??unknown())));
+        end.append(fileLink(n,rec,t("查原件","Original")));
+      }
+      ends.append(end);
+      if(key==="sent") ends.append(icon("arrow-right",16));
+    }
+    row.append(ends);
+    const tail=div("flex",hashValue(h.plan_sha256),...h.plan.map(fid=>fileLink(n,original(fid),t("交接清单","Plan"))));
+    for(const k of ["call_id","case_id","delivery_id"]) if(h[k]) tail.append(code(k+" "+h[k]));
+    if(!paired) tail.append(badge(t("无法一一对应","Unpaired"),"warn"));
+    row.append(tail);
+    panel.append(row);
+  }
+  if(!seq.length)panel.append(noData(review.channels_selected?t("未见本次关联的交接","No linked handoff here"):
+    t("本卷未选入交接目录","Handoff folder not selected"),
+    t("缺少记录，无法确认收发是否一致。","Agreement cannot be established without records.")));
+  return panel;
+}
+function authorizations(n) {
+  return n.records.filter(r=>r.origin==="operator"&&r.matched!==false);
+}
+function decisions(n) {
+  return authorizations(n).filter(r=>r.role==="delivery_decision"&&r.attempt_id===n.run_id);
+}
+function decisionName(key) {
+  return ({hold:t("暂缓交付","Hold"),export:t("允许导出","Export permitted"),decline:t("拒绝交付","Declined")})[key]||unknown();
+}
+function decisionSummary(n) {
+  const opts=decisions(n);
+  const deliveries=children.get(n.parent).filter(d=>d.kind==="delivery"&&d.attempt_id===n.run_id
+    && d.contract_sha256===n.contract_sha256&&d.candidate_sha256===n.candidate_sha256);
+  const card=div("formal");
+  const section=div("decision",span("subtle",t("交付决定","Decision")));
+  if(!opts.length) section.append(span("",t("未见对应决定","No linked decision")));
+  for (const r of opts) section.append(fileLink(n,r,decisionName(r.decision)));
+  const acts=div("decision",span("subtle",t("交付记录","Delivery")));
+  if(!deliveries.length) acts.append(span("",t("未见对应回执","No linked receipt")));
+  for(const d of deliveries) acts.append(action(publication(d),()=>go(d,"delivery"),"chevron-right","text-action"));
+  card.append(section,acts);
+  if(opts.length>1) card.append(span("warning",t("多份决定，需逐份核对。","Multiple decisions. Check each original.")));
+  return card;
+}
+function publication(n){
+  return n.published===true?t("记录为已导出","Recorded export"):n.published===false?
+    t("记录为未导出","Recorded no export"):t("导出状态未知","Export unknown");
+}
+function executive(n) {
+  const body=div("meta-grid");
+  if(n.kind==="attempt"){
+    body.append(meta(t("M 原判","Original verdict"),verdict(n.source_verdict)),
+      meta(t("接收端记录","Received verdict"),verdict(n.received_verdict)),
+      meta(t("执行状态","Execution"),n.execution_status),meta(t("对账与索引","Review"),n.findings.length?
+        count(n.findings.length,"处待核实","finding"):t("未列出差异","No listed differences")));
+  }
+  if(n.kind==="agent") body.append(meta(t("动作","Action"),n.action),meta(t("进程","Process"),n.process_status));
+  if(n.kind==="delivery") body.append(meta(t("导出","Export"),publication(n)),meta(t("关联验收","Acceptance"),n.attempt_id),
+    meta(t("接收的裁决","Received verdict"),verdict(n.received_verdict)));
+  const section=div("summary-record",body);
+  if(n.kind==="attempt") section.append(decisionSummary(n));
+  if(n.includes_diagnosis) section.append(hint(t("本轮包含原因排查。排查通过不代表已经修复。",
+    "This run includes a diagnosis. A passed diagnosis cannot establish repair.")));
+  const coords=el("details","meta-box",el("summary","",icon("chevron-right",14),t("本次版本与编号","Versions and IDs")));
+  for(const [label,key] of [[t("操作编号","Run ID"),"run_id"],[t("对象","Object"),"object_id"],
+    [t("请求时间","Request time"),"created_at"],[t("合同","Contract"),"contract_sha256"],
+    [t("候选版本","Candidate"),"candidate_sha256"],[t("工具","Tools"),"tools_sha256"]])
+    if(n[key]) coords.append(fullValue(label,n[key]));
+  section.append(coords);
+  return section;
+}
+function componentContent(n, tab) {
+  const panel=div("component-body");
+  if (["intent","down","contract","authorization"].includes(tab)) {
+    const items=authorizations(n).filter(r=>Object.hasOwn(r.roles,tab));
+    if (items.length) {
+      const box=div("chips");
+      for(const r of items){
+        if(r.intent) panel.append(el("blockquote","",r.intent));
+        box.append(fileLink(n,r));
+      }
+      panel.append(box);
+    }
+  }
+  if (["contract","down"].includes(tab)&&n.goal) {
+    panel.append(el("h3","",n.goal),hint(n.scope),meta(t("合同版本","Contract version"),n.contract_version));
+    if(n.exclusions?.length) panel.append(meta(t("排除范围","Exclusions"),n.exclusions.join(" · ")));
+  }
+  if(n.coverage==="partial") panel.append(cue(t("部分要求或原判无法对应","Partial coverage"),
+    t("请核对合同和封存的验收清单。","Check the contract and sealed plan."),"warn"));
+  if (n.kind==="attempt"&&["authorization","delivery"].includes(tab)) panel.append(decisionSummary(n));
+  if (n.kind==="delivery"&&tab==="delivery") panel.append(executive(n));
+  if (n.kind==="agent"&&tab==="agent") panel.append(executive(n));
+  if (tab==="channels") panel.append(handoffs(n));
+  if (tab==="checker"&&n.kind==="attempt"){
+    const chosen=n.checks.filter(c=>(!state.version||state.version===c.version)&&(!state.check||state.check===c.check_id));
+    if(chosen.length<n.checks.length)panel.append(div("filter-row",icon("filter",14),
+      code(state.check||short(state.version,16)),action(t("查看本轮全部检查器","All checkers in this run"),
+        ()=>go(n,"checker"),"x","text-action")));
+    panel.append(checkerDetail(n,chosen));
+  }
+  if (["m","adapter","up","contract","down"].includes(tab)&&n.rules.length) {
+    if(n.kind==="attempt"&&tab==="m") panel.append(executive(n));
+    if(n.kind==="attempt"&&["adapter","m"].includes(tab)){
+      const rules=evidenceRules(n,n.checks);
+      if(rules)panel.append(rules);
+    }
+    if(n.kind==="attempt"&&["m","adapter"].includes(tab)){
+      const raw=originalSet(n);if(raw) panel.append(raw);
+    }
+    const list=ruleList(n);
+    if(list) panel.append(list);
+  }
+  const open=!["checker","m","adapter","channels"].includes(tab);
+  const raw=material(n,tab,open);
+  if(raw) panel.append(raw);
+  if(!panel.childElementCount) panel.append(noData(t("未见这项记录","No record here"),
+    t("检查所选范围和材料。无法从空目录推断实际执行情况。","Check the selected scope and records. An empty list leaves execution unknown.")));
+  return panel;
+}

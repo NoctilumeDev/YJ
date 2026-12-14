@@ -23,3 +23,13 @@ python -I casebook/cases/component-review/run.py --output runs/ticket-review
 [运行程序](run.py)从本轮 SQLite 的 requests 表独立计数，同时核对留存的逐单读回。两者仍在本机，不能证明检查器无权修改数据库。查看各次的 `guide/index.json` 和对应原件。错题本的 [可区分性检查](../../v3.1/distinguish.py)用 `worlds.json` 比较答案不同的样本对，依次加入交接差异和逐单读回，剩余无法区分的对数应为 2、1、0。没有把轮次编号当成识别超卖的依据。
 
 `result.json` 还记录独立生成的 27 类交接、54 份端点记录在卷宗中的位置。它们只测协议和归类，单独放在 `protocol-only`。旧版 3ce8507 把向上解释的发出和可查阅两端都列在 00。现在两端与裁决相关说明同列 05，仍按来源区分。检查器的 observation.json 放在 04，与 03 的原始材料分开。任何一个对照不符都应查明原因，不能据此给业务发放交付资格。
+
+## 在浏览器里回查同一版检查器
+
+另一个[订单示例](../../../docs/zh-CN/review.md)把检查器用在库存、订单消息两组任务上。生成中文示例后，可以选择在装有 Playwright 和 Chromium 的测试环境中运行以下命令。验迹生成和打开卷宗都不依赖它们。
+
+```sh
+python -I casebook/cases/component-review/browser.py order-review
+```
+
+只用本机可信示例。脚本在离线浏览器内检查 18 个入口、两个范围和两种语言，包括筛选合同字段、复制引用、核对原判和决定。它单独核对证据齐全检查 FAIL、消息数未判断、整轮 PENDING，并逐份比较打开页面前后的文件摘要。没有测量人的理解程度。
