@@ -2,7 +2,7 @@
 
 Yanji checks an agent’s work against the requirements you agree on. See what passed, what failed, and what the evidence leaves open.
 
-[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md) · [Casebook and 82 exercises](casebook/README.en.md)
+[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md) · [Casebook and 82 exercises](casebook/README.en.md) · [Trace a checker version](docs/en/review.md)
 
 **How did unequal decimals pass a check?** [Find the first loss of precision](casebook/cases/decimal-ingress/README.en.md), then [follow two adjacent integers into JavaScript](casebook/cases/integer-handoff/README.en.md).
 

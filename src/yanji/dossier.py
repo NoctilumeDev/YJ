@@ -431,7 +431,7 @@ def _text(value):
     return re.sub(r"([\\\x60*[\]<>!#|])", r"\\\1", text)
 
 
-def _pages(index, output, lang):
+def _pages(index, output, lang, review=False):
     def say(zh, en):
         return en if lang == "en" else zh
 
@@ -528,6 +528,10 @@ def _pages(index, output, lang):
             say("[机器索引](index.json) 列出相对路径和文件的 SHA-256。链接后的斜杠路径指向 JSON 中的具体位置。",
                 "The [machine index](index.json) lists relative paths and file SHA-256 hashes. "
                 "A slash path after a link points to a field inside the JSON file."), ""]
+    if review:
+        root.extend([say("[组件与版本反查](review.json) 按合同要求关联原件。可先核对检查器的取值和本轮原始结果。",
+                         "The [component and version index](review.json) links records by requirement. "
+                         "Start with the checker reading and the original result of this run."), ""])
     if index["channels"] is None:
         root.append(say("这次没有指定交接目录。", "No handoff folder was selected."))
     else:
@@ -619,7 +623,7 @@ def _pages(index, output, lang):
 
 
 def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
-                  pins=(), lang: str = "en", operator_records=()) -> dict:
+                  pins=(), lang: str = "en", operator_records=(), review: bool = False) -> dict:
     """Group selected task IDs by module. Only the new output directory is writable."""
     if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
         raise ValueError("Select tasks and use en or zh")
@@ -674,7 +678,11 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
               "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
                          "matching-identifiers-only"]}
-    _pages(result, output, lang)
+    if review:
+        from .inspection import build_review
+        inspection = build_review(result, output, _SECTIONS)
+        _write(output / "review.json", _json(inspection))
+    _pages(result, output, lang, review)
     for item in result["findings"] + (handoffs or {}).get("findings", []):
         item.pop("zh", None)
     _write(output / "index.json", _json(result))

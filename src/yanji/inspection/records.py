@@ -1,0 +1,138 @@
+"""Index references by their function. A location is not a statement about a writer's identity."""
+from __future__ import annotations
+
+import re
+
+from ..exchange import ROUTES
+from .catalog import ROUTE_COMPONENTS
+from .bindings import endpoint_values, obj, text
+
+
+def check_id(name, ref):
+    if ref.get("origin") == "channels":
+        return ref.get("check_id")
+    match = re.fullmatch(r"checks/([^/]+)/.+|messages/(?:request|findings)-(.+)\.json", name)
+    return next((part for part in match.groups() if part), None) if match else None
+
+
+def roles(kind, section, ref):
+    """Input, basis and output are separate even when they point at one original."""
+    name = ref["name"]
+    if ref.get("origin") == "channels":
+        if "side" not in ref:
+            # Unreadable v1 numbers leave a byte reference, never an inferred endpoint.
+            return {"channels": "unverified"}
+        result = {"channels": "basis" if ref["side"] == "plan" else ref["side"]}
+        # Expose the actual public endpoint names separately from navigation.
+        for key in ROUTE_COMPONENTS.get(ref.get("channel"), ()):
+            result[key] = "handoff"
+        return result
+    if ref.get("origin") == "operator":
+        return {
+            "draft": {"intent": "input", "down": "output", "contract": "basis", "authorization": "basis"},
+            "confirmation": {"intent": "output", "down": "basis", "contract": "basis", "authorization": "output"},
+            "check_permission": {"authorization": "output", "host": "basis"},
+            "repair_permission": {"authorization": "output", "agent": "basis"},
+            "delivery_decision": {"authorization": "output", "delivery": "basis"},
+        }.get(ref.get("role"), {"authorization": "unmatched"})
+    if ref.get("generated"):
+        return {"reconciliation": "output", "dossier": "basis"}
+    if kind == "agent":
+        if name == "request.json":
+            return {"agent": "input", "host": "output", "ai": "context"}
+        if name == "response.json":
+            return {"agent": "output", "host": "input", "ai": "context"}
+        return {"agent": "basis", "host": "context"}
+    if kind == "delivery":
+        if name.startswith("source/"):
+            return {"m": "output", "delivery": "input", "reconciliation": "basis"}
+        if name in {"request.json", "received.json"}:
+            return {"delivery": "input", "reconciliation": "basis"}
+        return {"delivery": "output", "reconciliation": "basis"}
+    if name.startswith("tool-sources/"):
+        return {"host": "snapshot"}
+    if section == "01":
+        return {"contract": "output", "down": "context", "host": "input", "checker": "basis",
+                "m": "basis", "up": "basis", "reconciliation": "basis"}
+    if section == "07":
+        return {"contract": "basis", "authorization": "output"}
+    if section == "08":
+        return {"delivery": "context"}
+    if name == "selection.json" or name.startswith("authorities/"):
+        return {"checker": "basis", "host": "basis"}
+    if name == "request.json":
+        return {"host": "output", "contract": "context", "checker": "input", "adapter": "basis"}
+    if name.startswith("candidate/"):
+        return {"host": "snapshot", "checker": "snapshot"}
+    if name.startswith("messages/request-"):
+        return {"host": "output", "checker": "input"}
+    if name.startswith("messages/findings-") or name == "observations.json":
+        return {"adapter": "output", "checker": "context", "m": "input", "up": "input"}
+    if name.startswith("checks/"):
+        subpath = name.split("/", 2)[-1]
+        if subpath == "request.json":
+            return {"checker": "input", "host": "output"}
+        if subpath == "observation.json":
+            return {"checker": "context", "adapter": "output"}
+        if subpath in ("result.json", "response.json"):
+            return {"checker": "output", "adapter": "input", "up": "context"}
+        if subpath.startswith("process/"):
+            return {"checker": "process", "host": "process", "sandbox": "context"}
+        return {"provider": "original", "checker": "original", "adapter": "context"}
+    if name.startswith("acceptance/evidence/"):
+        return {"adapter": "output", "m": "input", "checker": "context"}
+    if name.endswith(("sealed-acceptance-plan.json", "evidence-manifest.json")):
+        return {"adapter": "basis", "m": "basis"}
+    if name == "receipt.json":
+        return {"host": "output", "reconciliation": "basis", "delivery": "context"}
+    if section == "05":
+        return {"m": "output", "up": "input", "reconciliation": "basis", "delivery": "context"}
+    return {"host": "context"}
+
+
+class Inventory:
+    def __init__(self):
+        self.ids = {}
+        self.files = {}
+
+    def register(self, ref):
+        key = (ref["path"], ref["sha256"])
+        if key not in self.ids:
+            fid = f"f{len(self.ids) + 1}"
+            self.ids[key] = fid
+            self.files[fid] = dict(path=key[0], sha256=key[1])
+        return self.ids[key]
+
+    def record(self, node, section, ref):
+        name = ref["name"]
+        item = dict(file=self.register(ref), name=name, section=section, roles=roles(node["kind"], section, ref))
+        for key in ("origin", "role", "pointer", "decision", "matched", "generated", "contract_sha256",
+                    "previous_attempt", "attempt_id", "draft_sha256", "candidate_sha256", "source",
+                    "channel", "side", "plan_sha256", "transfer_id", "call_id", "case_id", "delivery_id", "field"):
+            if key in ref:
+                item[key] = ref[key]
+        cid = check_id(name, ref)
+        if cid:
+            item["check_id"] = cid
+        if ref.get("channel") in ROUTES:
+            item["sender"], item["recipient"] = ROUTES[ref["channel"]]
+        item["attachments"] = [dict(name=f["name"], file=self.register(f)) for f in ref.get("attachments", [])]
+        node["records"].append(item)
+        return item
+
+    def add_node(self, node, original, files):
+        for section, refs in original["sections"].items():
+            for ref in refs:
+                item = self.record(node, section[:2], ref)
+                if item.get("origin") == "channels":
+                    values = endpoint_values(node, ref, files)
+                    if values is not None:
+                        item["values"] = values
+                if item.get("origin") == "operator" and item.get("role") in ("draft", "delivery_decision"):
+                    data = files.external(ref)
+                    if item["role"] == "draft":
+                        intent = obj(data.get("data")).get("intent")
+                        if text(intent):
+                            item["intent"] = intent
+                    elif text(data.get("reason")):
+                        item["reason"] = data["reason"]

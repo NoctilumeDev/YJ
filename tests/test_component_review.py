@@ -1,0 +1,285 @@
+"""Trace selected originals without treating a shared checker as a shared decision."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+from hashlib import sha256
+from io import StringIO
+import json
+from pathlib import Path
+from runpy import run_path
+import shutil
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+
+from yanji import exchange, json_values
+from yanji.__main__ import main
+from yanji.dossier import build_dossier
+from yanji.inspection import all_tasks
+from yanji.inspection.bindings import field, NO_VALUE, show
+from yanji.inspection.trace import query
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = run_path(str(ROOT / "scripts/try_dossier.py"))
+
+
+def read(path):
+    return json_values.loads(path.read_bytes())
+
+
+def signature(paths):
+    return {p: sha256(p.read_bytes()).hexdigest() for root in paths for p in root.rglob("*") if p.is_file()}
+
+
+class ComponentReview(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.home = Path(temp.name).resolve()
+        cls.args = DEMO["example"](cls.home / "live")
+        cls.base = cls.args["store"]
+        cls.out = cls.home / "zh"
+        paths = [cls.base, cls.args["channels"], cls.home / "live/operator"]
+        before = signature(paths)
+        build_dossier(**cls.args, output=cls.out)
+        cls.unchanged = before == signature(paths)
+        cls.review = read(cls.out / "review.json")
+        cls.version = cls.review["reverse"]["versions"][0]["sha256"]
+
+    def attempts(self, task, review=None):
+        return [n for n in (review or self.review)["nodes"] if n["kind"] == "attempt" and n["task_id"] == task]
+
+    def variant(self, task="stock"):
+        temp = TemporaryDirectory(dir=self.home)
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        shutil.copytree(self.base / task, root / "store" / task)
+        attempt = next((root / "store" / task / "attempts").glob("*"))
+        return root, attempt
+
+    def rebuild(self, root, task="stock"):
+        build_dossier(root / "store", root / "view", {task: "review"}, review=True)
+        return read(root / "view/review.json")
+
+    def test_independent_inventory_bilingual_scope_and_bytes(self):
+        self.assertTrue(self.unchanged)
+        plan = read(ROOT / "casebook/cases/component-review/plan.json")
+        self.assertEqual([c["id"] for c in self.review["components"]], list(plan["components"]))
+        self.assertEqual({r["channel"] for r in self.review["routes"]}, set(exchange.ROUTES))
+        self.assertTrue(all(r["components"] for r in self.review["routes"]))
+        self.assertEqual(set(all_tasks(self.base)), set(self.args["tasks"]))
+        for ref in self.review["files"].values():
+            self.assertEqual(sha256((self.out / ref["path"]).read_bytes()).hexdigest(), ref["sha256"])
+        compare = self.home / "en"
+        build_dossier(output=compare, **{**self.args, "lang": "en"})
+        other = read(compare / "review.json")
+        # Timestamped reconciliation snapshots have different hashes. Originals and business views agree.
+        for key in ("nodes", "components", "reverse", "routes", "selected_tasks"):
+            self.assertEqual(self.review[key], other[key], key)
+
+    def test_current_registrations_are_not_attempts(self):
+        version, = self.review["reverse"]["versions"]
+        self.assertEqual(version["kind"], "pack")
+        current = query(self.review, self.version)
+        self.assertEqual(len(current["registrations"]), 5)
+        self.assertEqual(len(current["runs"]), 5)
+        self.assertFalse(self.attempts("planned"))
+        self.assertTrue(all(u["execution"] == "recorded" and u["archive"] == "retained"
+                            for u in current["runs"]))
+        self.assertEqual(len({u["configuration"] for u in current["runs"]}), 4)
+        self.assertEqual([n["source_verdict"] for n in self.attempts("confirm")], ["FAIL", "PASS"])
+        self.assertEqual({n["kind"] for n in self.review["nodes"]},
+                         {"project", "module", "task", "agent", "attempt"})
+
+    def test_equal_check_id_and_pack_do_not_join_different_questions(self):
+        report = query(self.review, self.version, pointer="/facts/notifications", equals=1)
+        stock, = [use for use in report["runs"] if use["task_id"] == "stock"]
+        self.assertFalse(stock["requested_path_recorded"])
+        rows = [d for use in report["runs"] for d in use["dependencies"]]
+        self.assertEqual(sorted(d["condition"] for d in rows), ["differs", "matches", "matches", "unknown"])
+        self.assertTrue(all(d["rule_id"] == "one-notifications" for d in rows))
+        pending, = self.attempts("receipt")
+        self.assertEqual(pending["source_verdict"], "PENDING")
+        claim = pending["rules"][0]["left"]
+        self.assertEqual((claim["reported"], claim["validity"], claim["adopted"]), ("2", False, None))
+        changed, = self.attempts("retry")
+        self.assertEqual([item["code"] for item in changed["findings"]], ["DIFFERENT"])
+        self.assertIn("/message/data/facts/notifications", changed["findings"][0]["en"])
+        endpoints = [r for r in changed["records"] if r.get("channel") == "checker_findings"]
+        self.assertCountEqual([(r["side"], r["values"]["/facts/notifications"]) for r in endpoints],
+                              [("sent", "2"), ("received", "1")])
+        self.assertIn({"field": "/message/data/facts/notifications", "sent": "2", "received": "1"},
+                      changed["findings"][0]["changes"])
+        self.assertEqual(len(changed["handoffs"]), 2)
+        self.assertTrue(all(len(h["sent"]) == len(h["received"]) == 1 and h["pinned"]
+                            for h in changed["handoffs"]))
+
+    def test_source_error_survives_agreement(self):
+        run, = self.attempts("stock")
+        self.assertEqual((run["source_verdict"], run["findings"]), ("PASS", []))
+        check, = run["checks"]
+        self.assertEqual(check["reply"], "linked")
+        self.assertTrue(all(x is None for x in check["provenance"].values()))
+        self.assertEqual(run["rules"][0]["left"]["adopted"], "1")
+        self.assertEqual(run["rules"][0]["left"]["binding"], "linked")
+        file, = [r for r in run["records"] if r["name"] == "checks/retry/orders.sqlite3"]
+        original = (self.out / self.review["files"][file["file"]]["path"]).resolve()
+        db = sqlite3.connect(original.as_uri() + "?mode=ro&immutable=1", uri=True)
+        self.addCleanup(db.close)
+        self.assertEqual(db.execute("select count(*) from orders").fetchone()[0], 2)
+        self.assertEqual([r["decision"] for r in run["records"] if r.get("role") == "delivery_decision"], ["hold"])
+        self.assertNotIn("published", run)
+
+    def test_missing_selection_cannot_borrow_same_task_registration(self):
+        root, attempt = self.variant()
+        (attempt / "selection.json").unlink()
+        view = self.rebuild(root)
+        self.assertEqual(len(view["components"]), 18)
+        trace = query(view, self.version)
+        self.assertEqual(len(trace["registrations"]), 1)
+        self.assertFalse(trace["runs"])
+        self.assertEqual(trace["unresolved"][0]["reason"], "version_unknown")
+
+    def test_missing_original_retains_prior_reference_and_no_inferred_rerun(self):
+        root, attempt = self.variant()
+        (attempt / "checks/retry/orders.sqlite3").unlink()
+        (attempt / "checks/retry/process/process.json").unlink()
+        use, = query(self.rebuild(root), self.version)["runs"]
+        self.assertCountEqual([raw["status"] for raw in use["originals"]], ["absent", "retained"])
+        self.assertEqual(use["execution"], "unobserved")
+        self.assertIn("ATTEMPT_FILES_MISMATCH", use["issues"])
+        self.assertEqual(use["verdict"], "PASS")
+
+    def test_same_path_different_bytes_and_unknown_denominator(self):
+        root, attempt = self.variant()
+        pack = root / "store/stock/authorities/0001/retry/pack/check.py"
+        pack.write_bytes(pack.read_bytes() + b"\n")
+        (attempt / "contract.json").unlink()
+        (root / "store/stock/contracts/0001.json").unlink()
+        view = self.rebuild(root)
+        self.assertEqual(self.attempts("stock", view)[0]["coverage"], "unknown")
+        self.assertFalse(view["reverse"]["versions"])
+        self.assertTrue(all(v["reason"] == "scope_unknown" for v in view["reverse"]["unresolved"]))
+        other, _ = self.variant()
+        altered = other / "store/stock/authorities/0001/retry/pack/check.py"
+        altered.write_bytes(pack.read_bytes())
+        current, = query(self.rebuild(other), self.version)["runs"]
+        self.assertEqual(current["archive"], "different")
+
+    def test_wrong_reply_and_duplicate_decisions_never_resolve_by_order(self):
+        root, attempt = self.variant()
+        foreign = next((self.base / "confirm/attempts").glob("*/checks/retry/response.json"))
+        shutil.copyfile(foreign, attempt / "checks/retry/response.json")
+        path = attempt / "acceptance/acceptance-report.json"
+        doc = read(path)
+        idx = next(i for i, r in enumerate(doc["rule_results"]) if r["id"] == "obligation-one-orders")
+        doc["rule_results"].append(doc["rule_results"][idx])
+        doc["rule_results"].reverse()
+        path.write_text(json_values.dumps(doc), encoding="utf-8")
+        run, = self.attempts("stock", self.rebuild(root))
+        self.assertEqual(run["coverage"], "partial")
+        self.assertEqual(run["checks"][0]["reply"], "unverified")
+        self.assertIsNone(run["rules"][0]["left"]["reported"])
+        self.assertIsNone(run["rules"][0]["status"])
+        self.assertEqual(run["rules"][1]["status"], "PASS")
+
+    def test_trace_rejects_partial_digest_or_conflicting_projections(self):
+        altered = deepcopy(self.review)
+        altered["reverse"]["versions"][0]["uses"].pop()
+        for data, sha, options in ((altered, self.version, {}), (self.review, "1234", {}),
+                                   (self.review, self.version, {"pointer": "/facts/foo"}),
+                                   (self.review, self.version, {"pointer": "/facts/~bad", "equals": []})):
+            with self.assertRaises(ValueError):
+                query(data, sha, **options)
+        for lang in ["zh", "en"]:
+            out = StringIO()
+            with redirect_stdout(out):
+                code = main(["trace", "--lang", lang, "--index", str(self.out / "review.json"),
+                             "--version-sha256", self.version, "--field", "/facts/orders", "--equals", "1"])
+            self.assertEqual(code, 0, out.getvalue())
+            result = json.loads(out.getvalue())
+            self.assertEqual(len(result["runs"]), 5)
+            self.assertNotIn("delivery_eligible", result)
+            out = StringIO()
+            with redirect_stdout(out):
+                code = main(["trace", "--human", "--lang", lang, "--index", str(self.out / "review.json"),
+                             "--version-sha256", "1234"])
+            self.assertEqual(code, 1)
+            self.assertIn("64 位小写" if lang == "zh" else "64 lowercase", out.getvalue())
+            self.assertNotIn("delivery_eligible", out.getvalue())
+
+    def test_exact_numbers_pointers_and_distinct_missing_states(self):
+        data = json_values.loads('{"~a/":[null,0,false,1.0,1.0000000000000001,10000000000000000,10000000000000001]}')
+        values = [show(field(data, "/~0a~1/" + str(i))) for i in range(8)]
+        self.assertEqual(values, ["null", "0", "false", "1.0", "1.0000000000000001",
+                                  "10000000000000000", "10000000000000001", None])
+        self.assertIs(field(data, "/~0a~1/00"), NO_VALUE)
+
+    def test_two_versions_and_two_operands_survive_reversed_operand_order(self):
+        root = self.home / "versions"
+        product = DEMO["prepare"](root)
+        for task in ("before", "after"):
+            # A minimal byte change keeps the check ID and the observed business values constant.
+            if task == "after":
+                with (root / "checker/check.py").open("ab") as f:
+                    f.write(b"\n# another build\n")
+            contract = DEMO["profile"](root, "orders", "normal")["contract"]
+            other = deepcopy(contract["checks"][0])
+            other["id"] = "second"
+            contract["checks"].append(other)
+            contract["obligations"].append(dict(
+                id="pair", kind="invariant", statement="Use both independently addressed replies.",
+                left=dict(check="second", path="/facts/orders"), operator="eq",
+                right=dict(check="retry", path="/facts/notifications")))
+            candidate = root / "work" / task
+            candidate.mkdir(parents=True)
+            shutil.copyfile(DEMO["SAMPLE"] / "submit.py", candidate / "submit.py")
+            (candidate / "policy.json").write_text(
+                '{"deduplicate_order": false, "deduplicate_message": false}', encoding="utf-8")
+            product.create(task, contract, candidate)
+            product.verify(task, channels=root / "handoffs")
+        build_dossier(product.root, root / "guide", all_tasks(product.root), review=True)
+        view = read(root / "guide/review.json")
+        versions = view["reverse"]["versions"]
+        self.assertEqual(len(versions), 2)
+        self.assertEqual(len({v["sha256"] for v in versions}), 2)
+        self.assertFalse(view["reverse"]["unresolved"])
+        for version in versions:
+            trace = query(view, version["sha256"])
+            self.assertEqual(len({u["task_id"] for u in trace["registrations"] + trace["runs"]}), 1)
+            self.assertEqual(len(trace["runs"]), 2)
+            targets = [(u["check_id"], dep["side"], dep["path"], dep["binding"], dep["status"])
+                       for u in trace["runs"] for dep in u["dependencies"] if dep["rule_id"] == "pair"]
+            self.assertCountEqual(targets, [("second", "left", "/facts/orders", "linked", "PASS"),
+                                            ("retry", "right", "/facts/notifications", "linked", "PASS")])
+            self.assertEqual({u["execution"] for u in trace["runs"]}, {"recorded"})
+
+    def test_builtin_and_actual_delivery_have_separate_coordinates(self):
+        from yanji.examples import demo
+
+        root = self.home / "ledger"
+        demo(root)
+        build_dossier(root / "host", root / "guide", {"demo": "ledger"}, review=True)
+        view = read(root / "guide/review.json")
+        first, second = self.attempts("demo", view)
+        self.assertEqual([first["source_verdict"], second["source_verdict"]], ["FAIL", "PASS"])
+        for node in (first, second):
+            for check in node["checks"]:
+                self.assertEqual(check["version_kind"], "builtin_bundle")
+                self.assertEqual(check["execution"], "observation_only")
+                self.assertEqual(check["archive"], "sources_retained")
+        delivery, = [n for n in view["nodes"] if n["kind"] == "delivery"]
+        self.assertTrue(delivery["published"])
+        self.assertEqual(delivery["attempt_id"], second["run_id"])
+        self.assertNotEqual(delivery["run_id"], second["run_id"])
+        self.assertFalse(any(r.get("role") == "delivery_decision" for r in second["records"]))
+
+    def test_subset_has_no_other_task_in_its_reverse_lookup(self):
+        out = self.home / "subset"
+        build_dossier(self.base, out, {"stock": "inventory"}, review=True)
+        rows = query(read(out / "review.json"), self.version)
+        self.assertEqual(rows["tasks"], ["stock"])
+        self.assertEqual([r["task_id"] for r in rows["runs"]], ["stock"])
+        self.assertFalse(rows["unresolved"])
+        self.assertEqual(query(read(out / "review.json"), "a" * 64)["runs"], [])

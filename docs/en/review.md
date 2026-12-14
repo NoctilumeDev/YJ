@@ -1,0 +1,55 @@
+# Find the originals and trace a checker version
+
+[Home](../../README.en.md) · [简体中文](../zh-CN/review.md) · [Handoffs](channels.md) · [Casebook controls](../../casebook/cases/component-review/README.en.md)
+
+One checker can count orders and messages. If you discover that it counts messages incorrectly, find the runs linked to that version. Then check which decisions actually used the message count. Distinguish registrations, decisions about orders and runs with missing evidence.
+
+## Start with one order
+
+Install this checkout, then run the example from the repository root. Choose a new folder. This runs the included programs and SQLite locally. A script handles the repair. Both hold decisions are simulated. No real payments, outgoing notifications or exports occur.
+
+```console
+python scripts/try_dossier.py --output order-review --lang en
+```
+
+Open `README.md` in `order-review/guide`, or let an agent read `review.json`. Both use relative references. Keep the store, handoff directory and decision records alongside the guide.
+
+| Where to look | What the records show |
+| --- | --- |
+| Inventory / stock | Original verdict PASS. Both ends agree. The checker reported 1 order. Open this run’s `checks/retry/readback.json` to see two entries, then check the SQLite file in the same directory. |
+| Notifications / retry | The checker sent 2. The recipient recorded 1. The decision used 1. These records show where they differ, without explaining why. |
+| Notifications / confirm | The first run failed. The repair passed. The hold applies to the second run. |
+| Notifications / receipt | The reply includes a number marked invalid. The original verdict is PENDING. |
+| Inventory / planned | The current contract selected the tool. No acceptance run was found. |
+
+Open the retained `orders.sqlite3` in read-only mode and run `SELECT order_id, attempt FROM orders ORDER BY rowid`. The checker can write both the database and its readback file in this example. Two copies cannot establish independent custody. Matching handoffs can still carry a source error.
+
+To check the five runs without the page, use `python -I casebook/cases/component-review/read_orders.py order-review` from the repository root. This reader uses only the Python standard library to compare the database, both ends of each handoff, replies, original verdicts, decisions and indexed file hashes. Use it with the trusted local order example only.
+
+## Index your records
+
+```console
+yanji --lang en --store host dossier --all-tasks --review --output investigation
+yanji --lang en --store host dossier --task stock=Inventory --task confirm=Notifications --channels handoffs --operator-record stock operator/stock/draft.json --review --output selected
+```
+
+The first command groups tasks in the store under one module. The second selects two tasks, assigns modules and includes a separate journal and a requester’s original. Substitute your own paths. Repeat `--pin` for each separately retained plan digest. Without a journal, handoffs are unknown. A selected journal can also include other tasks. Their entries stay separate at project level.
+
+The index covers only what you selected at generation time. It cannot account for unselected tasks, tasks with no records at all or later activity. Use a fresh output directory each time. Originals stay with their owners. The index may include business values, arguments and paths. Limit access as you would for the originals.
+
+## Locate one rule
+
+Pick the complete `sha256` of the version under `reverse.versions` in `review.json`. Substitute it for the placeholder.
+
+```console
+yanji --lang en --human trace --index order-review/guide/review.json --version-sha256 <full-digest> --field /facts/notifications --equals 1
+```
+
+Omit the last two options for every linked check. With both options, the command lists each rule operand referencing the path. It compares the adopted JSON value, distinguishing numbers, strings, booleans, null and absence. A match is a lead for review. Checks without that reference remain visible. Entries with unknown scope or version stay separate. They cannot establish use of the selected version.
+
+- `registrations` come from the current contract’s selection. `runs` come from each run’s contract and tool inventory. Command checkers use the frozen pack digest. Configuration and command digests are separate. Built-ins use the tools, environment and source snapshot together. This can split one implementation across several groups.
+- `recorded` links a launch record to the input, command and receipt. `observation_only` means a built-in observation. `unobserved` means a missing launch record. The index labels an unmatched record `unbound`. None can establish which data the program used internally.
+- `dependencies` retain the rule, operand side, field path and decision. Only `linked` identifies a corresponding evidence file, value and reference. Missing and unverified references stay distinct. Keep the original decision, recipient’s record, authorization and delivery receipt separate.
+- `nodes` lists the project, modules, tasks and runs. Look up `records[].file` under `files` for a relative path and SHA-256. For references across indexes, keep the task, run, contract, candidate version, check, field path and original hash. Local file IDs can change.
+
+You can open originals directly. A trace compares the two directions of the index. It never reruns the checker, changes a prior decision, identifies authors or permits delivery. Generate a new dossier to check the current files.
