@@ -7,6 +7,7 @@ from ..method import compiled_obligations
 from ..proof import _id
 from .bindings import (ERRORS, NO_VALUE, SOURCE, _evidence_rules, _reply_state, contract_at, field,
                        launch, obj, rows, rule_source, selection_for, show, text, unique)
+from .history import event_key, event_order
 
 
 def _expect(row, label, **fields):
@@ -186,6 +187,8 @@ def _contract(node, saved):
     for check, spec in zip(node["checks"], contract["checks"]):
         cid = spec["id"]
         _expect(check, "Checker", check_id=cid, adapter=spec["adapter"]["kind"], domain=spec["adapter"].get("domain"))
+        if "source_requirements" in check:
+            _expect(check, "Original comparison", source_requirements=spec["adapter"].get("raw_bindings", []))
         if saved.available(selection):
             chosen = selection_for(saved, selection, tools, spec)
             _expect(check, "Checker", version=chosen.get("version"), version_kind=chosen.get("kind"),
@@ -215,11 +218,35 @@ def _contract(node, saved):
 
 def check_projection(nodes, previews, files):
     saved = _Saved(previews, files)
+    children = {}
+    for row in nodes.values():
+        children.setdefault(row["parent"], []).append(row)
     for node in nodes.values():
         if node["kind"] in ("project", "module"):
             continue
         saved.select(node)
         _summary(node, saved)
         _refusal(node, saved, nodes)
+        if node["kind"] == "task" and node.get("event_order") is not None:
+            order = node["event_order"]
+            runs = children.get(node["id"], [])
+            if sorted(item["node"] for item in order) != sorted(r["id"] for r in runs):
+                raise ValueError("Task run order")
+            names = [name for name in saved.local if name.startswith("events/")]
+            if all(saved.available(name) for name in names):
+                _expect(node, "History", event_order=event_order(node["task_id"], names, saved.read, runs))
+            else:
+                previous = 0
+                for item in order:
+                    child = nodes[item["node"]]
+                    key, seq = item["file"], item["sequence"]
+                    if key not in names or type(seq) is not int or seq <= previous:
+                        raise ValueError("History reference")
+                    if saved.available(key):
+                        event = saved.read(key)
+                        _expect(event, "History", sequence=seq)
+                        if event_key(node["task_id"], event) != (child["kind"], child["run_id"]):
+                            raise ValueError("History run")
+                    previous = seq
         if node["kind"] in ("task", "attempt"):
             _contract(node, saved)

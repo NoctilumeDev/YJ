@@ -133,6 +133,17 @@ class ComponentReview(unittest.TestCase):
             return Snapshot(path, sha256(data).hexdigest())
 
         saved = load(self.review)
+        history = saved.nodes["task/confirm"]["event_order"]
+        self.assertEqual([saved.nodes[e["node"]]["kind"] for e in history], ["attempt", "agent", "attempt"])
+        for entry in history:
+            row = saved.scope(entry["node"])["scope"]["task_event"]
+            self.assertEqual(row["sequence"], entry["sequence"])
+            recorded = saved.record(row["node"], row["file_id"], row["sha256"], pointer="/sequence")
+            self.assertEqual(recorded["text"]["items"], str(entry["sequence"]))
+        changed = deepcopy(self.review)
+        next(n for n in changed["nodes"] if n["id"] == "task/confirm")["event_order"].reverse()
+        with self.assertRaisesRegex(ValueError, "History"):
+            load(changed)
         pending, = self.attempts("receipt")
         evidence = next(r["file"] for r in pending["records"] if r["name"] == pending["checks"][0]["evidence"])
         self.assertIn("/facts/notifications", saved.previews[evidence]["absent"])

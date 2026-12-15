@@ -6,6 +6,7 @@ from collections import defaultdict
 from ..exchange import ROUTES
 from .bindings import ERRORS, Originals, inspect_contract
 from .catalog import catalogue, ROUTE_COMPONENTS
+from .history import event_order
 from .records import Inventory, attach_checker_notes, finding_record
 from .trace import reverse_index
 
@@ -121,6 +122,7 @@ def build_review(index, output, sections, checker_notes=()):
             nodes.append(node)
             changed = entry.get("changed_during_indexing", False)
             task_files = _review_node(output, refs, None, node, entry, changed)
+            children = []
             for run in entry["runs"]:
                 kind, name = run["kind"], run["run_id"]
                 attributes = {k: run[k] for k in (
@@ -130,8 +132,16 @@ def build_review(index, output, sections, checker_notes=()):
                     if k in run}
                 row = _node(kind, f"{kind}/{task}/{name}", name, node["id"], run_id=name, **scope, **attributes)
                 by_dir[run["directory"]] = row
-                nodes.append(row)
+                children.append(row)
                 _review_node(output, refs, task_files, row, run, changed)
+            if children:
+                names = [name for name in task_files.refs if name.startswith("events/")]
+                order = None if changed else event_order(task, names, task_files.read, children)
+                node["event_order"] = order
+                if order:
+                    positions = {event["node"]: event["sequence"] for event in order}
+                    children.sort(key=lambda child: positions[child["id"]])
+                nodes.extend(children)
 
     _attach_handoffs(index["channels"], refs, nodes, by_dir)
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)

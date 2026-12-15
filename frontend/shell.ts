@@ -60,6 +60,14 @@ for (const n of review.nodes) {
     owners.get(r.file)!.push({n,r});
   }
 }
+const taskEvents=new Map<string,{file:string;sequence:number}>();
+for(const n of review.nodes) if(n.kind==="task"&&n.event_order?.length) {
+  const rows=childNodesOf(n.id), ids=new Set(rows.map(child=>child.id));
+  const order=n.event_order;
+  if(order.length!==ids.size || !order.every(e=>ids.delete(e.node)))continue;
+  for(const event of order)taskEvents.set(event.node,event);
+  rows.sort((a,b)=>taskEvents.get(a.id)!.sequence-taskEvents.get(b.id)!.sequence);
+}
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls="", ...content: Content[]): HTMLElementTagNameMap[K] {
   const x=document.createElement(tag);
   if (cls) x.className=cls;

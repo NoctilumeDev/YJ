@@ -337,7 +337,7 @@ function comparedFields(n: ScopeNode,c: ToolCheck) {
           code(v),icon("arrow-up-right",12)):code(v)));
     }
     row.append(div("reading",span("subtle",(c.adapter==="command"?
-      t("检查器回复","Reply file"):t("观察值","Observed"))+(raw?fieldCount(left):"")),sent),
+      t("检查器回复文件","Reply file"):t("观察值","Observed"))+(raw?fieldCount(left):"")),sent),
       div("reading",span("subtle",t("验迹采用","Used by M")+(raw?fieldCount(op.adopted):"")),adopted));
     if(!raw)row.append(div("field-actions",ref,tool("copy",t("复制本项引用","Copy rule reference"),
       ()=>copy(ruleCitation(n,rule,op,c)))));
@@ -666,6 +666,11 @@ function executive(n: ScopeNode) {
   if(n.kind==="delivery") body.append(meta(t("导出","Export"),publication(n)),meta(t("关联验收","Acceptance"),n.attempt_id),
     meta(t("接收的裁决","Received verdict"),verdict(n.received_verdict)));
   const section=div("summary-record",body);
+  const event=taskEvents.get(n.id);
+  if(event){
+    const owner=nodeAt(n.parent),record=findOwned(owner,event.file);
+    if(record)body.append(meta(t("任务事件","Task event"),fileLink(owner,record,"#"+event.sequence)));
+  }
   if(n.kind==="attempt") section.append(decisionSummary(n));
   if(n.includes_diagnosis) section.append(hint(t("本轮包含原因排查。排查通过不代表已经修复。",
     "This run includes a diagnosis. A passed diagnosis cannot establish repair.")));
@@ -694,6 +699,21 @@ function componentContent(n: ScopeNode, tab: string) {
   if (["contract","down"].includes(tab)&&n.goal) {
     panel.append(el("h3","",n.goal),hint(n.scope),meta(t("合同版本","Contract version"),n.contract_version));
     if(n.exclusions?.length) panel.append(meta(t("排除范围","Exclusions"),n.exclusions.join(" · ")));
+  }
+  if(tab==="contract") for(const c of n.checks){
+    if(!c.source_requirements)continue;
+    const title=t("原件核对要求","Required original checks")+(n.checks.length>1?" · "+c.check_id:"");
+    panel.append(el("h3","",title));
+    if(!c.source_requirements.length)panel.append(hint(t(
+      "合同未要求宿主逐项核对回复与附件。可在检查器页查看留存的原件。",
+      "This contract does not require the host to compare replies with attachments. Review the originals under Checker.")));
+    for(const r of c.source_requirements){
+      const method=r.compare==="array_length"?t("按行数核对，重复行也计入","Count all rows, including repeats"):
+        r.compare==="multiset"?t("忽略列表顺序，保留重复项","Ignore list order and keep repeats"):t("逐值核对","Exact comparison");
+      const source=r.file+(r.row_key?" ["+r.row_key+" = "+r.fact+"]":"")+(r.pointer?" #"+r.pointer:"");
+      const record=findOwned(n,"checks/"+c.check_id+"/"+r.file);
+      panel.append(meta(r.fact,method),record?fileLink(n,record,source):code(source));
+    }
   }
   if(n.coverage==="partial") panel.append(cue(t("部分要求或原判无法对应","Partial coverage"),
     t("请核对合同和封存的验收清单。","Check the contract and sealed plan."),"warn"));

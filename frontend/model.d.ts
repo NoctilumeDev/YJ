@@ -85,6 +85,7 @@ interface ToolCheck extends ToolIdentity {
   reply?: string;
   evidence?: string;
   raw: {file: string; status: string}[];
+  source_requirements?: {fact:string; file:string; pointer:string; compare:string; row_key?:string}[];
   raw_checks?: {fact:string; file:string; pointer:string|null; compare:string; status:string;
                 host_pointer:string|null; source_length?:number}[];
   evidence_rules?: Admission[];
@@ -123,6 +124,7 @@ interface ScopeNode {
   rules: Rule[];
   checks: ToolCheck[];
   handoffs: Handoff[];
+  event_order?: {node:string; sequence:number; file:string}[] | null;
   task_id?: string;
   run_id?: string;
   module?: string;

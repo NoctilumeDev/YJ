@@ -162,7 +162,8 @@ function preview(n: ScopeNode,r: FileRef,pointer="",match="") {
   const path=pointer||r.pointer||r.field;
   const actions=div("flex",action(t("复制原件引用","Copy reference"),()=>copy(fileCitation(n,r,pointer)),"copy"));
   if(!embedded && p.state!=="changed" && p.state!=="unavailable"){
-    const raw=anchor(p.href,t("下载原件","Download original"),"action",true);
+    const raw=anchor(p.href,t("打开或下载原件","Open or download original"),"action",true);
+    raw.target="_blank";
     raw.prepend(icon("download",15));actions.append(raw);
   }
   const body: HTMLElement[]=[div("scope-mini",icon(treeIcon[n.kind]),locationName(n)),actions];
@@ -254,7 +255,13 @@ function preview(n: ScopeNode,r: FileRef,pointer="",match="") {
 function originalSet(n: ScopeNode,checkId: string|null=null) {
   const files=n.records.filter(r=>r.roles.provider==="original"&&(checkId===null||r.check_id===checkId));
   if(!files.length) return null;
-  return div("chips originals",files.map(r=>fileLink(n,r)));
+  const names=new Map<string,number>();
+  for(const r of files) names.set(fileLabel(r),(names.get(fileLabel(r))||0)+1);
+  return div("chips originals",files.map(r=>{
+    const label=fileLabel(r);
+    const title=(names.get(label)||0)>1?r.name.replace(/^checks\//,""):label;
+    return fileLink(n,r,title);
+  }));
 }
 function search() {
   if(state.missing)return;

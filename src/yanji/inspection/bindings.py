@@ -359,6 +359,8 @@ def _collect(files, check, selection, request, source, receipt, object_id):
                   type(observation.get("execution_complete")) is bool else None,
                   provenance={"checker_author": None, "candidate_author": None, "independent_custody": None,
                               "positive_control": None, "negative_control": None})
+    if adapter["kind"] == "command":
+        record["source_requirements"] = adapter.get("raw_bindings", [])
     if adapter.get("raw_bindings") and request:
         record["raw_checks"] = source_rows(adapter["raw_bindings"], observation, cid, files.sha)
     return record, ({} if reply_state == "unverified" else reply, observation, proof)

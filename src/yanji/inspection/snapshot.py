@@ -143,6 +143,16 @@ class Snapshot:
         for node in self.nodes.values():
             if node["parent"] is not None:
                 self.children[node["parent"]].append(node)
+        self.events = {}
+        for node in self.nodes.values():
+            if node["kind"] == "task" and node.get("event_order"):
+                ordered = node["event_order"]
+                self.children[node["id"]] = [self.nodes[event["node"]] for event in ordered]
+                local = {r["name"]: r for r in node["records"] if not r.get("origin")}
+                for event in ordered:
+                    ref = local[event["file"]]
+                    self.events[event["node"]] = dict(sequence=event["sequence"], node=node["id"], file_id=ref["file"],
+                                                       sha256=self.review["files"][ref["file"]]["sha256"])
 
     def _summary(self, node):
         keys = ("id", "parent", "label", "kind", "task_id", "run_id", "goal", "source_verdict",
@@ -150,6 +160,7 @@ class Snapshot:
                 "attempt_id", "published", "reviewed_candidate_sha256", "status", "readback",
                 "coverage", "object_id", "module")
         return {**{k: node[k] for k in keys if k in node},
+                **({"task_event": self.events[node["id"]]} if node["id"] in self.events else {}),
                 "findings_here": [v["code"] for v in node["findings"]],
                 "notes_here": [v["code"] for v in node["notes"]],
                 "decisions_here": [dict(file_id=r["file"], decision=r["decision"], attempt_id=r["attempt_id"],

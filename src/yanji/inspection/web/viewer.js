@@ -244,6 +244,8 @@ function showScope(n) {
         panel.append(titleRow(title, scopeNumbers(), ...jumps));
         if (n.goal)
             panel.append(btn(n.goal, "goal", () => go(n, "contract"), icon("scroll-text", 16), span("wrap", n.goal), icon("chevron-right", 14)));
+        if (n.kind === "task" && n.event_order === null)
+            panel.append(hint(t("任务事件不足以确认先后顺序。以下按记录类型列出。", "The task events do not establish a full sequence. Entries are grouped by type.")));
         panel.append(directory(n));
         if (n.kind === "task") {
             const changes = runValues(n);
@@ -291,7 +293,9 @@ function componentItems(tab) {
     if (scope.run_id) {
         const target = nodeAt(scope.parent);
         const context = filesBy(target, tab);
-        if (!filesBy(scope, tab).length && context.length)
+        const related = (tab === "agent" || tab === "ai" || tab === "harness") && childNodesOf(target.id)
+            .some(n => n.kind === "agent" && filesBy(n, tab).length > 0);
+        if (!filesBy(scope, tab).length && (context.length || related))
             list.append(div("context-link", hint(t("下面只列本次记录。另可查任务级材料，不能把它们当作本轮的执行证据。", "Only run records are shown here. Task-level records do not establish activity in this run.")), nodeJump(target, tab, t("查任务原件", "Task originals"))));
         list.append(componentContent(scope, tab));
         return list;

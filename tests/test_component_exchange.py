@@ -135,6 +135,8 @@ class ComponentExchangeTests(unittest.TestCase):
         s = Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
         item = s.scope("task/control", rule_id="value")["attempts"]["items"][0]
         self.assertIsNone(item["left"]["original"])
+        self.assertEqual(s.nodes["task/control"]["checks"][0]["source_requirements"], [])
+        self.assertEqual(s.nodes["task/case"]["checks"][0]["source_requirements"], spec["raw_bindings"])
         rows = s.scope("task/case", rule_id="value", snapshot_sha256=s.sha256)["attempts"]["items"]
         self.assertEqual([r["verdict"] for r in rows], ["PENDING", "PASS"])
         blocked, = (n for n in s.nodes.values() if n["kind"] == "delivery")
