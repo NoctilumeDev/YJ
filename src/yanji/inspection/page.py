@@ -11,7 +11,7 @@ from veritrail.jsonio import read_stable_bytes
 
 from .. import json_values
 from ..artifacts import checked_path
-from .bindings import ERRORS, field, NO_VALUE, show
+from .bindings import ERRORS, field, NO_VALUE, show, valid_pointer
 
 
 ASSETS = Path(__file__).with_name("web")
@@ -65,6 +65,8 @@ def _fields(review):
                 key, path = op["check_id"], op["path"]
                 check = checks[key]
                 locations = [(check["evidence"], path), ("observations.json", "/" + key + path)]
+                if op.get("validity_pointer"):
+                    locations.append(("observations.json", op["validity_pointer"]))
                 if check["reply"] in {"linked", "local_only"}:
                     prefix = "/data" if check["reply"] == "linked" else ""
                     locations.append(("checks/" + key + "/response.json", prefix + path))
@@ -88,12 +90,16 @@ def _describe(entry, pointers):
         fields = {}
         # List lengths link to the escaped pointer for the same list, even without a rule.
         paths = pointers | {name for name, _ in arrays[:8] if name}
-        for pointer in sorted(paths)[:200]:
+        for pointer in sorted(p for p in paths if valid_pointer(p))[:200]:
             part = field(value, pointer)
-            if part is not NO_VALUE:
-                token = show(part)
-                if len(token) <= 2048:
-                    fields[pointer] = token
+            if part is NO_VALUE:
+                entry.setdefault("absent", []).append(pointer)
+                continue
+            token = show(part)
+            if len(token) <= 2048:
+                fields[pointer] = token
+            else:
+                entry.setdefault("long_fields", []).append(pointer)
         if fields:
             entry["fields"] = fields
     except ERRORS:

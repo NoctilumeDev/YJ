@@ -76,8 +76,10 @@ def example(root, lang="zh"):
     write_json(note, dict(schema_version="yanji-checker-note/1", version_kind="pack",
                           version_sha256=tree_identity(root / "checker")["sha256"],
                           declared_by="scripts/try_dossier.py", author="Codex",
-                          statement=pair("示例程序与检查器由同一个 Agent 编写。部分场景故意改变上报值。",
-                                         "One agent wrote both the example and checker. Some cases deliberately "
+                          statement=pair("示例程序与检查器由同一个 Agent 编写。读回的每一行是 [订单编号 order_id, 第几次提交 attempt]。"
+                                         "本例按行计数，同一订单编号出现两次也算两行。部分场景故意改变上报值。",
+                                         "One agent wrote both the example and checker. Each row is [order_id, attempt]. "
+                                         "This example counts rows, including repeated order IDs. Some cases deliberately "
                                          "change the reported value.")[lang]))
     pins, selected, operators = [], {}, []
     for task, topic, mode in (("stock", "orders", "source"), ("confirm", "notifications", "normal"),

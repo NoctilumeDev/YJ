@@ -96,8 +96,23 @@ class DossierPage(unittest.TestCase):
                          ["10000000000000000", "10000000000000001", "1.0", "1.0000000000000001",
                           "0", "false", "null"])
         self.assertNotIn("/a/7", item["fields"])
+        self.assertEqual(item["absent"], ["/a/7"])
         self.assertEqual(json.loads(item["fields"]["/a~1b~0"]), ["</script>", "&"])
         self.assertIn("10000000000000001", item["fields"]["/a"])
+
+    def test_unreadable_unindexed_and_invalid_paths_cannot_establish_absence(self):
+        for invalid in ('{"a":', '{"x":1,"x":2}'):
+            entry = {"text": invalid}
+            page._describe(entry, {"/x"})
+            self.assertEqual(entry, {"text": invalid})
+        entry = {"text": '{"x":null}'}
+        page._describe(entry, {"/x", "x", "/bad~", "/~9", "/X"})
+        self.assertEqual(entry["absent"], ["/X"])
+        self.assertEqual(entry["fields"], {"/x": "null"})
+        capped = {"text": "{}"}
+        page._describe(capped, {"/%03d" % i for i in range(205)})
+        self.assertEqual(len(capped["absent"]), 200)
+        self.assertNotIn("/204", capped["absent"])
 
     def test_change_after_inventory_never_becomes_preview_or_code(self):
         raw = {

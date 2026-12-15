@@ -14,7 +14,8 @@ import unittest
 from yanji import exchange, json_values
 from yanji.__main__ import main
 from yanji.dossier import build_dossier
-from yanji.inspection import all_tasks
+from yanji.inspection import all_tasks, page
+from yanji.inspection.snapshot import Snapshot
 from yanji.inspection.bindings import field, NO_VALUE, show
 from yanji.inspection.trace import query
 
@@ -121,6 +122,62 @@ class ComponentReview(unittest.TestCase):
         self.assertEqual(len(changed["handoffs"]), 2)
         self.assertTrue(all(len(h["sent"]) == len(h["received"]) == 1 and h["pinned"]
                             for h in changed["handoffs"]))
+
+    def test_snapshot_reconciles_each_end_and_decision_before_serving(self):
+        previews = page._previews(self.out, self.review)
+        path = self.home / "repinned.html"
+
+        def load(review):
+            data = page.render_snapshot(review, previews, "zh")
+            path.write_bytes(data)
+            return Snapshot(path, sha256(data).hexdigest())
+
+        saved = load(self.review)
+        pending, = self.attempts("receipt")
+        evidence = next(r["file"] for r in pending["records"] if r["name"] == pending["checks"][0]["evidence"])
+        self.assertIn("/facts/notifications", saved.previews[evidence]["absent"])
+        observation = next(r["file"] for r in pending["records"] if r["name"] == "observations.json")
+        valid = pending["rules"][0]["left"]["validity_pointer"]
+        self.assertEqual(valid, "/retry/fact_validity/notifications")
+        self.assertEqual(saved.previews[observation]["fields"][valid], "false")
+        cases = (
+            ("handoff references", lambda h, tx, d: h.update(sent=h["received"], received=h["sent"])),
+            ("handoff references", lambda h, tx, d: h.update(sent=[])),
+            ("handoff references", lambda h, tx, d: h["sent"].append(h["sent"][0])),
+            ("handoff references", lambda h, tx, d: h.update(sent=[d["file"]])),
+            ("handoff plan reference", lambda h, tx, d: h.update(plan=h["sent"])),
+            ("handoff row", lambda h, tx, d: h.update(pinned=False)),
+            ("handoff role", lambda h, tx, d: tx.update(side="received")),
+            ("handoff values", lambda h, tx, d: tx["values"].update({"/facts/notifications": "1"})),
+            ("decision record", lambda h, tx, d: d.update(decision="export")),
+            ("decision attempt", lambda h, tx, d: d.update(attempt_id="other")),
+        )
+        for i, (error, mutate) in enumerate(cases):
+            review = deepcopy(self.review)
+            stock, = self.attempts("stock", review)
+            retry, = self.attempts("retry", review)
+            route = next(r for r in retry["handoffs"] if r["channel"] == "checker_findings")
+            sent = next(r for r in retry["records"] if r["file"] == route["sent"][0])
+            decision = next(r for r in stock["records"] if r.get("role") == "delivery_decision")
+            mutate(route, sent, decision)
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, error):
+                load(review)
+        for task, key, value, error in (
+            ("retry", "reported", "9", "reply"), ("retry", "observed", "9", "observation"),
+            ("retry", "evidence", "9", "evidence"), ("retry", "adopted", "9", "adopted"),
+            ("retry", "validity", False, "validity"), ("receipt", "evidence", "null", "evidence"),
+        ):
+            review = deepcopy(self.review)
+            node, = self.attempts(task, review)
+            node["rules"][0]["left"][key] = value
+            with self.subTest(task=task, key=key), self.assertRaisesRegex(ValueError, "operand " + error):
+                load(review)
+        review = deepcopy(self.review)
+        retry, = self.attempts("retry", review)
+        retry["records"].reverse()
+        retry["handoffs"].reverse()
+        reordered = load(review)
+        self.assertEqual(reordered.scope(retry["id"])["scope"]["findings_here"], ["DIFFERENT"])
 
     def test_source_error_survives_agreement(self):
         run, = self.attempts("stock")

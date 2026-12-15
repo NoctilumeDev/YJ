@@ -84,9 +84,12 @@ def server(snapshot: Snapshot, lang: str):
 
     @app.tool(title=say("查阅卷宗", "Inspect dossier"), annotations=readonly, structured_output=False,
               description=say("从 project 开始。列出直接子节点、本节点的检查、原判和选定组件的原件引用。"
-                              "用 id 逐级查询，按 next_offset 翻页。没有记录时保留未知。",
+                              "用 id 逐级查询，按 next_offset 翻页。side 区分收发端。absent 是原文中未找到的位置，"
+                              "long_fields 里的值要读原文。没有记录时保留未知。",
                               "Start at project. List direct children, local checks, original verdicts and references "
-                              "for the component. Use exact node IDs and next_offset. Missing records remain unknown."))
+                              "for the component. Use exact node IDs and next_offset. Check side for each endpoint. "
+                              "absent lists paths missing from saved text. Read long_fields in the original. "
+                              "Missing records remain unknown."))
     def inspect_scope(node: str = "project", component: str = "dossier", offset: int = 0) -> str:
         return respond(snapshot.scope, node, component, offset)
 

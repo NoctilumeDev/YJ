@@ -117,6 +117,25 @@ class SavedDossier(unittest.TestCase):
             with self.subTest(i=i), self.assertRaises(ValueError):
                 self.load(page.render_snapshot(review, previews, "zh"))
 
+    def test_distinguish_absence_long_text_and_null_even_in_older_snapshots(self):
+        ref = self.review["nodes"][-1]["records"][0]
+        ref.update(field="/text", pointer="/unknown")
+        view = self.load(page.render(self.root, self.review, "zh"))
+        item, = view.scope(self.ref["node"])["entries"]["items"]
+        self.assertEqual(item["data"]["absent"], ["/unknown"])
+        self.assertEqual(item["data"]["long_fields"], ["/text"])
+        self.assertIn("/a~1b~0", item["data"]["field_pointers"])
+        self.assertEqual(view.record(**self.ref, pointer="/a~1b~0/6")["text"]["items"], "null")
+        self.assertEqual(view.record(**self.ref, pointer="/text")["text"]["total"], CHUNK + 2)
+        for key in ("absent", "long_fields"):
+            previews = deepcopy(view.previews)
+            previews["f"][key] = ["/a~1b~0/6"]
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "preview location"):
+                self.load(page.render_snapshot(view.review, previews, "zh"))
+            previews["f"].pop(key)
+            legacy = self.load(page.render_snapshot(view.review, previews, "zh"))
+            self.assertEqual(legacy.previews["f"][key], view.previews["f"][key])
+
     def test_scope_stays_local_and_retains_empty_components(self):
         report = self.review
         report["nodes"][0]["notes"] = [{"code": str(i)} for i in range(PAGE_SIZE)]

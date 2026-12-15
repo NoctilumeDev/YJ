@@ -55,6 +55,27 @@ async def probe(path, output, language):
         reply = json.loads(await call("read_record", lookup))
         orders = json.loads(reply["text"]["items"])
         require(orders == [["A-410", 1], ["A-410", 2]], "order records")
+        require(run["decisions_here"][0]["attempt_id"] == run["run_id"], "same attempt")
+        missing = await find("task/receipt", "child", lambda r: r["kind"] == "attempt")
+        observed = await find(missing["id"], "record", lambda r: r["name"] == "observations.json")
+        valid = "/retry/fact_validity/notifications"
+        require(valid in observed["field_pointers"], "validity pointer")
+        value = await call("read_record", dict(node=missing["id"], file_id=observed["file_id"],
+                           sha256=observed["sha256"], pointer=valid, snapshot_sha256=pin))
+        require(json.loads(value)["text"]["items"] == "false", "invalid observation")
+        await find(missing["id"], "record", lambda r: r["name"].startswith("acceptance/evidence/")
+                   and "/facts/notifications" in r.get("absent", []))
+        retry = await find("task/retry", "child", lambda r: r["kind"] == "attempt")
+        ends = []
+        for side, expected in (("sent", "2"), ("received", "1")):
+            endpoint = await find(retry["id"], "record", lambda r: r.get("channel") == "checker_findings"
+                                  and r["side"] == side)
+            ends.append((endpoint["plan_sha256"], endpoint["transfer_id"]))
+            pointer = "/data/payload/message/data/facts/notifications"
+            value = await call("read_record", dict(node=retry["id"], file_id=endpoint["file_id"],
+                               sha256=endpoint["sha256"], pointer=pointer, snapshot_sha256=pin))
+            require(json.loads(value)["text"]["items"] == expected, side)
+        require(ends[0] == ends[1], "same handoff")
         probes = [
             ("inspect_scope", {"node_id": "missing"}), ("inspect_scope", {"offset": True}),
             ("inspect_scope", {"offset": "1"}), ("open_dossier", {"path": "../other"}),

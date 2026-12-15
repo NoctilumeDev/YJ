@@ -42,14 +42,17 @@ def rows(value):
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
+def valid_pointer(pointer):
+    return (isinstance(pointer, str) and (not pointer or pointer.startswith("/"))
+            and not re.search(r"~(?:[^01]|$)", pointer))
+
+
 def field(value, pointer):
     """Resolve an RFC 6901 pointer without coalescing null, false, 0 or absence."""
-    if not isinstance(pointer, str) or re.search(r"~(?:[^01]|$)", pointer):
+    if not valid_pointer(pointer):
         return NO_VALUE
     if not pointer:
         return value
-    if not pointer.startswith("/"):
-        return NO_VALUE
     for token in pointer[1:].split("/"):
         key = token.replace("~1", "/").replace("~0", "~")
         if isinstance(value, dict) and key in value:
@@ -308,6 +311,7 @@ def _compare_side(declared, actual, captured):
                    and show(actual["value"]) == show(retained_value))
     return dict(check_id=cid, path=path, reported=show(raw), observed=show(observed),
                 validity=valid if type(valid) is bool else None,
+                validity_pointer="/" + cid + "/fact_validity/" + path.split("/")[2],
                 evidence=show(retained_value), adopted=show(actual["value"]) if reported else None,
                 binding="linked" if matches else "unverified" if reported else "unresolved")
 

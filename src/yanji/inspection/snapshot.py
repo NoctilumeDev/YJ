@@ -11,6 +11,7 @@ from ..artifacts import checked_path
 from . import page, trace
 from .bindings import NO_VALUE, digest, field, show
 from .catalog import catalogue
+from .snapshot_links import check_links
 
 START = b'<script id="payload" type="application/json">'
 MAX_PAGE = 32 << 20
@@ -95,6 +96,10 @@ def _previews(review, saved):
                     raise ValueError("preview field")
         elif "text" in item:
             raise ValueError("unexpected preview")
+        # Older HTML had no diagnostics. Only return what the saved text itself supports.
+        for key in ("absent", "long_fields"):
+            if key in item and item[key] != current.get(key):
+                raise ValueError("preview location")
     return result
 
 
@@ -118,38 +123,70 @@ class Snapshot:
             raise ValueError("project")
         self.nodes = _check_tree(self.review)
         self.previews = _previews(self.review, data["previews"])
+        check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()))
         self.components = {c["id"]: c for c in self.review["components"]}
+        self.children = {key: [] for key in self.nodes}
+        for node in self.nodes.values():
+            if node["parent"] is not None:
+                self.children[node["parent"]].append(node)
 
     def _summary(self, node):
         keys = ("id", "parent", "label", "kind", "task_id", "run_id", "goal", "source_verdict",
-                "received_verdict", "contract_sha256", "candidate_sha256", "execution_status")
+                "received_verdict", "contract_sha256", "candidate_sha256", "execution_status",
+                "attempt_id", "published", "coverage", "object_id", "module")
         return {**{k: node[k] for k in keys if k in node},
                 "findings_here": [v["code"] for v in node["findings"]],
                 "notes_here": [v["code"] for v in node["notes"]],
-                "decisions_here": [dict(file_id=r["file"], decision=r["decision"])
+                "decisions_here": [dict(file_id=r["file"], decision=r["decision"], attempt_id=r["attempt_id"],
+                                        preview=self.previews[r["file"]]["state"])
                                    for r in node["records"] if "decision" in r]}
+
+    def _record_summary(self, r, component):
+        fid = r["file"]
+        preview = self.previews[fid]
+        row = dict(file_id=fid, name=r["name"], role=r["roles"].get(component),
+                   pointer=r.get("pointer") or r.get("field"), check_id=r.get("check_id"),
+                   sha256=self.review["files"][fid]["sha256"], preview=preview["state"])
+        for key in ("origin", "matched", "attempt_id", "channel", "source", "side", "transfer_id",
+                    "plan_sha256", "case_id", "call_id", "delivery_id"):
+            if r.get(key) is not None:
+                row[key] = r[key]
+        for key in ("absent", "long_fields", "arrays", "more_arrays"):
+            if key in preview:
+                row[key] = preview[key]
+        if "fields" in preview:
+            row["field_pointers"] = list(preview["fields"])
+        return row
 
     def scope(self, node="project", component="dossier", offset=0):
         """List direct children and node-local evidence. Never default to the last run."""
         current = self.nodes[node]
         topic = self.components[component]
-        children = [self._summary(n) for n in self.nodes.values() if n["parent"] == node]
-        records = []
-        for r in current["records"]:
-            if component != "dossier" and component not in r["roles"]:
+        children = self.children[node]
+        records = [r for r in current["records"] if component == "dossier" or component in r["roles"]]
+        # Keep one cursor. Only materialize summaries on the requested page.
+        groups = (("child", children), ("check", current["checks"]), ("rule", current["rules"]),
+                  ("finding", current["findings"]), ("note", current["notes"]), ("record", records))
+        total = sum(len(rows) for _, rows in groups)
+        window = _portion(range(total), offset)
+        page_rows = []
+        start = 0
+        for kind, rows in groups:
+            lo = max(offset - start, 0)
+            hi = min(len(rows), offset + PAGE_SIZE - start)
+            start += len(rows)
+            if lo >= hi:
                 continue
-            fid = r["file"]
-            records.append(dict(file_id=fid, name=r["name"], role=r["roles"].get(component),
-                                pointer=r.get("pointer"), check_id=r.get("check_id"),
-                                sha256=self.review["files"][fid]["sha256"], preview=self.previews[fid]["state"]))
-        # A single cursor covers every row, with a type on each row to prevent implicit joins.
-        entries = []
-        for kind, rows in (("child", children), ("check", current["checks"]), ("rule", current["rules"]),
-                           ("finding", current["findings"]), ("note", current["notes"]), ("record", records)):
-            entries.extend(dict(kind=kind, data=row) for row in rows)
+            for row in rows[lo:hi]:
+                if kind == "child":
+                    row = self._summary(row)
+                elif kind == "record":
+                    row = self._record_summary(row, component)
+                page_rows.append(dict(kind=kind, data=row))
+        window["items"] = page_rows
         return dict(scope=self._summary(current), component=component, question=topic["question"],
                     components=list(self.components), record_count_here=len(records), limits=self.review["limits"],
-                    entries=_portion(entries, offset))
+                    entries=window)
 
     def record(self, node, file_id, sha256, pointer="", offset=0, snapshot_sha256=""):
         """Return whole text segments. A JSON token stays a string, including a JSON null."""
