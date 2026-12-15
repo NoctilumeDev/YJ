@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);
 button,input,textarea,a{font:inherit;color:inherit}
 button,a{touch-action:manipulation}
 button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
-  background:none;border:0;padding:0;text-align:left;border-radius:6px;transition:background .1s}
+  background:none;border:0;padding:0;text-align:left;border-radius:6px}
 button:disabled{opacity:.3;cursor:default}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
   outline:2px solid var(--focus);outline-offset:2px;position:relative;z-index:2}
@@ -738,6 +738,7 @@ dialog.catalogue{width:min(760px,calc(100vw - 26px));height:min(704px,calc(100dv
   .with-original .reading .subtle{white-space:normal}
 }
 .field-path,.field-value{font-size:13px;justify-self:start;min-width:0;max-width:100%;padding:2px 5px}
+.field-actions{display:flex;gap:4px;min-width:0;align-items:center;justify-content:space-between}
 .field-value{align-items:baseline;gap:4px}
 .field-value svg{color:var(--faint)}
 .field-path code{font-size:13px;color:var(--dim)}
@@ -780,7 +781,8 @@ dialog.catalogue{width:min(760px,calc(100vw - 26px));height:min(704px,calc(100dv
   .reading{gap:6px}
   .run-result .reading .subtle{font-size:13px}
   .compared-row{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:2px}
-  .field-path{grid-row:1;grid-column:1/-1;padding-left:0}
+  .field-actions{grid-row:1;grid-column:1/-1}
+  .field-path{padding-left:0}
   .field-path code{color:var(--muted);font-size:12px}
 }
 @container reading (max-width:480px){

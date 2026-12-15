@@ -59,8 +59,8 @@ def validate(bindings):
         if "row_key" in item and (not item["row_key"] or not valid_pointer(item["row_key"])
                                   or "\0" in item["row_key"]):
             raise ValueError("row_key must point to an ID in each array item")
-        if item["compare"] not in ("exact", "multiset"):
-            raise ValueError("Use exact or multiset for a raw binding")
+        if item["compare"] not in ("exact", "multiset", "array_length"):
+            raise ValueError("Use exact, multiset or array_length for a raw binding")
 
 
 def _token(value):
@@ -82,7 +82,14 @@ def compare(item, source, fact):
         return "missing_field", pointer
     if fact is ABSENT:
         return "missing_fact", pointer
-    if item["compare"] == "multiset":
+    if item["compare"] == "array_length":
+        # The contract selects the array. Count every entry, including repeats and nulls.
+        if not isinstance(value, list):
+            return "expected_array", pointer
+        if type(fact) is not int or fact < 0:
+            return "expected_count", pointer
+        equal = len(value) == fact
+    elif item["compare"] == "multiset":
         if not isinstance(value, list) or not isinstance(fact, list):
             return "expected_arrays", pointer
         equal = Counter(map(_token, value)) == Counter(map(_token, fact))
@@ -118,8 +125,13 @@ def assess(directory: Path, bindings, evidence, reply):
                 status, pointer = compare(item, sources[name], reply["facts"].get(fact, ABSENT))
             except (OSError, ValueError, TypeError, RecursionError, VeriTrailError):
                 status = "unreadable"
-        results.append(dict(fact=fact, file=name, pointer=pointer, compare=item["compare"],
-                            sha256=files.get(name), status=status))
+        record = dict(fact=fact, file=name, pointer=pointer, compare=item["compare"],
+                      sha256=files.get(name), status=status)
+        if item["compare"] == "array_length" and pointer is not None:
+            rows = field(sources[name], pointer)
+            if isinstance(rows, list):
+                record["source_length"] = len(rows)
+        results.append(record)
         if status != "match" and fact in validity:
             validity[fact] = False
     complete = reply["execution_complete"] and all(r["status"] == "match" for r in results)

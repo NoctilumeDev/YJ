@@ -54,8 +54,11 @@ def prepare(root, lang="zh"):
     return Product(root / pair("订单演示", "Order demo")[lang])
 
 
-def register(product, root, task, topic, mode, lang="zh"):
+def register(product, root, task, topic, mode, lang="zh", *, bind_rows=False):
     data = profile(root, topic, mode, lang)
+    if bind_rows:
+        data["contract"]["checks"][0]["adapter"]["raw_bindings"] = [
+            dict(fact=topic, file="readback.json", pointer="/" + topic, compare="array_length")]
     draft = compile_draft(data, data["contract"]["goal"], task, {}, lang)
     op = root / "operator" / task
     op.mkdir(parents=True)
@@ -69,7 +72,7 @@ def register(product, root, task, topic, mode, lang="zh"):
     return op
 
 
-def example(root, lang="zh"):
+def example(root, lang="zh", *, bind_rows=False):
     product = prepare(root, lang)
     journal = root / "handoffs"
     note = root / "operator/checker-note.json"
@@ -87,7 +90,7 @@ def example(root, lang="zh"):
                               ("planned", "orders", "planned")):
         selected[task] = (pair("库存服务", "Inventory") if topic == "orders" else
                           pair("订单消息", "Notifications"))[lang]
-        op = register(product, root, task, topic, mode, lang)
+        op = register(product, root, task, topic, mode, lang, bind_rows=bind_rows)
         if mode != "planned":
             outcome = product.verify(task, channels=journal)
             pins.append(outcome["channel_capture"]["plan_sha256"])
@@ -115,8 +118,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--lang", choices=["zh", "en"], default="zh")
+    parser.add_argument("--bind-rows", action="store_true", help="Compare the reported count with the saved array length")
+    parser.add_argument("--portable", action="store_true", help="Keep copies of the originals with the page")
     args = parser.parse_args()
     path = args.output.resolve()
-    build_dossier(output=path / "guide", web=True, **example(path, args.lang))
+    build_dossier(output=path / "guide", web=True, portable=args.portable,
+                  **example(path, args.lang, bind_rows=args.bind_rows))
     print(path / "guide/index.html")
     print(path / "guide/review.json")

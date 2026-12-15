@@ -234,6 +234,10 @@ def _sources(node, previews, files):
                 actual = compare(spec, value, facts.get(spec["fact"], NO_VALUE))
                 if actual != (row["status"], row["pointer"]):
                     raise ValueError("Source field differs from the saved host check")
+                if "source_length" in row:
+                    items = field(value, row["pointer"])
+                    if not isinstance(items, list) or len(items) != row["source_length"]:
+                        raise ValueError("Source length differs from the saved array")
 
 
 def check_links(nodes, previews, files, pins):

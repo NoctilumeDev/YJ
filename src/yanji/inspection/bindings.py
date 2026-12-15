@@ -319,13 +319,20 @@ def source_rows(bindings, observation, cid, file_digest):
         linked = (all(row.get(k) == item[k] for k in ("fact", "file", "compare"))
                   and isinstance(status, str) and status in {
                       "match", "different", "missing_file", "missing_row", "duplicate_row", "invalid_rows",
-                      "missing_field", "missing_fact", "expected_arrays", "unreadable"}
+                      "missing_field", "missing_fact", "expected_arrays", "expected_array", "expected_count", "unreadable"}
                   and (pointer is None or valid_pointer(pointer))
                   and (status == "missing_file" or
                        (digest(row.get("sha256")) and row["sha256"] == file_digest(name))))
-        result.append(dict(fact=item["fact"], file=name, compare=item["compare"],
-                           status=status if linked else "unverified", pointer=pointer if linked else None,
-                           host_pointer=f"/{cid}/raw_checks/{i}" if linked else None))
+        count = row.get("source_length")
+        counted = item["compare"] == "array_length" and type(count) is int and count >= 0
+        if item["compare"] == "array_length" and status in ("match", "different", "expected_count"):
+            linked = linked and counted and pointer is not None
+        source = dict(fact=item["fact"], file=name, compare=item["compare"],
+                      status=status if linked else "unverified", pointer=pointer if linked else None,
+                      host_pointer=f"/{cid}/raw_checks/{i}" if linked else None)
+        if linked and counted and status in ("match", "different", "expected_count", "missing_fact"):
+            source["source_length"] = count
+        result.append(source)
     return result
 
 

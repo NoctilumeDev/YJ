@@ -27,14 +27,20 @@ def require(value, where):
         raise ValueError(str(where))
 
 
-def audit(root):
+def audit(root, *, bind_rows=False):
     root = root.resolve(strict=True)
     guide = root / "guide"
     index = load(guide / "review.json")
+    portable = (guide / "originals").is_dir()
+    expected = dict(EXPECTED)
+    if bind_rows:
+        # Same database and replies. The host declines to pass those two counts to M.
+        expected[("stock", "0001")] = (2, 1, 1, True, None, "PENDING", "hold")
+        expected[("retry", "0001")] = (2, 2, 1, True, None, "PENDING", None)
     files = {}
     for fid, ref in index["files"].items():
         path = (guide / ref["path"]).resolve(strict=True)
-        require(path.is_relative_to(root), ("outside sample", fid))
+        require(path.is_relative_to(guide if portable else root), ("outside sample", fid))
         require(sha256(path.read_bytes()).hexdigest() == ref["sha256"], ("digest", fid))
         files[fid] = path
     nodes = {n["id"]: n for n in index["nodes"]}
@@ -59,8 +65,16 @@ def audit(root):
         def original(name):
             ref, = [r for r in node["records"] if r["name"] == name]
             path = files[ref["file"]]
-            if name != "decision.json":
-                require(path.relative_to(root).parts[1:] == (task, "attempts", run, *name.split("/")), name)
+            if name == "decision.json":
+                source = root / "operator" / task / name
+            else:
+                source = root / index["project"] / task / "attempts" / run / name
+            require(source.resolve().is_relative_to(root), name)
+            if portable:
+                require(path.is_relative_to(guide / "originals") and path.name == source.name, name)
+                require(source.read_bytes() == path.read_bytes(), ("wrong copy", key, name))
+            else:
+                require(path == source, name)
             return path
 
         name = "orders" if task == "stock" else "notifications"
@@ -84,7 +98,20 @@ def audit(root):
                     and record["run_id"] == run and record["data"]["check_id"] == "retry", key)
             values.append(record["data"]["payload"]["message"]["data"]["facts"][name])
         reply = load(original("checks/retry/response.json"))["data"]
-        require(reply["facts"][name] == values[1], ("receipt", key))
+        require(type(reply["facts"][name]) is int and reply["facts"][name] == values[1], ("receipt", key))
+        measured = load(original("observations.json"))["retry"]
+        requested = spec["checks"][0]["adapter"].get("raw_bindings")
+        if bind_rows:
+            require(requested == [dict(fact=name, file="readback.json", pointer="/" + name,
+                                       compare="array_length")], ("count contract", key))
+            source, = measured["raw_checks"]
+            same_count = len(tables[name]) == values[1]
+            require(source["status"] == ("match" if same_count else "different"), key)
+            require(type(source["source_length"]) is int and source["source_length"] == len(tables[name]), key)
+            require(source["sha256"] == sha256(original("checks/retry/readback.json").read_bytes()).hexdigest(), key)
+            require(measured["fact_validity"][name] is (same_count and reply["fact_validity"][name]), key)
+        else:
+            require(requested is None and "raw_checks" not in measured, ("unexpected comparison", key))
         m = load(original("acceptance/acceptance-report.json"))
         row, = [r for r in m["rule_results"] if r["id"] == "obligation-" + rule["id"]]
         picked = row["left"].get("value") if row["left"]["resolved"] else None
@@ -100,7 +127,7 @@ def audit(root):
             choice = decision["decision"]
             require(choice == one["decision"], key)
         actual = (len(tables[name]), *values, reply["fact_validity"][name], picked, m["verdict"], choice)
-        require(all(type(x) is type(y) and x == y for x, y in zip(actual, EXPECTED[key], strict=True)), (key, actual))
+        require(all(type(x) is type(y) and x == y for x, y in zip(actual, expected[key], strict=True)), (key, actual))
         results.append(dict(task=task, run=run, field=name, db=actual[0], sent=actual[1], received=actual[2],
                             valid=actual[3], adopted=picked, verdict=m["verdict"], decision=choice))
     require(seen == set(EXPECTED), "missing run")
@@ -110,4 +137,6 @@ def audit(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    print(json.dumps(audit(parser.parse_args().root), indent=2))
+    parser.add_argument("--bind-rows", action="store_true", help="Expect a contract with a row count check")
+    args = parser.parse_args()
+    print(json.dumps(audit(args.root, bind_rows=args.bind_rows), indent=2))

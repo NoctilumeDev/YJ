@@ -16,7 +16,7 @@ def require(ok, label):
         raise ValueError(label)
 
 
-async def probe(path, output, language):
+async def probe(path, output, language, *, bind_rows=False):
     data = path.read_bytes()
     pin = sha256(data).hexdigest()
     params = StdioServerParameters(command=sys.executable, args=[
@@ -48,13 +48,26 @@ async def probe(path, output, language):
             return item
 
         run = await find("task/stock", "child", lambda r: r["kind"] == "attempt")
-        require(run["source_verdict"] == "PASS" and run["decisions_here"][0]["decision"] == "hold", "decision")
+        verdict = "PENDING" if bind_rows else "PASS"
+        require(run["source_verdict"] == verdict and run["decisions_here"][0]["decision"] == "hold", "decision")
         record = await find(run["id"], "record", lambda r: r["name"].endswith("/readback.json"))
         lookup = dict(node=run["id"], file_id=record["file_id"], sha256=record["sha256"],
                       pointer="/orders", snapshot_sha256=pin)
         reply = json.loads(await call("read_record", lookup))
         orders = json.loads(reply["text"]["items"])
         require(orders == [["A-410", 1], ["A-410", 2]], "order records")
+        review = sha256(path.with_name("review.json").read_bytes()).hexdigest()
+        citation = dict(node=run["id"], rule_id="one-orders", review_sha256=review, snapshot_sha256=pin)
+        item, = json.loads(await call("inspect_scope", citation))["attempts"]["items"]
+        require((item["node"], item["verdict"], item["left"]["reported"]) == (run["id"], verdict, "1"), "one order")
+        original = item["left"]["original"]
+        if bind_rows:
+            require(item["left"]["adopted"] is None and item["status"] == "NOT_EVALUATED", "excluded count")
+            require(original["source_length"] == 2 and original["status"] == "different"
+                    and json.loads(original["fact_json"]) == orders, "two rows")
+            require(all(original["record"][k] == lookup[k] for k in ("file_id", "pointer", "sha256")), "link")
+        else:
+            require(item["left"]["adopted"] == "1" and original is None, "no declared comparison")
         require(run["decisions_here"][0]["attempt_id"] == run["run_id"], "same attempt")
         missing = await find("task/receipt", "child", lambda r: r["kind"] == "attempt")
         observed = await find(missing["id"], "record", lambda r: r["name"] == "observations.json")
@@ -82,6 +95,8 @@ async def probe(path, output, language):
             ("trace_checker", {"version": "0000"}), ("read_record", dict(lookup, pointer="/absent")),
             ("read_record", dict(lookup, node="task/retry")), ("read_record", dict(lookup, sha256="0" * 64)),
             ("read_record", dict(lookup, snapshot_sha256="e" * 64)),
+            ("inspect_scope", dict(citation, review_sha256="e" * 64)),
+            ("inspect_scope", dict(citation, snapshot_sha256="e" * 64)),
         ]
         for name, args in probes:
             require((await client.call_tool(name, args)).is_error, (name, args))
@@ -102,8 +117,10 @@ def main():
     parser.add_argument("demo", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--lang", default="zh", choices=["en", "zh"])
+    parser.add_argument("--bind-rows", action="store_true", help="Read the row count version of the example")
     args = parser.parse_args()
-    result = asyncio.run(probe(args.demo.resolve() / "guide/index.html", args.output, args.lang))
+    result = asyncio.run(probe(args.demo.resolve() / "guide/index.html", args.output, args.lang,
+                               bind_rows=args.bind_rows))
     print(json.dumps(result))
 
 

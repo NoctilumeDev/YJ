@@ -1,5 +1,6 @@
 """Controls for the host's independent comparison with a declared JSON attachment."""
 from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -44,6 +45,27 @@ class SourceChecks(unittest.TestCase):
                                       ('{"a":1,"b":0}', {"b": 0, "a": 1}, "match")):
             result = self.assess('{"a/b":{"~":' + token + '}}', claim, binding=scalar)
             self.assertEqual(result["raw_checks"][0]["status"], outcome)
+
+    def test_array_length_requires_an_explicit_count_and_preserves_repeats(self):
+        binding = dict(fact="answer", file="rows.json", pointer="/rows", compare="array_length")
+        for rows, count, status in (
+            ('["x","x"]', 1, "different"), ('["x","x"]', 2, "match"), ("[null]", 1, "match"),
+            ("[]", 0, "match"), ("null", 0, "expected_array"), ("{}", 0, "expected_array"),
+            ('"x"', 1, "expected_array"), ("[0]", True, "expected_count"),
+            ("[]", False, "expected_count"), ("[0]", "1", "expected_count"),
+            ("[0]", 1.0, "expected_count"), ("[]", -1, "expected_count"),
+        ):
+            with self.subTest(rows=rows, count=count):
+                result = self.assess('{"rows":' + rows + '}', count, binding=binding)
+                self.assertEqual(result["raw_checks"][0]["status"], status)
+                parsed = json.loads(rows)
+                if isinstance(parsed, list):
+                    self.assertEqual(result["raw_checks"][0]["source_length"], len(parsed))
+                else:
+                    self.assertNotIn("source_length", result["raw_checks"][0])
+                self.assertEqual(result["fact_validity"]["answer"], status == "match")
+                self.assertEqual(result["execution_complete"], status == "match")
+        self.assertEqual(self.assess("{}", 0, binding=binding)["raw_checks"][0]["status"], "missing_field")
 
     def test_invalid_ambiguous_and_missing_are_not_empty(self):
         row = '{"key":"answer","results":[]}'

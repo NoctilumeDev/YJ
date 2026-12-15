@@ -85,7 +85,8 @@ interface ToolCheck extends ToolIdentity {
   reply?: string;
   evidence?: string;
   raw: {file: string; status: string}[];
-  raw_checks?: {fact:string; file:string; pointer:string|null; compare:string; status:string; host_pointer:string|null}[];
+  raw_checks?: {fact:string; file:string; pointer:string|null; compare:string; status:string;
+                host_pointer:string|null; source_length?:number}[];
   evidence_rules?: Admission[];
   provenance: Record<string,string|null>;
 }

@@ -36,7 +36,11 @@ function sourceFor(n:ScopeNode,c:ToolCheck|undefined,path:string) {
   const value=fields && pointer!==null && Object.hasOwn(fields,pointer)?fields[pointer]:null;
   return {binding,rec,value};
 }
-function sourceState(status:string) {
+function sourceState(status:string,method:string) {
+  if(method==="array_length"){
+    if(status==="match")return t("条数与回复一致","Count matches reply");
+    if(status==="different")return t("条数与回复不同","Count differs from reply");
+  }
   return ({
     match:t("原件与回复一致","Original matches reply"),
     different:t("原件与回复不同","Original differs from reply"),
@@ -46,6 +50,8 @@ function sourceState(status:string) {
     missing_fact:t("回复缺少该值","Reply value missing"),
     duplicate_row:t("编号重复，无法确定是哪一条","Duplicate ID, row ambiguous"),
     expected_arrays:t("需要两个列表才能核对","Expected two arrays"),
+    expected_array:t("原件字段应为列表","Expected an array in the original"),
+    expected_count:t("回复应为非负整数","Expected a nonnegative integer in the reply"),
     invalid_rows:t("原件中应有记录列表","Expected an array of records"),
     unreadable:t("无法读取指定原件","Original unreadable")
   } as Dictionary)[status] || t("原件对应关系待核实","Original link unverified");
@@ -313,25 +319,28 @@ function comparedFields(n: ScopeNode,c: ToolCheck) {
     if(raw) {
       const {binding,rec,value}=raw;
       const host=findOwned(n,"observations.json");
-      const label=sourceState(binding.status);
+      const label=sourceState(binding.status,binding.compare);
       const warning=binding.status==="match"?"subtle":"warning";
       const reason=binding.host_pointer && host?
         btn(label,"source-status "+warning,()=>preview(n,host,binding.host_pointer!),label,icon("arrow-up-right",12)):
         span(warning,label);
-      const how=binding.compare==="multiset"?t("忽略列表顺序，保留重复项","Order ignored, duplicates counted"):
+      const how=binding.compare==="array_length"?t("按行计数，重复行也计入","Count every row, including duplicates"):
+        binding.compare==="multiset"?t("忽略列表顺序，保留重复项","Order ignored, duplicates counted"):
         t("逐值核对","Exact comparison");
       const tools=div("source-line",ref,span("source-method",how),span("stretch"),reason,
         tool("copy",t("复制本项引用","Copy rule reference"),()=>copy(ruleCitation(n,rule,op,c))));
       const v=value??(rec&&binding.pointer!==null?t("查原件","Open original"):unknown());
+      const size=binding.source_length===undefined?fieldCount(value):" · "+count(binding.source_length,"行","row");
       row.append(tools,div("reading",span("subtle",(path.split("/").length>3?t("原件整项","Original fact"):
-        t("原件","Original"))+fieldCount(value)),
+        t("原件","Original"))+size),
         rec?btn(binding.file+" · "+(binding.pointer??""),"field-value",()=>preview(n,rec,binding.pointer??""),
           code(v),icon("arrow-up-right",12)):code(v)));
     }
     row.append(div("reading",span("subtle",(c.adapter==="command"?
       t("检查器回复","Reply file"):t("观察值","Observed"))+(raw?fieldCount(left):"")),sent),
       div("reading",span("subtle",t("验迹采用","Used by M")+(raw?fieldCount(op.adopted):"")),adopted));
-    if(!raw)row.append(ref);
+    if(!raw)row.append(div("field-actions",ref,tool("copy",t("复制本项引用","Copy rule reference"),
+      ()=>copy(ruleCitation(n,rule,op,c)))));
     // A response file and a handoff record have different authors. Show
     // both endpoints when investigating findings, without inferring a verdict.
     const endpoints=endpointRecords(n,c.check_id);
@@ -403,6 +412,9 @@ function checkerMeta(n: ScopeNode,c: ToolCheck) {
   if(n.checks.length>1) intro.append(el("h2","",c.check_id));
   const fields=comparedFields(n,c);
   if(fields.childElementCount)intro.append(fields);
+  if(n.kind==="attempt" && c.adapter==="command" && !c.raw_checks?.length && c.raw.length && fields.childElementCount)
+    intro.append(hint(t("这轮没有指定自动核对的原件字段。可用下方原件复查回复。",
+      "No original field was selected for automatic comparison. Check the reply against the records below.")));
   if(sources.childElementCount)intro.append(sources);
   if(files.childElementCount)intro.append(files);
   if(c.raw.length===0&&n.kind==="attempt") intro.append(hint(t("未见单列的原始附件。","No separately listed attachments.")));
