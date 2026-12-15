@@ -667,7 +667,10 @@ function decisionName(key = "") {
 function decisionSummary(n) {
     const opts = decisions(n);
     const deliveries = childNodesOf(n.parent).filter(d => d.kind === "delivery" && d.attempt_id === n.run_id
-        && d.contract_sha256 === n.contract_sha256 && d.candidate_sha256 === n.candidate_sha256);
+        && n.contract_sha256 && d.contract_sha256 === n.contract_sha256 && n.candidate_sha256
+        && (d.candidate_sha256 === n.candidate_sha256 ||
+            (d.status === "BLOCKED" && d.published === false && !d.candidate_sha256 &&
+                d.reviewed_candidate_sha256 === n.candidate_sha256)));
     const card = div("formal");
     const section = div("decision", span("subtle", t("交付决定", "Decision")));
     if (!opts.length)
@@ -685,6 +688,8 @@ function decisionSummary(n) {
     return card;
 }
 function publication(n) {
+    if (n.published === false && n.status === "BLOCKED")
+        return t("请求被拒，未导出", "Request refused, no export");
     return n.published === true ? t("记录为已导出", "Recorded export") : n.published === false ?
         t("记录为未导出", "Recorded no export") : t("导出状态未知", "Export unknown");
 }
@@ -706,7 +711,8 @@ function executive(n) {
     const coords = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), t("本次版本与编号", "Versions and IDs")));
     for (const [label, key] of [[t("操作编号", "Run ID"), "run_id"], [t("对象", "Object"), "object_id"],
         [t("请求时间", "Request time"), "created_at"], [t("合同", "Contract"), "contract_sha256"],
-        [t("候选版本", "Candidate"), "candidate_sha256"], [t("工具", "Tools"), "tools_sha256"]])
+        [t("候选版本", "Candidate"), "candidate_sha256"], [t("导出前复验的版本", "Version checked before export"), "reviewed_candidate_sha256"],
+        [t("工具", "Tools"), "tools_sha256"]])
         if (n[key])
             coords.append(fullValue(label, n[key]));
     section.append(coords);

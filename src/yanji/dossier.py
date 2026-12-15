@@ -186,7 +186,8 @@ def _task(task, directory, output, findings):
                 run = {"kind": kind, "run_id": row[key], "sections": _sections()}
                 run.update({k: row[k] for k in ("source_verdict", "received_verdict", "execution_status",
                             "includes_diagnosis", "action", "process_status", "status", "published",
-                            "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256") if k in row})
+                            "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
+                            "reviewed_candidate_sha256") if k in row})
                 request = row.get("request") or {}
                 if request.get("task_id") == task.name and request.get("attempt_id") == row[key]:
                     run.update({k: request[k] for k in ("contract_sha256", "candidate_sha256", "created_at")

@@ -66,6 +66,33 @@ def _summary(node, saved):
     _expect(node, "Run summary", **{k: row[k] for k in (
         "source_verdict", "received_verdict", "execution_status", "includes_diagnosis",
         "attempt_id", "action", "process_status", "status", "published", "readback") if k in row})
+    if node["kind"] == "delivery":
+        _expect(node, "Export", **{k: row.get(k, NO_VALUE) for k in (
+            "contract_sha256", "candidate_sha256", "reviewed_candidate_sha256")})
+
+
+def _refusal(node, saved, nodes):
+    if "reviewed_candidate_sha256" not in node:
+        return
+    version = node["reviewed_candidate_sha256"]
+    attempt = nodes.get("attempt/" + node["task_id"] + "/" + node["attempt_id"])
+    if (node["kind"] != "delivery" or node["status"] != "BLOCKED" or node["published"] is not False
+            or not attempt or version != attempt["candidate_sha256"]
+            or node["contract_sha256"] != attempt["contract_sha256"]):
+        raise ValueError("Refused export reference")
+    for name in ("request.json", "received.json", "outcome.json"):
+        if saved.available(name):
+            record = saved.read(name)
+            _expect(record, "Refused export", task_id=node["task_id"], delivery_id=node["run_id"],
+                    attempt_id=node["attempt_id"], contract_sha256=node["contract_sha256"])
+            if name == "received.json":
+                _expect(record, "Reviewed version", candidate_sha256=version)
+            if name == "outcome.json":
+                _expect(record, "Refused export", published=False, status="BLOCKED")
+    if saved.available("source/acceptance-report.json"):
+        original = saved.read("source/acceptance-report.json")
+        _expect(original, "Pre-export report", acceptance_id=node["run_id"])
+        _expect(obj(original.get("subject")), "Reviewed candidate", version=version, source_ref="sha256:" + version)
 
 
 def _rule(row, item):
@@ -193,5 +220,6 @@ def check_projection(nodes, previews, files):
             continue
         saved.select(node)
         _summary(node, saved)
+        _refusal(node, saved, nodes)
         if node["kind"] in ("task", "attempt"):
             _contract(node, saved)

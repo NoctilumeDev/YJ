@@ -129,6 +129,9 @@ interface ScopeNode {
   attempt_id?: string;
   contract_sha256?: string;
   candidate_sha256?: string;
+  reviewed_candidate_sha256?: string;
+  status?: string;
+  readback?: string;
   tools_sha256?: string;
   source_verdict?: string;
   received_verdict?: string;

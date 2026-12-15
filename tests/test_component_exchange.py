@@ -121,6 +121,10 @@ class ComponentExchangeTests(unittest.TestCase):
         denied = self.product.verify("case")
         self.assertEqual((denied["m_verdict"], denied["delivery_eligible"]), ("PENDING", False))
         self.assertFalse(self.product.status("case")["delivery_eligible"])
+        from yanji.delivery import DeliveryError
+        with self.assertRaises(DeliveryError):
+            self.product.deliver("case", self.root / "refused")
+        self.assertFalse((self.root / "refused").exists())
         (self.workspace / "answer.txt").write_bytes(b"42")
         accepted = self.product.verify("case")
         self.assertEqual((accepted["m_verdict"], accepted["delivery_eligible"]), ("PASS", True))
@@ -133,6 +137,12 @@ class ComponentExchangeTests(unittest.TestCase):
         self.assertIsNone(item["left"]["original"])
         rows = s.scope("task/case", rule_id="value", snapshot_sha256=s.sha256)["attempts"]["items"]
         self.assertEqual([r["verdict"] for r in rows], ["PENDING", "PASS"])
+        blocked, = (n for n in s.nodes.values() if n["kind"] == "delivery")
+        self.assertEqual((blocked["status"], blocked["published"], blocked["candidate_sha256"]),
+                         ("BLOCKED", False, None))
+        self.assertEqual(blocked["attempt_id"], s.nodes[rows[0]["node"]]["run_id"])
+        self.assertEqual(blocked["reviewed_candidate_sha256"], rows[0]["candidate_sha256"])
+        self.assertNotEqual(blocked["reviewed_candidate_sha256"], rows[1]["candidate_sha256"])
         self.assertEqual([r["left"]["original"]["status"] for r in rows], ["different", "match"])
         self.assertEqual([r["left"]["adopted"] for r in rows], [None, "42"])
         for i, row in enumerate(rows):

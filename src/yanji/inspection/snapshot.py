@@ -147,7 +147,8 @@ class Snapshot:
     def _summary(self, node):
         keys = ("id", "parent", "label", "kind", "task_id", "run_id", "goal", "source_verdict",
                 "received_verdict", "contract_sha256", "candidate_sha256", "execution_status",
-                "attempt_id", "published", "coverage", "object_id", "module")
+                "attempt_id", "published", "reviewed_candidate_sha256", "status", "readback",
+                "coverage", "object_id", "module")
         return {**{k: node[k] for k in keys if k in node},
                 "findings_here": [v["code"] for v in node["findings"]],
                 "notes_here": [v["code"] for v in node["notes"]],

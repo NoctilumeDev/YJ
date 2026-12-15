@@ -161,6 +161,10 @@ class DeliveryReviewTests(unittest.TestCase):
         self.assertEqual(report["readback"], "NOT_PUBLISHED")
         self.assertEqual(report["source_verdict"], "FAIL")
         self.assertEqual(report["issues"], [])
+        self.assertIsNone(report["candidate_sha256"])
+        received = read_json(self.paths["blocked"] / "received.json")
+        self.assertEqual(report["reviewed_candidate_sha256"], received["candidate_sha256"])
+        self.assertNotIn("reviewed_candidate_sha256", self.review("blocked", attempts={}))
 
     def test_missing_folder_or_events(self):
         path = self.paths["one"]
