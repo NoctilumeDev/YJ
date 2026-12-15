@@ -10,7 +10,7 @@
 
 1. **stock 第 1 轮**。点合同里的 `readback.json #/orders`。两条记录用了同一个订单编号，第二列是第几次提交。合同按行数检查。检查器回复 1，验迹没有采用这个数。再看原判 PENDING 和另存的暂缓决定。
 2. **retry 第 1 轮**。点信道。发出端记录 2，收到端记录 1。检查器回复文件和收到端相符。只看回复文件会错过交接差异。
-3. **confirm**。依次打开首次失败、Agent 修改和复验通过。网页、文字卷宗和 `index.json` 的 `event_order` 用同一条任务事件链。目录编号只用来找文件。顺序无法核实时，保留各份记录并标明顺序未知。
+3. 从左下「卷宗目录」或主页点任务名 **confirm**。上方「轮次」只列两次验收，任务页还会显示中间的 Agent 修改。依次打开首次失败、修改和复验通过。网页、文字卷宗和 `index.json` 的 `event_order` 用同一条任务事件链。目录编号只用来找文件。顺序无法核实时，保留各份记录并标明顺序未知。
 
 示例的订单、消息和人工决定都来自本机演示。[用两份合同对照同一个检查器](evidence.md)可以看出哪项约定改变了证据准入。
 
@@ -44,6 +44,11 @@ python -m pip install ".[mcp]"
 python -I -B -X utf8 scripts/smoke_review.py --output flow
 ```
 
-打开 `flow/checked/index.html`。在 `transfer` 中查看两轮。首次 FAIL 后，导出请求被拒，`flow/denied` 不应存在。换上修复程序，第二轮 PASS。检查 `flow/export/artifact`、`flow/export/receipt.json` 和交付页的 MATCH。另一个任务 `planned` 只登记，没有验收。可用[卷宗命令](review.md)重新指定目录检查后来的变化，历史原判保留。
+这条命令生成两种范围的卷宗。英文页面可点右上的「中」切换到中文。
+
+- **查导出结果**。打开 `flow/checked/index.html`，这里只选了 `transfer`。首次 FAIL 后，导出请求被拒，`flow/denied` 不应存在。修复后第二轮 PASS。点第二轮的「记录为已导出」，再点「目标目录读回」中的「程序和收据相符」，查看原值 `MATCH`。可以独立检查 `flow/export/artifact` 和 `flow/export/receipt.json`。
+- **查自动收录**。在 `flow/inbox/current.json` 找到 `edition`，打开 `flow/inbox/editions/<edition>/index.html`。这里还有只登记、未验收的 `planned`。自动收录没有指定导出目录，所以这里的 `DELIVERY_NOT_REQUESTED` 表示未读回目标，和前一份卷宗的范围不同。
+
+要查导出后又发生了什么变化，可用[卷宗命令](review.md)重新指定目录，历史原判保留。
 
 需要更细的复核时，按[错题本](../../casebook/cases/component-review/README.md)跑交接对照，按[持续集成步骤](../../.github/workflows/check.yml)从安装包运行浏览器检查。发现异常时，先保留第一次失败的卷宗，写下应当能分辨的两种情况，再去查最早失去区别的组件。

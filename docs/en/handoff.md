@@ -10,7 +10,7 @@ Download the offline example from [Releases](https://github.com/NoctilumeDev/tes
 
 1. **stock, Run 1**. Open `readback.json #/orders` from the contract. Two rows share an order ID. The second column gives the submission attempt. The contract counts rows. The checker replied 1, and Yanji excluded that count. Find the PENDING verdict and the separate hold decision.
 2. **retry, Run 1**. Open Channels. The sending side recorded 2, the receiving side recorded 1. The checker reply file agrees with the receiving side. Reading that file alone would miss the change.
-3. **confirm**. Follow the failed check, the agent's change and the passing check. The page, text report and `event_order` in `index.json` use the same task events. Folder numbers locate files. When event order cannot be confirmed, the records remain available with the order marked unknown.
+3. Select the task name **confirm** in the lower Dossier tree or on the home page. Runs lists the two checks. The task page also shows the agent's change between them. Follow the failure, change and passing check. The page, text report and `event_order` in `index.json` use the same task events. Folder numbers locate files. When event order cannot be confirmed, the records remain available with the order marked unknown.
 
 The orders, messages and operator decisions come from a local demo. [Compare two contracts using the same checker](evidence.md) to see which requirement changed the evidence admitted.
 
@@ -44,6 +44,11 @@ python -m pip install ".[mcp]"
 python -I -B -X utf8 scripts/smoke_review.py --output flow
 ```
 
-Open `flow/checked/index.html` and inspect both runs of `transfer`. The first run failed. The export was refused and `flow/denied` should be absent. The repaired program passed. Compare `flow/export/artifact`, `flow/export/receipt.json` and MATCH in Delivery. The separate task `planned` was registered without a run. To check for later changes, [select the destination again](review.md). The original verdict stays in the history.
+This command produces two views with different scopes.
+
+- **Check the export** in `flow/checked/index.html`. This page covers only `transfer`. The first run failed. The export was refused and `flow/denied` should be absent. The repaired program passed. On Run 2, open **Recorded export**. Under **Destination check**, click **Files and receipt match** to see the original value `MATCH`. Inspect `flow/export/artifact` and `flow/export/receipt.json` independently.
+- **Check automatic collection**. Find `edition` in `flow/inbox/current.json` and open `flow/inbox/editions/<edition>/index.html`. This view also includes `planned`, a registered task with no runs. The watcher had no selected destination. The resulting `DELIVERY_NOT_REQUESTED` refers to that missing readback.
+
+To check for later changes, [select the destination again](review.md). The original verdict stays in the history.
 
 For deeper checks, run the [casebook exercises](../../casebook/cases/component-review/README.en.md) and the browser steps in [CI](../../.github/workflows/check.yml) against the installed package. Keep the first failing dossier. Write down the two situations that must remain distinguishable, then find the first component where that distinction disappeared.
