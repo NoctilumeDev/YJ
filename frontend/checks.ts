@@ -586,7 +586,7 @@ function executive(n: ScopeNode) {
       meta(t("执行状态","Execution"),n.execution_status),meta(t("对账与索引","Review"),n.findings.length?
         count(n.findings.length,"处待核实","finding"):t("未列出差异","No listed differences")));
   }
-  if(n.kind==="agent") body.append(meta(t("动作","Action"),n.action),meta(t("进程","Process"),n.process_status));
+  if(n.kind==="agent") body.append(meta(t("原始动作","Recorded action"),n.action),meta(t("进程状态","Process status"),n.process_status));
   if(n.kind==="delivery") body.append(meta(t("导出","Export"),publication(n)),meta(t("关联验收","Acceptance"),n.attempt_id),
     meta(t("接收的裁决","Received verdict"),verdict(n.received_verdict)));
   const section=div("summary-record",body);

@@ -96,16 +96,46 @@ def inspect(page, guide):
     require(find('button.enter[data-node^="attempt/"]').count() == 0, "no run selected")
     stock = find('button.enter[data-node="task/stock"]').get_attribute("aria-description")
     require("PASS" in stock and "暂缓交付" in stock, "status and decision in accessible description")
-    require(find('[data-node="task/planned"] .verdict').count() == 0, "registration without verdict")
+    require(find('button.enter[data-node="task/planned"] ~ .tree-stats .verdict').count() == 0, "registration without verdict")
     names = {row["id"]: row["label"]["zh"] for row in review["components"]}
     require(list(names) == list(plan["components"]), "independent component list")
     require(find(".back-action").is_disabled(), "fresh view cannot leave this dossier")
-    require(find('button[data-node="task/stock"] .tree-decision').inner_text() == "暂缓交付",
+    require(find('button.enter[data-node="task/stock"] ~ .tree-decision').inner_text() == "暂缓交付",
             "single run decision is distinct from reconciliation")
-    require("对账未列差异" in find('button[data-node="task/stock"] .tree-attention').inner_text(),
+    require("对账未列差异" in find('button.enter[data-node="task/stock"] ~ .tree-attention').inner_text(),
             "reconciliation does not imply release")
-    require(find('button[data-node="task/confirm"] .tree-decision').inner_text() == "按轮查看",
+    require(find('button.enter[data-node="task/confirm"] ~ .tree-decision').inner_text() == "按轮查看",
             "no guessed latest decision")
+
+    def check_decision(button, task, number, keyboard=False):
+        attempt = run(task, number)
+        before = page.url
+        if keyboard:
+            button.press("Enter")
+        else:
+            button.click()
+        require(find("dialog .selected-value").inner_text() == '"hold"', "decision field")
+        raw = json.loads(find("dialog .source:not(.selected-value)").text_content())
+        require(raw["attempt_id"] == attempt["run_id"] and raw["task_id"] == task and raw["decision"] == "hold",
+                "open the decision for this task and run only")
+        click('dialog [title="复制原件引用"], dialog [title="Copy reference"]')
+        ref = page.evaluate("window.copied")
+        original = (guide / ref["path"]).read_bytes()
+        require(ref["pointer"] == "/decision" and ref["run_id"] == raw["attempt_id"] and
+                sha256(original).hexdigest() == ref["sha256"] and json.loads(original) == raw,
+                "the shortcut cites the run and the original bytes")
+        page.keyboard.press("Escape")
+        require(page.url == before, "opening the decision preserves directory location")
+
+    direct = find('button.enter[data-node="task/stock"] ~ .tree-decision .decision-text')
+    require(not find(".tree-item button button").count(), "no nested controls")
+    for width in (360, 700, 1180):
+        page.set_viewport_size({"width": width, "height": 790})
+        check_decision(direct, "stock", 1)
+    click(".language")
+    check_decision(direct, "stock", 1, keyboard=True)
+    click(".language")
+    require(find(".back-action").is_disabled(), "no history entries from previews")
     page.set_viewport_size({"width": 840, "height": 790})
 
     def order():
@@ -352,7 +382,21 @@ def inspect(page, guide):
     click('[data-fold="task/confirm"]')
     agent = find('button.enter[data-node^="agent/confirm/"]')
     require(agent.locator(".node-label").inner_text() == "Agent 请求验收"
-            and not agent.locator(".tree-stats").inner_text(), "candidate is an action, not a verdict")
+            and not find('button.enter[data-node^="agent/confirm/"] ~ .tree-stats').inner_text(),
+            "candidate is an action, not a verdict")
+    agent_id = agent.get_attribute("data-node")
+    page.keyboard.press("/")
+    for term in ("candidate", "Agent 请求验收"):
+        find(".search-input").fill(term)
+        require("Agent 请求验收" in find(".search-results > .plain-list .search-hit").first.inner_text(),
+                ("find the action by name or recorded value", term))
+    find(".search-input").press("Enter")
+    wait(agent_id, "dossier")
+    require("Agent 请求验收" in find("main .title-copy").first.inner_text() and
+            "candidate" in find(".summary-record").inner_text() and not find(".summary-record .verdict").count(),
+            "agent detail keeps both the human label and the action code")
+    click(".back-action")
+    wait("project", "dossier")
     click('button.enter[data-node^="attempt/confirm/attempt-0001-"]')
     wait(run("confirm")["id"], "dossier")
     click(".back-action")
@@ -404,6 +448,9 @@ def inspect(page, guide):
     require("4 references to 2 files" in find(".search-summary").inner_text(),
             ("reference count in English", find(".search-summary").inner_text(),
              find(".search-results > .plain-list .search-hit").all_inner_texts()[:5]))
+    box.fill("Agent requested acceptance")
+    require("Agent requested acceptance" in find(".search-results > .plain-list .search-hit").first.inner_text(),
+            "find the displayed action in English")
     box.fill("RETRY")
     require(" / retry\n" in find(".search-results > .plain-list .search-hit").first.inner_text(),
             "exact task in English")
@@ -443,6 +490,11 @@ def inspect(page, guide):
     click(".language")
     click('.issue-detail [title="看验迹采用的值"]')
     wait(run("retry")["id"], "adapter")
+    require(not find('.issue-detail [title="看验迹采用的值"]').count(), "skip link to the open view")
+    click('.issue-detail [title="查业务原件"]')
+    wait(run("retry")["id"], "provider")
+    require(not find('.issue-detail [title="查业务原件"]').count() and
+            find('.issue-detail [title="看验迹采用的值"]').count(), "keep the other links")
     click(".brand")
     wait("project", "dossier")
     click('[data-run-group="task/confirm"]')
@@ -562,7 +614,7 @@ def inspect(page, guide):
     rows = find(".run-directory .enter")
     require(rows.evaluate_all("a=>a.map(r=>r.dataset.node)") ==
             [n["id"] for n in review["nodes"] if n["kind"] == "attempt"], "the whole run directory")
-    require(rows.locator(".verdict").all_inner_texts() == ["PASS", "FAIL", "PASS", "PENDING", "PASS"],
+    require(find(".run-directory .tree-stats .verdict").all_inner_texts() == ["PASS", "FAIL", "PASS", "PENDING", "PASS"],
             "actual verdicts in the directory")
     check_headings("#explorer")
     require(find(group).get_attribute("aria-expanded") == find(branch).get_attribute("aria-expanded") == "false",
@@ -575,8 +627,11 @@ def inspect(page, guide):
             "read the folder on the right without expanding on the left")
     require(find(folder).get_attribute("aria-current") == "page" and not find(".run-jump[aria-current]").count(),
             "folder selected without choosing a run")
-    require(rows.locator(".verdict").all_inner_texts() == ["FAIL", "PASS"], "confirm only")
-    require(rows.locator(".decision-text").all_inner_texts() == ["暂缓交付"], "one hold")
+    require(find(".run-directory .tree-stats .verdict").all_inner_texts() == ["FAIL", "PASS"], "confirm only")
+    hold = find(".run-directory .decision-text")
+    require(hold.all_inner_texts() == ["暂缓交付"], "one hold")
+    check_decision(hold, "confirm", 2)
+    require(rows.count() == 2, "preview returns to both rounds")
     rows.first.click()
     wait(run("confirm")["id"], "dossier")
     require("轮次" in find(".back-action").inner_text(), "return to the folder, not a generic dossier")

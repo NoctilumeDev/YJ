@@ -120,7 +120,14 @@ function runName(n: ScopeNode) {
     const m = /^attempt-([0-9]{1,10})-/.exec(id);
     return m ? t("第 "+Number(m[1])+" 轮","Run "+Number(m[1])) : id;
   }
-  return n.kind === "agent"? t("Agent 执行","Agent run"):t("交付记录","Delivery");
+  if(n.kind!=="agent")return t("交付记录","Delivery");
+  // Agent responses request work. Only an acceptance run has a verdict.
+  switch(n.action){
+    case "candidate":return t("Agent 请求验收","Agent requested acceptance");
+    case "ask":return t("Agent 提问","Agent asked a question");
+    case "blocked":return t("Agent 报告受阻","Agent reported a blocker");
+    default:return t("Agent 执行","Agent run")+(n.action?" · "+n.action:"");
+  }
 }
 function locationName(n: ScopeNode) {
   return n.kind === "project" ? review.project : lineage(n).slice(1).map(runName).join(" / ");
@@ -296,9 +303,13 @@ function handoffDetail(n: ScopeNode,item: Finding,record: FileRef) {
   if(!rows)return;
   if(checker)details.append(span("subtle",t("这里比较检查器和验迹保存的字段值。实际业务结果请查本轮原件。",
     "These are the values saved by the checker and Yanji. Check the original records for the business outcome.")));
-  details.append(div("flex",action(t("查交接记录","View handoff"),()=>go(n,"channels"),"arrow-right","text-action"),
-    checker?action(t("看验迹采用的值","View the values used"),()=>go(n,"adapter"),"arrow-right","text-action"):null,
-    action(t("查业务原件","View business records"),()=>go(n,"provider"),"arrow-right","text-action")));
+  function jump(tab:string,label:string){
+    if(n.id===scope.id&&state.tab===tab)return null;
+    return action(label,()=>go(n,tab),"arrow-right","text-action");
+  }
+  details.append(div("flex",jump("channels",t("查交接记录","View handoff")),
+    checker?jump("adapter",t("看验迹采用的值","View the values used")):null,
+    jump("provider",t("查业务原件","View business records"))));
   return div("issue-line",icon("triangle-alert"),details);
 }
 

@@ -6,17 +6,6 @@ function nodeJump(n: ScopeNode,tab=state.tab,detail="") {
   a.dataset.node=n.id;
   return a;
 }
-function operationLabel(n:ScopeNode) {
-  if(n.kind==="delivery")return runName(n)+" · "+publication(n);
-  if(n.kind!=="agent")return runName(n);
-  // Agent responses request work. Only an acceptance run has a verdict.
-  switch(n.action){
-    case "candidate":return t("Agent 请求验收","Agent requested acceptance");
-    case "ask":return t("Agent 提问","Agent asked a question");
-    case "blocked":return t("Agent 报告受阻","Agent reported a blocker");
-    default:return runName(n)+" · "+(n.action||unknown());
-  }
-}
 function folderRow(n: ScopeNode,depth: number,redraw?: (focusID?: string)=>void) {
   const kids=childNodesOf(n.id), all=members(n), target=nodesBy(all,"attempt");
   const expanded=kids.length&& !folded.has(n.id);
@@ -35,10 +24,12 @@ function folderRow(n: ScopeNode,depth: number,redraw?: (focusID?: string)=>void)
     toggle.dataset.fold=n.id;
     lead.append(toggle);
   }else lead.append(span("fold-space"));
-  const label=state.runs?locationName(n):task?(n.task_id||n.label):operationLabel(n);
+  const label=state.runs?locationName(n):task?(n.task_id||n.label):
+    n.kind==="delivery"?runName(n)+" · "+publication(n):runName(n);
+  const name=n.kind==="delivery"?locationName(nodeAt(n.parent))+" / "+label:locationName(n);
   const extra=group?count(kids.length,"个任务","task"):task?n.goal:n.run_id;
-  const primary=div("tree-name",icon(group&&expanded?"folder-open":treeIcon[n.kind],17),
-    div("node-text",span("node-label",label),group?span("tree-caption",extra):null));
+  const enter=btn(name,"enter tree-name",()=>go(n,"dossier"),icon(group&&expanded?"folder-open":treeIcon[n.kind],17),
+    span("node-text",span("node-label",label),group?span("tree-caption",extra):null));
   const stats=div("tree-stats");
   if (group) stats.append(span("subtle",count(target.length,"轮验收","run")));
   else if (task) {
@@ -65,18 +56,20 @@ function folderRow(n: ScopeNode,depth: number,redraw?: (focusID?: string)=>void)
   if(task||n.kind==="attempt"){
     // Do not promote one round's decision to a multi-round task.
     if(target.length===1){
-      const linked=decisions(target[0]);
-      for(const rec of linked)decision.append(span("decision-text",decisionName(rec.decision)));
+      const [run]=target,linked=decisions(run);
+      for(const rec of linked){
+        const text=decisionName(rec.decision);
+        const title=locationName(run)+" · "+text+t(" · 查决定原件"," · View decision record");
+        decision.append(btn(title,"decision-text",()=>preview(run,rec),text,icon("arrow-up-right",12)));
+      }
       if(!linked.length)decision.append(span("muted",t("未见决定","No record")));
     }else if(target.length)decision.append(span("muted",t("按轮查看","By run")));
   }
-  const name=n.kind==="delivery"||n.kind==="agent"?locationName(nodeAt(n.parent))+" / "+label:locationName(n);
-  const enter=btn(name,"enter",()=>go(n,"dossier"),primary,stats,detail,decision,icon("chevron-right",14));
   const summary=[stats,detail,decision].map(cell=>[...cell.children].map(x=>x.textContent).join(" → ")).filter(Boolean);
   if(summary.length)enter.setAttribute("aria-description",summary.join(" · "));
   enter.dataset.node=n.id;
   enter.title=[name,n.action,extra].filter(Boolean).join("\n");
-  row.append(lead,enter);
+  row.append(lead,div("tree-cells",enter,stats,detail,decision,icon("chevron-right",14)));
   return row;
 }
 for(const n of review.nodes) if(n.kind==="task") folded.add(n.id);

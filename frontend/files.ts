@@ -273,7 +273,7 @@ function search() {
   for(const n of region){
     const key=locationName(n);
     const summary=[n.execution_status,n.process_status,n.source_verdict,n.goal||n.run_id].filter(Boolean).join(" · ");
-    append(n,null,key,summary,[n.run_id,n.contract_sha256,n.candidate_sha256,n.received_verdict,
+    append(n,null,key,summary,[n.run_id,n.action,n.contract_sha256,n.candidate_sha256,n.received_verdict,
       ...n.checks.flatMap(c=>[c.check_id,c.version,c.configuration])],()=>go(n),true);
     for(const item of issues(n)){
       append(n,null,item.code+" · "+nameOf("reconciliation"),key,[item.transfer_id],()=>go(n,"reconciliation"));
@@ -311,6 +311,8 @@ function search() {
       const path=row.path;
       if(path&&!parts.some(word=>path.includes(word)))continue;
       if(row.location&&row.n.kind==="task"&&norm(row.n.task_id)===query)tasks.push(row);
+      else if(row.location&&row.n.kind==="agent"&&[norm(runName(row.n)),norm(row.n.action)].includes(query))
+        statuses.push({...row,open:()=>go(row.n,"dossier")});
       else if(row.location&&[row.n.execution_status,row.n.process_status,row.n.source_verdict].some(value=>norm(value)===query))
         statuses.push({...row,open:()=>go(row.n,"dossier")});
       else if(parts.every(word=>row.text.includes(word)))other.push(row);
