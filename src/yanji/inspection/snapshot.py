@@ -77,15 +77,18 @@ def _check_tree(review):
         for ref in node["records"]:
             if ref["file"] not in review["files"] or not set(ref["roles"]).issubset(components):
                 raise ValueError("record ID")
-    if "store_keys" in review or any("store_key" in f for f in review["files"].values()):
-        if review.get("store_keys") != "yanji-store-keys/1":
-            raise ValueError("Store index")
-        _check_owners(nodes, review["files"])
+    if "store_paths" in review:
+        _check_owners(nodes, review["store_paths"])
+    elif review.get("store_keys") == "yanji-store-keys/1":
+        # The first candidate stored the location in each file descriptor.
+        _check_owners(nodes, {fid: f["store_key"] for fid, f in review["files"].items() if "store_key" in f})
     return nodes
 
 
-def _check_owners(nodes, files):
+def _check_owners(nodes, keys):
     """Check task-relative addresses retained before portable copies were numbered. Never open them."""
+    if not isinstance(keys, dict):
+        raise ValueError("Store index")
     folders = {"attempt": "attempts", "agent": "agent-runs", "delivery": "deliveries"}
     seen = {}
     for node in nodes.values():
@@ -100,7 +103,7 @@ def _check_owners(nodes, files):
             if ref.get("origin") or ref.get("generated"):
                 continue
             fid, name = ref["file"], ref["name"]
-            key = files[fid].get("store_key")
+            key = keys.get(fid)
             # Channel inventories also cite the task's original version of the contract.
             if (kind == "attempt" and name.startswith("contracts/") and key == task + "/" + name
                     and any(r["file"] == fid and r["name"] == name and not r.get("origin")
@@ -109,7 +112,7 @@ def _check_owners(nodes, files):
             if key != root + name or key in seen:
                 raise ValueError("Store record owner")
             seen[key] = fid
-    if set(seen.values()) != {fid for fid, f in files.items() if "store_key" in f}:
+    if set(seen.values()) != keys.keys():
         raise ValueError("Store record inventory")
 
 

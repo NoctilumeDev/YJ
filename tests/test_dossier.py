@@ -212,6 +212,14 @@ class DossierTests(unittest.TestCase):
         entry = self.out / "index.html"
         original = Snapshot(entry, sha256(entry.read_bytes()).hexdigest())
         target = self.root / "repinned.html"
+        early = deepcopy(original.review)
+        for fid, key in early["store_paths"].items():
+            early["files"][fid]["store_key"] = key
+        del early["store_paths"]
+        early["store_keys"] = "yanji-store-keys/1"
+        raw = page.render_snapshot(early, original.previews, "en")
+        target.write_bytes(raw)
+        self.assertEqual(Snapshot(target, sha256(raw).hexdigest()).nodes, original.nodes)
         for kind, name in (("attempt", "checks/domain/concurrent/snapshot.json"),
                            ("delivery", "outcome.json"), ("delivery", "receipt.json"),
                            ("delivery", "received.json"), ("delivery", "request.json"),
@@ -221,6 +229,9 @@ class DossierTests(unittest.TestCase):
                 a, b = [r for n in review["nodes"] if n["kind"] == kind
                         for r in n["records"] if r["name"] == name and not r.get("origin")]
                 self.assertNotEqual(a["file"], b["file"])
+                for ref in (a, b):
+                    self.assertTrue(review["store_paths"][ref["file"]].endswith("/" + name))
+                    self.assertEqual(set(review["files"][ref["file"]]), {"path", "sha256", "source_mode"})
                 if name == "contract.json":
                     self.assertEqual(review["files"][a["file"]]["sha256"], review["files"][b["file"]]["sha256"])
                 a["file"], b["file"] = b["file"], a["file"]
@@ -230,9 +241,7 @@ class DossierTests(unittest.TestCase):
                     Snapshot(target, sha256(raw).hexdigest())
                 # Old portable readers have no store keys. Check the receipts and IDs separately.
                 if name != "contract.json":
-                    del review["store_keys"]
-                    for info in review["files"].values():
-                        info.pop("store_key", None)
+                    del review["store_paths"]
                     raw = page.render_snapshot(review, original.previews, "en")
                     target.write_bytes(raw)
                     with self.assertRaisesRegex(ValueError, "Attempt receipt|Delivery record|Delivery receipt"):

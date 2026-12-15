@@ -97,6 +97,7 @@ class Inventory:
     def __init__(self):
         self.ids = {}
         self.files = {}
+        self.store_paths = {}
 
     def register(self, ref):
         key = (ref["path"], ref["sha256"])
@@ -104,11 +105,10 @@ class Inventory:
             fid = f"f{len(self.ids) + 1}"
             self.ids[key] = fid
             self.files[fid] = dict(path=key[0], sha256=key[1])
-        if "store_key" in ref:
-            entry = self.files[self.ids[key]]
-            if entry.setdefault("store_key", ref["store_key"]) != ref["store_key"]:
-                raise ValueError("Conflicting original locations")
-        return self.ids[key]
+        fid = self.ids[key]
+        if "store_path" in ref and self.store_paths.setdefault(fid, ref["store_path"]) != ref["store_path"]:
+            raise ValueError("Conflicting original locations")
+        return fid
 
     def record(self, node, section, ref):
         name = ref["name"]

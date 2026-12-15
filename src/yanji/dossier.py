@@ -124,10 +124,10 @@ def _category(kind, name):
     return (2 if name.startswith("candidate/") else 0), None
 
 
-def _record(node, path, name, digest, output, task_id, store_key):
+def _record(node, path, name, digest, output, task_id, store_path):
     number, field = _category(node.get("kind", "task"), name)
     ref = {"path": _relative(path, output), "sha256": digest, "name": name,
-           "store_key": store_key}
+           "store_path": store_path}
     if field:
         raw = read_stable_bytes(path, label=name, max_bytes=32 * 1024 * 1024)
         if sha256_bytes(raw) != digest:

@@ -146,7 +146,7 @@ def build_review(index, output, sections, checker_notes=()):
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)
     review = dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
                 selected_tasks=selected, components=catalogue(), routes=route_catalogue(), files=refs.files, nodes=nodes,
-                handoff_details="yanji-handoff-details/1", store_keys="yanji-store-keys/1",
+                handoff_details="yanji-handoff-details/1", store_paths=refs.store_paths,
                 sections=[dict(id=k[:2], zh=zh, en=en) for k, (zh, en) in sections.items()],
                 reverse=reverse_index(nodes), channels_selected=index["channels"] is not None,
                 pins=(index["channels"] or {}).get("pins", []),
