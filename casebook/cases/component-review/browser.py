@@ -985,10 +985,56 @@ def inspect_long_list(page, guide):
     return dict(synthetic_list_size=200, selected_from_full_list=174, returned_to_directory_row=174)
 
 
+def inspect_counts(page, guide):
+    """Check both the count and the underlying arrays without relying on their captions."""
+    entry = guide / "index.html"
+    index = guide / "review.json"
+    review = json.loads(index.read_bytes())
+    pin = sha256(index.read_bytes()).hexdigest()
+    runs = {(r["task_id"], r["run_id"].split("-")[1]): r for r in review["nodes"] if r["kind"] == "attempt"}
+    page.set_default_timeout(5000)
+    page.add_init_script("""Object.defineProperty(navigator, "clipboard", {value:{
+        writeText: async text => { window.copied = JSON.parse(text); }
+    }});""")
+    results = []
+    for task, number, width, count, reported, adopted in [
+            ("stock", "0001", 1120, 2, "1", None), ("stock", "0001", 390, 2, "1", None),
+            ("receipt", "0001", 700, 2, "2", None), ("retry", "0001", 1100, 2, "1", None),
+            ("confirm", "0001", 800, 2, "2", "2"), ("confirm", "0002", 800, 1, "1", "1")]:
+        node = runs[task, number]
+        page.set_viewport_size(dict(width=width, height=790))
+        page.goto("about:blank")
+        page.goto(entry.as_uri() + "#" + urlencode(dict(at=node["id"], view="checker")))
+        require(page.evaluate("document.documentElement.scrollWidth<=window.innerWidth"), "horizontal overflow")
+        row = page.locator(".compared-row.with-original")
+        require(row.count() == 1, task)
+        values = row.locator(":scope > .reading .field-value")
+        require(values.count() == 3, task)
+        expected = [["A-410", i + 1] for i in range(count)]
+        require(json.loads(values.nth(0).inner_text()) == expected, "raw rows")
+        require(values.nth(1).inner_text().strip() == reported, "reply value")
+        used = values.nth(2).inner_text().strip()
+        require(used in (["未进入证据", "Excluded from evidence"] if adopted is None else [adopted]), "adopted value")
+        wire = row.locator(".field-wire .field-value")
+        require([s.strip() for s in wire.all_inner_texts()] == (["2", "1"] if task == "retry" else []), "handoff")
+        row.locator(".source-line button").last.click()
+        ref = page.evaluate("window.copied.inspect_scope")
+        require(ref["node"] == node["id"] and ref["review_sha256"] == pin, "wrong edition")
+        require(ref["rule_id"] == ("one-orders" if task == "stock" else "one-notifications"), "wrong rule")
+        for i, name in enumerate(["readback.json", "response.json", "acceptance-report.json"]):
+            values.nth(i).click()
+            require(name in page.locator("#overlay[open]").text_content(), name)
+            page.keyboard.press("Escape")
+        results.append([task, number, width])
+    return dict(counts=results)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("demo", type=Path)
-    root = parser.parse_args().demo.resolve(strict=True)
+    parser.add_argument("--bind-rows", action="store_true", help="Inspect the row count version of the example")
+    args = parser.parse_args()
+    root = args.demo.resolve(strict=True)
     before = snapshot(root)
     errors, requests = [], []
     with sync_playwright() as p:
@@ -999,9 +1045,12 @@ def main():
         page.on("console", lambda event: errors.append(event.text) if event.type == "error" else None)
         page.on("request", lambda r: requests.append(r.url) if r.url.startswith(("http:", "https:")) else None)
         page.context.set_offline(True)
-        report = inspect(page, root / "guide")
-        report["layout_only"] = inspect_long_list(page, root / "guide")
-        report["motion"] = inspect_motion(page, root / "guide")
+        if args.bind_rows:
+            report = inspect_counts(page, root / "guide")
+        else:
+            report = inspect(page, root / "guide")
+            report["layout_only"] = inspect_long_list(page, root / "guide")
+            report["motion"] = inspect_motion(page, root / "guide")
         browser.close()
     require(not errors and not requests, (errors, requests))
     require(snapshot(root) == before, "originals changed")

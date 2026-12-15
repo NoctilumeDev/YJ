@@ -2,6 +2,9 @@ name: check
 on: [push, pull_request]
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   casebook:
     strategy:
@@ -26,6 +29,41 @@ jobs:
           package-manager-cache: false
       - name: Follow adjacent integers through JSON and display
         run: python -I -B -X utf8 casebook/cases/integer-handoff/check.py
+      - name: Recompile the reader in memory and compare the shipped JavaScript
+        run: |
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend test
+  review:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install the local reader and MCP tools
+        run: python -m pip install ".[mcp]"
+      - name: Follow a new task through two read-only MCP sessions and read back a local export
+        run: python -I -B -X utf8 scripts/smoke_review.py
+      - name: Compare the same checker with and without a declared row count
+        run: |
+          python -I -B -X utf8 scripts/try_dossier.py --output baseline
+          python -I -B -X utf8 casebook/cases/component-review/read_orders.py baseline
+          python -I -B -X utf8 casebook/cases/component-review/mcp_probe.py baseline panel.html
+          python -I -B -X utf8 scripts/try_dossier.py --output counted --lang en --bind-rows --portable
+          python -I -B -X utf8 casebook/cases/component-review/read_orders.py counted --bind-rows
+          python -I -B -X utf8 casebook/cases/component-review/mcp_probe.py counted counted.html --lang en --bind-rows
+      - name: Verify the offline reader and the MCP resource in Chromium
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium --only-shell
+          python -I -B -X utf8 casebook/cases/component-review/browser.py baseline
+          python -I -B -X utf8 casebook/cases/component-review/browser.py counted --bind-rows
+          python -I -B -X utf8 casebook/cases/component-review/mcp_ui.py panel.html
   acceptance:
     strategy:
       fail-fast: false
