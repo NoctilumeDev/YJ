@@ -123,7 +123,7 @@ function fileCitation(n, r, pointer) {
         channel: r.channel, side: r.side, role: r.role, file: r.name, file_id: r.file, path: target.path, sha256: target.sha256,
         pointer: pointer || r.pointer, field: r.field });
 }
-function preview(n, r, pointer = "") {
+function preview(n, r, pointer = "", match = "") {
     const p = previews[r.file], target = review.files[r.file];
     const path = pointer || r.pointer || r.field;
     const actions = div("flex", action(t("复制原件引用", "Copy reference"), () => copy(fileCitation(n, r, pointer)), "copy"));
@@ -157,9 +157,16 @@ function preview(n, r, pointer = "") {
             body.push(groupHeading(p.more_arrays ? t("前 8 个列表", "First 8 arrays") : t("列表条目数", "Array lengths")), list);
         }
         const raw = el("pre", "source", p.text);
+        // Keep the original spelling and digits when highlighting a text match.
+        if (match && p.text) {
+            const literal = match.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const hit = new RegExp(literal, "iu").exec(p.text);
+            if (hit)
+                raw.replaceChildren(p.text.slice(0, hit.index), el("mark", "", hit[0]), p.text.slice(hit.index + hit[0].length));
+        }
         raw.tabIndex = 0;
         const full = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), r.name.endsWith(".json") ? t("完整 JSON", "Full JSON") : t("生成时的原文", "Text at generation")), hint(t("预览是生成索引时的副本。可用原件摘要核对现在的文件。", "Preview captured when indexing. Use the original hash to verify the file now.")), raw);
-        full.open = !(path && p.fields && Object.hasOwn(p.fields, path));
+        full.open = !!match || !(path && p.fields && Object.hasOwn(p.fields, path));
         body.push(full);
     }
     else if (p.state === "changed" || p.state === "unavailable") {
@@ -185,7 +192,9 @@ function preview(n, r, pointer = "") {
         d.addEventListener("toggle", showRows);
         body.push(d);
     }
-    showDialog(fileLabel(r), body, "drawer");
+    const drawer = showDialog(fileLabel(r), body, "drawer");
+    if (match)
+        drawer.querySelector("mark")?.scrollIntoView({ block: "nearest" });
 }
 function originalSet(n, checkId = null) {
     const files = n.records.filter(r => r.roles.provider === "original" && (checkId === null || r.check_id === checkId));
@@ -198,40 +207,106 @@ function search() {
     input.type = "search";
     input.autocomplete = "off";
     input.spellcheck = false;
-    input.placeholder = t("任务、字段、检查项、文件名或摘要", "Task, path, check, file or hash");
+    input.placeholder = t("查任务、状态、字段、原文或摘要", "Task, status, path, text or hash");
     input.setAttribute("aria-label", input.placeholder);
     const result = div("search-results"), note = hint("");
     const locate = div("scope-mini", icon("folder"), locationName(scope));
-    const tmp = [];
+    const index = [], originals = new Map();
     const norm = (v) => str(v).toLowerCase();
     function append(n, r, title, subtitle, values, open) {
-        tmp.push({ n, r, title, subtitle, open, text: [title, subtitle, ...values].map(norm).join(" ") });
+        index.push({ n, r, title, subtitle, open, text: [title, subtitle, ...values].map(norm).join(" ") });
     }
     for (const n of region) {
         const key = locationName(n);
-        append(n, null, key, n.goal || n.run_id, [n.run_id, n.contract_sha256, n.candidate_sha256, n.source_verdict,
+        const summary = [n.execution_status, n.process_status, n.source_verdict, n.goal || n.run_id].filter(Boolean).join(" · ");
+        append(n, null, key, summary, [n.run_id, n.contract_sha256, n.candidate_sha256, n.received_verdict,
             ...n.checks.flatMap(c => [c.check_id, c.version, c.configuration])], () => go(n));
+        for (const item of issues(n)) {
+            append(n, null, item.code + " · " + nameOf("reconciliation"), key, [item.transfer_id], () => go(n, "reconciliation"));
+        }
         for (const rule of n.rules) {
             append(n, null, rule.statement, key + " · " + rule.id, [rule.left.path, rule.right.path, rule.status, rule.id], () => { go(n, "m"); setTimeout(() => focusRule(rule.id), 50); });
         }
         for (const r of n.records) {
-            const ref = review.files[r.file];
-            append(n, r, fileLabel(r), key + " · " + r.name, [ref.sha256, r.channel, r.side, r.check_id, r.role, r.transfer_id], () => preview(n, r));
+            const ref = review.files[r.file], p = previews[r.file];
+            const label = fileLabel(r), title = r.decision ? label + " · " + decisionName(r.decision) : label;
+            const subtitle = key + " · " + r.name;
+            const terms = [title, subtitle, ref.path, ref.sha256, r.channel, r.side, r.check_id, r.role, r.transfer_id, r.decision].map(norm).join(" ");
+            index.push({ n, r, title, subtitle, text: terms, open: () => preview(n, r) });
+            if (p?.state === "preview" && p.text && !originals.has(r.file))
+                originals.set(r.file, norm(p.text));
+            // Match a relative field in a finding, but always open the full original pointer.
+            for (const pointer of Object.keys(p?.fields ?? {})) {
+                const path = norm(pointer);
+                index.push({ n, r, title: title + " · " + pointer, subtitle, path, text: terms + " " + path,
+                    open: () => preview(n, r, pointer) });
+            }
         }
     }
     function filter() {
-        const parts = norm(input.value.trim()).split(/\s+/);
-        const rows = tmp.filter(row => !parts[0] ? !row.r && row.title === locationName(row.n) : parts.every(word => row.text.includes(word)));
-        note.textContent = rows.length > 60 ? t("找到 " + rows.length + " 条，显示前 60 条。", "Showing the first 60 of " + rows.length + ".") :
-            t("找到 " + rows.length + " 条", "Found " + rows.length);
-        result.replaceChildren(...rows.slice(0, 60).map(item => btn(item.title, "search-hit", item.open, icon(item.r ? fileType(item.r.name) : treeIcon[item.n.kind]), div("", span("wrap", item.title), span("muted", item.subtitle)), icon("chevron-right", 13))));
-        if (!rows.length)
+        const query = norm(input.value.trim()), parts = query.split(/\s+/);
+        const rows = [], matches = [], statuses = [];
+        for (const row of index) {
+            if (!query) {
+                if (!row.r && row.title === locationName(row.n))
+                    rows.push(row);
+                continue;
+            }
+            // A filename alone should not repeat its file once per field.
+            const path = row.path;
+            if (path && !parts.some(word => path.includes(word)))
+                continue;
+            if (!row.r && row.title === locationName(row.n) &&
+                [row.n.execution_status, row.n.process_status, row.n.source_verdict].some(value => norm(value) === query))
+                statuses.push({ ...row, open: () => go(row.n, "dossier") });
+            else if (parts.every(word => row.text.includes(word)))
+                rows.push(row);
+            else if (row.r && !path && originals.get(row.r.file)?.includes(query))
+                matches.push(row);
+        }
+        rows.unshift(...statuses);
+        result.replaceChildren();
+        function listing(hits, textOnly) {
+            const list = div("plain-list");
+            let shown = 0;
+            function page() {
+                const end = Math.min(shown + 60, hits.length);
+                for (const item of hits.slice(shown, end)) {
+                    const open = textOnly ? () => preview(item.n, item.r, "", input.value.trim()) : item.open;
+                    list.append(btn(item.title, "search-hit", open, icon(item.r ? fileType(item.r.name) : treeIcon[item.n.kind]), div("", span("wrap", item.title), span("muted", item.subtitle)), icon("chevron-right", 13)));
+                }
+                shown = end;
+                if (shown < hits.length) {
+                    const left = hits.length - shown;
+                    const label = t("继续查看，剩余 " + left + " 条", "Show more · " + left + " remaining");
+                    const more = btn(label, "more-line", () => {
+                        const last = more.previousElementSibling;
+                        more.remove();
+                        page();
+                        last?.nextElementSibling?.focus({ preventScroll: true });
+                    }, icon("chevron-down", 14), label);
+                    list.append(more);
+                }
+            }
+            page();
+            return list;
+        }
+        note.textContent = query ? t("索引 " + rows.length + " 条 · 另有 " + matches.length + " 条原文匹配", rows.length + " index matches · " + matches.length + " more in the original text") :
+            t("当前范围 · " + rows.length + " 个位置", "In this scope · " + rows.length + " locations");
+        result.append(listing(rows, false));
+        if (matches.length) {
+            const extra = el("details", "material", el("summary", "", icon("chevron-right", 14), t("在已收录的原文中找到", "Found in preview text"), span("count", matches.length)), listing(matches, true));
+            extra.open = !rows.length;
+            result.append(extra);
+        }
+        if (!rows.length && !matches.length)
             result.append(noData(t("当前范围内没有匹配记录", "No match in this scope")));
     }
     input.addEventListener("input", filter);
     input.addEventListener("keydown", e => { if (e.key === "Enter")
-        result.querySelector("button")?.click(); });
+        result.querySelector(".search-hit")?.click(); });
     filter();
-    showDialog(t("查找卷宗", "Search dossier"), [locate, input, note, result], "wide");
+    showDialog(t("查找卷宗", "Search dossier"), [locate, input, note, result,
+        hint(t("查当前范围的索引和已嵌入的原文，不查仅供下载的附件。", "Search covers this scope’s index and embedded text. Download-only files are excluded."))], "wide");
     input.focus();
 }

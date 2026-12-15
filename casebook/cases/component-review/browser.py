@@ -336,6 +336,80 @@ def inspect(page, guide):
     wait("project", "dossier")
     require(find('[data-fold="task/confirm"]').get_attribute("aria-expanded") == "true", "restore open task")
     click('[data-fold="task/confirm"]')
+    def search_handoff(total):
+        page.keyboard.press("/")
+        for pointer in ("/message/data/facts/notifications", "/data/payload/message/data/facts/notifications"):
+            find(".search-input").fill(pointer)
+            require(find(".search-results > .plain-list .search-hit").count() == total, ("field search within scope", pointer, total))
+        find(".search-input").fill("retry /message/data/facts/notifications")
+        # A check ID can be shared by other tasks. Read both sides of the current run.
+        if total == 2:
+            find(".search-results > .plain-list .search-hit").last.click()
+            require(find(".selected-value").inner_text() == "1", "search opens the exact received field")
+        click('dialog [title="关闭"]')
+
+    click(".attention")
+    wait("project", "reconciliation")
+    search_handoff(8)
+    page.keyboard.press("/")
+    box = find(".search-input")
+    for query in ("hold", "暂缓交付", "DIFFERENT"):
+        box.fill(query)
+        require(find(".search-results > .plain-list .search-hit").count() > 0, ("indexed", query))
+    box.fill("ERROR")
+    first = find(".search-results > .plain-list .search-hit").first.inner_text()
+    require("receipt" in first and "ERROR" in first, "execution status before matching filenames")
+    box.fill("retry")
+    require(find(".search-results > .plain-list .search-hit").count() == 60, "bounded first page")
+    click(".search-results > .plain-list .more-line")
+    require(find(".search-results > .plain-list .search-hit").count() > 60, "continue past first 60")
+    box.fill("A-410")
+    require(find(".search-results details[open] .search-hit").count() > 0, "embedded records")
+    click(".search-results details[open] .search-hit")
+    require(find(".source mark").inner_text() == "A-410", "original occurrence")
+    click('dialog [title="关闭"]')
+    click(".issue-group .jump")
+    wait(run("retry")["id"], "reconciliation")
+    search_handoff(2)
+    for english in (False, True):
+        if english:
+            click(".language")
+        sides = find(".issue-pair .stage")
+        require(sides.count() == 2, "issue distinguishes the two endpoint records")
+        for idx, (side, value) in enumerate([("sent", "2"), ("received", "1")]):
+            label = (["Checker", "Yanji"] if english else ["检查器", "验迹"])[idx]
+            require(label in sides.nth(idx).inner_text(), "endpoint owner")
+            sides.nth(idx).click()
+            require(find("dialog .selected-value").inner_text() == value, ("exact value", side))
+            click('dialog [title="Copy reference"]' if english else 'dialog [title="复制原件引用"]')
+            ref = page.evaluate("window.copied")
+            require(ref["pointer"] == "/data/payload/message/data/facts/notifications" and ref["side"] == side
+                    and ref["run_id"] == run("retry")["run_id"], "copy points into the right endpoint")
+            raw = (guide / ref["path"]).read_bytes()
+            require(sha256(raw).hexdigest() == ref["sha256"] and
+                    str(json.loads(raw)["data"]["payload"]["message"]["data"]["facts"]["notifications"]) == value,
+                    "original field independently checked")
+            page.keyboard.press("Escape")
+    click(".language")
+    click('.issue-detail [title="看验迹采用的值"]')
+    wait(run("retry")["id"], "adapter")
+    click(".brand")
+    wait("project", "dossier")
+    click('[data-run-group="task/confirm"]')
+    click('[data-run^="attempt/confirm/attempt-0002"]')
+    wait(run("confirm", 2)["id"], "dossier")
+    switch("delivery")
+    page.set_viewport_size({"width": 320, "height": 760})
+    page.wait_for_function("""() => {
+        const trail = document.querySelector('.trail');
+        return trail.querySelector('.at').getBoundingClientRect().right <= trail.getBoundingClientRect().right+1;
+    }""")
+    require("第 2 轮" in find(".trail .at").inner_text(), "current run stays in view after resizing")
+    page.set_viewport_size({"width": 840, "height": 790})
+    click(".brand")
+    wait("project", "dossier")
+    page.reload()
+    wait("project", "dossier")
     # Fit whole tabs in one strip. The inventory is independent of the selected run.
     widths = {}
     for width in (360, 390, 679, 680, 700, 1080, 1180, 1920):
@@ -604,7 +678,7 @@ def inspect(page, guide):
     wait("module/订单消息", "checker")
     page.keyboard.press("/")
     find(".search-input").fill("readback.json")
-    require(find(".search-hit").count() == 4, "scoped search")
+    require(find(".search-results > .plain-list .search-hit").count() == 4, "scoped search")
     click('dialog [title="关闭"]')
     click('[title="切换外观"]')
     click('[title="浅色"]')
@@ -649,7 +723,8 @@ def inspect(page, guide):
                 interactions=["back", "restore", "single-action-headings", "child-collapse", "open-folders", "scoped-run-list", "task-run-groups", "group-history", "single-step", "toolbar-drag", "list-drag", "name-drag",
                               "cancel-drag", "filtered-sort",
                               "sync-both-ways", "immediate-reopen", "bulk-filter", "empty-strip", "hidden-sort",
-                              "right-click-hide", "reset", "reload", "direct-open", "evidence-endpoints"],
+                              "right-click-hide", "reset", "reload", "direct-open", "evidence-endpoints",
+                              "search-original-pointer", "paired-finding", "resize-breadcrumb"],
                 cases=["same-source", "in-transit", "invalid", "repair", "hold", "planned"])
 
 

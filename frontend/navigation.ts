@@ -242,6 +242,10 @@ compact.addEventListener("change",()=>{
   syncRail();
 });
 
+// Keep the current run in view when the host resizes an already open panel.
+const trailObserver=new ResizeObserver(entries=>{
+  for(const {target} of entries) target.scrollLeft=target.scrollWidth;
+});
 function breadcrumb(){
   const bar=el("nav","crumbs");
   bar.setAttribute("aria-label",t("当前范围","Current scope"));
@@ -255,7 +259,8 @@ function breadcrumb(){
     box.append(item);
   }
   bar.append(box);
-  requestAnimationFrame(()=>{box.scrollLeft=box.scrollWidth;});
+  trailObserver.disconnect();
+  trailObserver.observe(box);
   return bar;
 }
 function scopeBar(){

@@ -289,8 +289,54 @@ function help() {
         embedded ? hint(originalHint()) : div("flex", anchor("README.md", t("文字卷宗", "Text guide"), "action", true), anchor("review.json", t("组件索引", "Component index"), "action", true), anchor("index.json", t("完整目录", "Dossier index"), "action", true)),
     ]);
 }
+function handoffDetail(n, item, record) {
+    if (item.scope !== "channels" || item.code !== "DIFFERENT" || record.origin !== "channels" ||
+        !item.transfer_id || !item.changes?.length)
+        return;
+    const links = n.handoffs.filter(h => h.transfer_id === item.transfer_id && h.channel === record.channel);
+    if (links.length !== 1)
+        return;
+    const h = links[0];
+    if (h.sent.length !== 1 || h.received.length !== 1 || h.sent[0] === h.received[0] ||
+        (record.file !== h.sent[0] && record.file !== h.received[0]))
+        return;
+    const end = (side) => {
+        const refs = n.records.filter(r => r.file === h[side][0] && r.side === side && r.origin === "channels" &&
+            r.channel === h.channel && r.transfer_id === h.transfer_id);
+        return refs.length === 1 ? refs[0] : undefined;
+    };
+    const sent = end("sent"), received = end("received");
+    if (!sent?.pointer || !received?.pointer)
+        return;
+    const details = div("issue-detail", span("code-label", item.code), span("", t("两端保存的内容不同。", "The two ends recorded different content.")));
+    const route = review.routes.find(r => r.channel === h.channel);
+    const checker = h.channel === "checker_findings";
+    const sender = checker ? t("检查器", "Checker") : route?.source ?? unknown();
+    const recipient = checker ? t("验迹", "Yanji") : route?.recipient ?? unknown();
+    let rows = 0;
+    for (const change of item.changes) {
+        if (change.field === "/message/recorded_at" || change.field === "/message/sha256")
+            continue;
+        const left = sent.pointer + change.field, right = received.pointer + change.field;
+        // Never borrow a value from another handoff or mask missing sides.
+        if (!change.field.startsWith("/") || change.sent === undefined || change.received === undefined ||
+            previews[sent.file]?.fields?.[left] !== change.sent || previews[received.file]?.fields?.[right] !== change.received)
+            return;
+        details.append(span("mono", change.field), div("issue-pair", stage(n, sender + " · " + roleName("sent"), change.sent, sent, left), stage(n, recipient + " · " + roleName("received"), change.received, received, right)));
+        rows++;
+    }
+    if (!rows)
+        return;
+    if (checker)
+        details.append(span("subtle", t("这里比较检查器和验迹保存的字段值。实际业务结果请查本轮原件。", "These are the values saved by the checker and Yanji. Check the original records for the business outcome.")));
+    details.append(div("flex", action(t("查交接记录", "View handoff"), () => go(n, "channels"), "arrow-right", "text-action"), checker ? action(t("看验迹采用的值", "View the values used"), () => go(n, "adapter"), "arrow-right", "text-action") : null, action(t("查业务原件", "View business records"), () => go(n, "provider"), "arrow-right", "text-action")));
+    return div("issue-line", icon("triangle-alert"), details);
+}
 function alertRow(n, item) {
     const f = recordForIssue(n, item);
+    const detail = f && handoffDetail(n, item, f);
+    if (detail)
+        return detail;
     const details = [div("issue-detail", span("code-label", item.code), span("", item[lang] || item.code), item.file ? span("subtle mono", item.file) : null)];
     if (f)
         return btn(item[lang] || item.code, "issue-line clickable", () => preview(n, f), icon("triangle-alert"), ...details, icon("chevron-right", 14));

@@ -332,6 +332,10 @@ dialog.tab-context{position:fixed;inset:var(--menu-y) auto auto var(--menu-x);ma
 .issue-detail{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;overflow-wrap:anywhere;flex:1}
 .issue-group .jump{border-bottom:1px solid var(--edge);color:var(--dim);padding:7px 9px}
 .issue-detail .mono{width:100%}
+.issue-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.issue-pair .stage{min-width:0;width:100%;background:var(--surface);padding:8px}
+.issue-detail>.flex{width:100%;gap:12px;flex-wrap:wrap}
+@container reading (max-width:360px){.issue-pair{grid-template-columns:minmax(0,1fr)}}
 .issue-detail .code-label{font-size:11px;font-weight:600;color:var(--amber)}
 .finding-strip{align-items:center;justify-content:flex-start;width:100%;padding:10px 13px;border-radius:5px;
   background:var(--warm);color:var(--amber);font-size:13px}
@@ -406,6 +410,8 @@ dialog.tab-context{position:fixed;inset:var(--menu-y) auto auto var(--menu-x);ma
 .wire-value code{font-size:15px}
 .wire-value .mono{font-size:12px}
 .node-entry>summary{padding:12px 15px;gap:11px}
+.node-title{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.node-title .muted{font-weight:400;font-size:12px}
 .node-content{border-top:1px solid var(--line);padding:14px}
 .node-content>.text-action{margin-bottom:8px}
 .node-entry .muted.mono{font-size:11px}

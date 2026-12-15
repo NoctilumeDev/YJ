@@ -139,7 +139,7 @@ function showScope(n: ScopeNode) {
   if(!n.run_id){
     const title=n===project?review.project:n.label;
     const jumps=num?[btn(t("查看核对提示","Review findings"),"attention",()=>go(scope,"reconciliation"),
-      icon("triangle-alert",15),count(num,"处待核实","finding"),icon("chevron-right",14))]:[];
+      icon("triangle-alert",15),t("对账与索引 · "+num+" 处待核实","Review notes · "+num),icon("chevron-right",14))]:[];
     panel.append(titleRow(title,scopeNumbers(),...jumps));
     if (n.goal) panel.append(btn(n.goal,"goal",()=>go(n,"contract"),icon("scroll-text",16),
         span("wrap",n.goal),icon("chevron-right",14)));

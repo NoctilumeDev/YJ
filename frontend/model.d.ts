@@ -12,6 +12,9 @@ interface ComponentSpec {
 }
 interface Finding extends Localized {
   code: string;
+  scope?: string;
+  transfer_id?: string;
+  changes?: {field:string; sent?:string; received?:string}[];
   file?: string;
   file_id?: string;
 }
