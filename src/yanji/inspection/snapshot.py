@@ -18,6 +18,14 @@ MAX_PAGE = 32 << 20
 PAGE_SIZE = 20
 CHUNK = 4096
 
+# e310d45 used the v1 capture-time explanation. Pin all 18 entries, including
+# both languages, independently of their display order. Never rewrite the page.
+_CATALOGUE_04 = "dc6e664480cb320e2d974fb2626b5b940720a63b5c1eace832b06b792605dcfc"
+_REVIEW_KEYS_04 = {
+    "schema_version", "project", "generated_at", "selected_tasks", "components", "routes",
+    "files", "nodes", "sections", "reverse", "channels_selected", "pins", "limits",
+}
+
 
 def _portion(items, offset, size=PAGE_SIZE):
     if type(offset) is not int or not 0 <= offset <= len(items):
@@ -27,7 +35,16 @@ def _portion(items, offset, size=PAGE_SIZE):
                 items=items[offset:end])
 
 
-def _check_tree(review):
+def _matches_04(review, entries):
+    return (
+        review.keys() == _REVIEW_KEYS_04
+        and all(set(f) == {"path", "sha256"} for f in review["files"].values())
+        and all("event_order" not in n for n in review["nodes"])
+        and sha256("\n".join(entries).encode("utf-8")).hexdigest() == _CATALOGUE_04
+    )
+
+
+def _check_tree(review, *, legacy_envelope):
     """Reject ambiguous node coordinates, cycles, and contradictory reverse links."""
     if review["schema_version"] != "yanji-review/1":
         raise ValueError("schema")
@@ -56,7 +73,8 @@ def _check_tree(review):
         if not valid:
             raise ValueError("node binding")
     components = [c["id"] for c in review["components"]]
-    if sorted(map(show, review["components"])) != sorted(map(show, catalogue())):
+    entries = sorted(map(show, review["components"]))
+    if entries != sorted(map(show, catalogue())) and not (legacy_envelope and _matches_04(review, entries)):
         raise ValueError("component inventory")
     if "handoff_details" in review and review["handoff_details"] != "yanji-handoff-details/1":
         raise ValueError("handoff details")
@@ -176,7 +194,7 @@ class Snapshot:
             raise ValueError("review digest")
         if not all(isinstance(self.review[k], str) for k in ("project", "generated_at")):
             raise ValueError("project")
-        self.nodes = _check_tree(self.review)
+        self.nodes = _check_tree(self.review, legacy_envelope=data.keys() == {"review", "previews"})
         self.previews = _previews(self.review, data["previews"])
         self.attachments = check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()),
                                        legacy="handoff_details" not in self.review)

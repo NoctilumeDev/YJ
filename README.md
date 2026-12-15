@@ -12,7 +12,7 @@
 
 同一订单提交了两次。检查器只回复 1。合同要求按行计数，原件里却有两行。验迹保留了这条回复，撤下了无法核实的数字，判为 **PENDING**。图中的「暂缓交付」是另行记录的模拟决定。
 
-**直接查看**。从[发布页](https://github.com/NoctilumeDev/test/releases)下载 `yanji-0.5.0-offline.zip`，完整解压后打开 `zh-CN/index.html`。[沿三层检查走到实际导出](docs/zh-CN/handoff.md)。
+**直接查看**。从[发布页](https://github.com/NoctilumeDev/test/releases)下载 `yanji-0.5.1-offline.zip`，完整解压后打开 `yanji-0.5.1/zh-CN/index.html`。[沿三层检查走到实际导出](docs/zh-CN/handoff.md)。
 
 **自己运行**。在仓库根目录用 Python 3.10 或更高版本运行。输出目录须为新目录。
 

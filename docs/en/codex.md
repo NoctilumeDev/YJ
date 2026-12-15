@@ -39,6 +39,8 @@ Run `codex mcp get yanji --json` in the project directory to inspect the configu
 
 At startup the server checks the page digest and loads the snapshot once. The page limit is 32 MiB. To switch snapshots, check the source, update both the path and digest and start a new session. Investigate unexpected digest changes. A running server keeps the previous snapshot. A matching digest establishes agreement with the chosen file only.
 
+**Reading an older dossier**. If 0.5.0 rejects the order example saved by 0.4.0, keep the original page and digest. Reconnect using the 0.5.1 interpreter. It recognizes that earlier component list and its explanation of capture time. The original reply-only contract still shows PASS for `stock`. The newer example requires a row count from the original and shows PENDING. Changing readers preserves the original verdict.
+
 ## Collect new tasks and runs
 
 Follow the [order comparison](evidence.md) to create `runs/counted`. Collect all registered tasks in that store into one dossier. Choose a dedicated output folder outside the store.
