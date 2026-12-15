@@ -104,6 +104,10 @@ class Inventory:
             fid = f"f{len(self.ids) + 1}"
             self.ids[key] = fid
             self.files[fid] = dict(path=key[0], sha256=key[1])
+        if "store_key" in ref:
+            entry = self.files[self.ids[key]]
+            if entry.setdefault("store_key", ref["store_key"]) != ref["store_key"]:
+                raise ValueError("Conflicting original locations")
         return self.ids[key]
 
     def record(self, node, section, ref):

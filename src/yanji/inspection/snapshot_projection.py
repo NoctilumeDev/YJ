@@ -46,6 +46,32 @@ class _Saved:
         return self.decoded[fid]
 
 
+def _originals(node, row, saved):
+    """Recheck what the receipt and delivery writers bound, including on older portable pages."""
+    reported = {r.get("code") for r in rows(row.get("issues"))}
+    visible = {r.get("code") for r in rows(node.get("findings"))}
+    # A real discrepancy already reported to the reader must stay inspectable.
+    differences = reported & visible
+    if node["kind"] == "attempt" and "ATTEMPT_FILES_MISMATCH" not in differences:
+        receipt = saved.read("receipt.json")
+        inventory = obj(receipt.get("files"))
+        if any(saved.sha(name) != expected for name, expected in inventory.items()):
+            raise ValueError("Attempt receipt inventory")
+    if node["kind"] != "delivery":
+        return
+    if "DELIVERY_IDENTITY_MISMATCH" not in differences:
+        for name in ("request.json", "outcome.json", "received.json"):
+            record = saved.read(name)
+            if record:
+                _expect(record, "Delivery record", **{k: row[k] for k in (
+                    "task_id", "delivery_id", "attempt_id", "contract_sha256", "contract_revision",
+                    "destination") if k in row})
+    digest = row.get("receipt_sha256")
+    if (digest is not None and "DELIVERY_RECEIPT_MISMATCH" not in differences
+            and saved.sha("receipt.json") != digest):
+        raise ValueError("Delivery receipt digest")
+
+
 def _summary(node, saved):
     report = saved.read("reconciliation.json")
     if not report:
@@ -63,6 +89,7 @@ def _summary(node, saved):
     row = field(report, ptr)
     if not ptr.startswith("/" + group + "/") or not isinstance(row, dict) or row.get(key) != node["run_id"]:
         raise ValueError("Reconciliation row")
+    _originals(node, row, saved)
     # Compare each writer to its own entry. A genuine disagreement must remain readable.
     _expect(node, "Run summary", **{k: row[k] for k in (
         "source_verdict", "received_verdict", "execution_status", "includes_diagnosis",
