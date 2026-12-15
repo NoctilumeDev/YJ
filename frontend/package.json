@@ -1,0 +1,13 @@
+{
+  "name": "yanji-dossier-reader",
+  "private": true,
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "check": "tsc --project tsconfig.json --noEmit",
+    "verify": "node verify.mjs",
+    "test": "npm run verify && node --test cells.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

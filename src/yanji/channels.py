@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import uuid
 
@@ -237,7 +238,9 @@ def _files(directory, message):
     for item in message["evidence"]:
         # Attachments are local to a single writer and event.
         name = item["path"]
-        if "/" in name or name == "record.json" or name.endswith((" ", ".")) or Path(name).is_reserved():
+        reserved = os.path.isreserved(name) if hasattr(os.path, "isreserved") else (
+            os.name == "nt" and Path(name).is_reserved())
+        if "/" in name or name.casefold() == "record.json" or name.endswith((" ", ".")) or reserved:
             raise ValueError("Use a plain attachment filename")
         yield checked_path(directory / name, exists=False), item["sha256"]
 
@@ -408,17 +411,17 @@ def _review_plan(filename, message, entries, issues, comparisons):
             issue("UNEXPECTED", name, tid, "原清单里没有这次交接。", "This handoff was not planned.")
             continue
         slot = slots[tid]
+        side = msg["event"].removeprefix("channel_")
         if msg["schema_version"] != message["schema_version"]:
             issue("WRONG_PROFILE", name, tid, "交接记录与清单约定的数值格式不同。",
                   "This record uses a different number format from the plan.",
-                  side=msg["event"].removeprefix("channel_"))
+                  side=side)
             continue
         wrong = [k for k in _SCOPE if msg[k] != scope[k]] + [k for k in _SLOT if row[k] != slot[k]]
         if wrong:
             issue("WRONG_TARGET", name, tid, "这条记录和原定的任务、对象或调用对不上。",
-                  "The task, object or call differs from the plan.", fields=wrong)
+                  "The task, object or call differs from the plan.", fields=wrong, side=side, location="envelope")
             continue
-        side = msg["event"].removeprefix("channel_")
         ends[tid, side].append((name, msg))
         payload = row["payload"]
         # Both ends can faithfully pass along the same wrong record.
@@ -426,7 +429,7 @@ def _review_plan(filename, message, entries, issues, comparisons):
         wrong = [k for k, v in embedded.items() if not _same(v, (scope | slot)[k])]
         if wrong:
             issue("WRONG_TARGET", name, tid, "记录里的编号或版本和这次交接对不上。",
-                  "The enclosed identifiers or version differ from this handoff.", fields=wrong, side=side)
+                  "The enclosed identifiers or version differ from this handoff.", fields=wrong, side=side, location="payload")
         if not payload and not msg["evidence"]:
             issue("EMPTY", name, tid, "这条记录没有留下内容或附件。",
                   "The record contains neither content nor an attachment.", side=side)
@@ -439,7 +442,7 @@ def _review_plan(filename, message, entries, issues, comparisons):
         for k, v in slot["required"].items():
             if k not in row["payload"] or not _same(v, row["payload"][k]):
                 issue("WRONG_CONTENT", name, tid, "收到或发出的内容与原先的约定不同。",
-                      "The recorded content differs from the original requirement.", field=k)
+                      "The recorded content differs from the original requirement.", field=k, side=side)
 
     for tid, slot in slots.items():
         sender, recipient = exchange.ROUTES[slot["channel"]]
@@ -471,7 +474,7 @@ def _review_plan(filename, message, entries, issues, comparisons):
         if fields:
             changes = _differences(left, right)
             issue("DIFFERENT", second_path, tid, "两端保存的内容不同。", "The two ends recorded different content.",
-                  original=path, fields=fields, changes=changes)
+                  original=path, fields=fields, changes=changes, recipient_side=target)
 
     for rule in data["links"]:
         a, b = sent.get(rule["from_id"], {}), sent.get(rule["to_id"], {})
@@ -595,8 +598,12 @@ def describe_changes(item, language):
         if field in {"/message/recorded_at", "/message/sha256"}:
             continue  # The complete list remains in the JSON report.
         a, b = show(row, "sent"), show(row, "received")
-        values.append(f"{field} 发出 {a}，收到 {b}。" if language == "zh"
-                      else f"{field} · Sent {a}, received {b}.")
+        if item.get("recipient_side") == "available":
+            values.append(f"{field} 发出 {a}，可供查阅 {b}。" if language == "zh"
+                          else f"{field} · Sent {a}, available for review {b}.")
+        else:
+            values.append(f"{field} 发出 {a}，收到 {b}。" if language == "zh"
+                          else f"{field} · Sent {a}, received {b}.")
     return " ".join(values)
 
 

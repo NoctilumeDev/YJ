@@ -1,0 +1,190 @@
+{
+  "format": "yanji-component-challenge/1",
+  "scope": "Local records, protocol and controlled runs. Provider isolation and independent authorship require outside evidence.",
+  "components": {
+    "intent": [
+      "language_down.unrecognized_or_extended_request_needs_clarification",
+      "language_down.match_either_language_keep_original_and_snapshot_answers"
+    ],
+    "down": [
+      "language_down.preview_uses_actual_rules_even_if_labels_suggest_another_result",
+      "language_down.rehashed_rule_or_answer_changes_still_fail"
+    ],
+    "contract": [
+      "product_proof.missing_duplicate_unknown_and_empty_denominators_are_rejected",
+      "product_revision.authorized_retirement_preserves_failure_and_requires_new_acceptance"
+    ],
+    "host": [
+      "attempt_review.host_cannot_shrink_the_denominator",
+      "attempt_review.host_and_receipt_cannot_override_source_failure"
+    ],
+    "ai": [
+      "product_processes.agent_actions_and_self_declared_done",
+      "product_processes.agent_stdout_is_not_a_response_and_timeout_beats_candidate"
+    ],
+    "agent": [
+      "component_exchange.agent_refuses_replay_legacy_reply_and_changed_input",
+      "agent_review.historical_version_and_request"
+    ],
+    "harness": [
+      "channels.permission_at_action_time_and_separate_readback",
+      "channels.input_flip_even_when_ends_and_display_values_agree"
+    ],
+    "sandbox": [
+      "product_processes.stdin_real_pid_argv_and_logs_are_retained",
+      "product_processes.interrupt_does_not_become_completion_and_reaps_child"
+    ],
+    "provider": [
+      "ticket_tool.absent_or_incomplete_program_does_not_prove_zero_holds",
+      "ticket_tool.same_last_ticket_two_live_processes"
+    ],
+    "checker": [
+      "product_processes.frozen_pack_drift_before_run_blocks_execution",
+      "product_processes.pack_mutating_itself_after_response_invalidates_observation",
+      "product_processes.numeric_fact_without_validity_is_incomplete"
+    ],
+    "adapter": [
+      "decimal_records.response_does_not_become_rounded_evidence",
+      "product_proof.invalid_boolean_is_missing_not_false",
+      "product_proof.numeric_facts_require_exact_true_validity_on_both_sides"
+    ],
+    "m": [
+      "product_proof.cross_check_relation_is_evaluated_from_actual_operands",
+      "product_proof.integrity_failure_takes_precedence_over_valid_counterexample",
+      "product_proof.missing_check_preserves_denominator_and_is_pending"
+    ],
+    "channels": [
+      "information_boundaries.presence_type_and_source_are_separate",
+      "channels.inventory_is_independent_and_counts_repeated_ids",
+      "channels.only_the_original_plan_can_require_just_a_value"
+    ],
+    "reconciliation": [
+      "reconcile.event_gap_keeps_later_records_visible",
+      "reconcile.normal_history_is_read_only_and_has_no_delivery_authority"
+    ],
+    "up": [
+      "language_up.unchecked_items_remain_in_the_denominator",
+      "information_boundaries.technical_names_do_not_supply_domain_claims",
+      "language_up.old_field_names_are_read_as_claims_even_in_the_short_report"
+    ],
+    "authorization": [
+      "dossier.operator_records_cannot_borrow_the_same_contract_or_candidate",
+      "language_down.no_extra_questions_or_execution_permission"
+    ],
+    "delivery": [
+      "delivery_trace.same_attempt_two_deliveries_keep_distinct_source_and_received_records",
+      "delivery_review.e13_changed_artifact_with_matching_passes"
+    ],
+    "dossier": [
+      "dossier.both_languages_keep_missing_conflicting_and_unsafe_records_visible",
+      "dossier.changed_between_reconciliation_and_linking_is_reported"
+    ]
+  },
+  "route_sections": {
+    "01": [
+      "intent",
+      "draft_preview",
+      "requirements"
+    ],
+    "02": [
+      "assignment",
+      "tool_request",
+      "dispatch",
+      "tool_result",
+      "tool_reply",
+      "tool_history",
+      "claim",
+      "agent_report"
+    ],
+    "03": [
+      "execution",
+      "business_evidence",
+      "original"
+    ],
+    "04": [
+      "check_request",
+      "checker_findings"
+    ],
+    "05": [
+      "verdict",
+      "verdict_report",
+      "verdict_explanation",
+      "explanation"
+    ],
+    "06": [
+      "differences",
+      "difference_explanation"
+    ],
+    "07": [
+      "confirmation",
+      "execution_permission",
+      "delivery_permission"
+    ],
+    "08": [
+      "delivery",
+      "readback"
+    ]
+  },
+  "ticket_runs": [
+    [
+      "normal",
+      "broken",
+      2,
+      2,
+      "FAIL",
+      []
+    ],
+    [
+      "before",
+      "broken",
+      2,
+      1,
+      "PASS",
+      []
+    ],
+    [
+      "changed",
+      "broken",
+      2,
+      1,
+      "PASS",
+      [
+        "DIFFERENT"
+      ]
+    ],
+    [
+      "silent",
+      "broken",
+      2,
+      2,
+      "FAIL",
+      [
+        "MISSING",
+        "MISSING"
+      ]
+    ],
+    [
+      "normal",
+      "fixed",
+      1,
+      1,
+      "PASS",
+      []
+    ]
+  ],
+  "expected_collisions": {
+    "reply_and_verdict": 2,
+    "with_channel_findings": 1,
+    "with_requests": 0
+  },
+  "reverse_lookup": [
+    "same pack, two tasks, distinct verdict dependencies",
+    "changed checker bytes at same path",
+    "same check ID, unrecorded version",
+    "selection present without execution",
+    "missing original, no replacement by another run",
+    "cross-check operands",
+    "same bytes, different invocation",
+    "unselected task outside scope"
+  ]
+}

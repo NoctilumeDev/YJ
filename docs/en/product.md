@@ -1,10 +1,10 @@
-# Yanji 0.4 user guide
+# Yanji 0.5 user guide
 
 [Home](../../README.en.md) · [Get started](getting-started.md) · [Read a report](reporting.md) · [Check delivery](reconcile.md) · [Experiments and records](examples/index.md) · [简体中文](../zh-CN/product.md)
 
 Use `yanji` to check a program against requirements you agree on in advance. You can change the program yourself or give an agent the feedback and ask for another attempt. Yanji keeps each result and exports a copy of the files that passed.
 
-You decide what matters, who may change the requirements and which actions you allow. Version 0.4 also lets you test competing explanations for a problem. Review the requirements for omissions. Publishing a release still needs separate permission.
+You decide what matters, who may change the requirements and which actions you allow. [Follow one order back to two original rows](evidence.md) to see how a reply can affect the verdict. You can also test competing explanations for a problem. Review the requirements for omissions. Publishing a release still needs separate permission.
 
 ## Try a transfer
 

@@ -239,6 +239,18 @@ def attention_lines(report, language, details=False):
     return lines
 
 
+def readback_text(state, language):
+    labels = {
+        "MATCH": ("导出目录中的程序和收据均相符。", "The exported files and receipt match."),
+        "CHANGED": ("导出目录中的程序或收据不同。", "The exported files or receipt differ."),
+        "MISSING": ("找不到导出的程序或收据。", "The exported files or receipt are missing."),
+        "UNREADABLE": ("无法核对导出的程序或收据。", "Could not check the exported files or receipt."),
+        "NOT_REQUESTED": ("未核对这个导出目录。", "This export folder was not inspected."),
+        "NOT_PUBLISHED": ("未确认有文件导出。", "No export confirmed."),
+    }
+    return labels.get(state, ("文件情况未知。", "File status unknown."))[int(language == "en")]
+
+
 def render_reconciliation(report: dict, language: str = "zh", details: bool = False, *, saved=False) -> str:
     def say(zh, en):
         return en if language == "en" else zh
@@ -264,14 +276,6 @@ def render_reconciliation(report: dict, language: str = "zh", details: bool = Fa
                 "INCONCLUSIVE": say("无法判断 (INCONCLUSIVE)", "INCONCLUSIVE"),
                 "UNAVAILABLE": say("没有可用结果", "unavailable")}.get(value, say("没有记录", "no record"))
 
-    reads = {
-        "MATCH": say("文件和验收时相同", "files match the checked version"),
-        "CHANGED": say("文件和验收时不同", "files differ from the checked version"),
-        "MISSING": say("找不到文件", "files missing"),
-        "UNREADABLE": say("无法核对文件", "could not read the files"),
-        "NOT_REQUESTED": say("没查导出目录", "export folder not inspected"),
-        "NOT_PUBLISHED": say("未确认有文件导出", "no export confirmed"),
-    }
     progress = report["progress"]
     seq = progress.get("last_event_sequence")
     when = progress.get("last_event_at") or "—"
@@ -349,13 +353,13 @@ def render_reconciliation(report: dict, language: str = "zh", details: bool = Fa
         lines.append(say("没有找到交付记录。", "No delivery records found."))
     for i, row in enumerate(report["deliveries"], 1):
         sent, received = verdict(row["source_verdict"]), verdict(row["received_verdict"])
-        read = reads.get(row["readback"], say("文件情况未知", "file status unknown"))
+        read = readback_text(row["readback"], language)
         status = {"DELIVERED": say("已导出", "exported"), "ERROR": say("交付报错", "export error"),
                   "INTERRUPTED": say("交付中断", "interrupted"),
                   "BLOCKED": say("交付系统拒绝导出", "export refused")}.get(row["status"], say("结果未知", "unknown"))
         if row["published"] is True and row["status"] != "DELIVERED":
             status += say("，但记录显示文件已导出", ", but the record says files were exported")
-        lines.extend(["", say(f"第 {i} 次交付　{status}。{read}。", f"Delivery {i} · {status}. {read.capitalize()}."),
+        lines.extend(["", say(f"第 {i} 次交付　{status}。{read}", f"Delivery {i} · {status}. {read}"),
                       say(f"交付前复查　验迹判定{sent}，交付系统收到{received}。",
                           f"Before export, Yanji reported {sent}. Delivery received {received}.")])
         if details:

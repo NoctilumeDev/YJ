@@ -37,7 +37,7 @@ _CHANNEL_SECTIONS = {
     2: {"assignment", "tool_request", "dispatch", "tool_result", "tool_reply", "tool_history", "claim", "agent_report"},
     3: {"execution", "business_evidence", "original"},
     4: {"check_request", "checker_findings"},
-    5: {"verdict", "verdict_report", "verdict_explanation"},
+    5: {"verdict", "verdict_report", "verdict_explanation", "explanation"},
     6: {"differences", "difference_explanation"},
     7: {"confirmation", "execution_permission", "delivery_permission"},
     8: {"delivery", "readback"},
@@ -113,6 +113,8 @@ def _category(kind, name):
         return 1, "id" if name == "contract.json" else None
     if name == "request.json":
         return 0, "candidate_sha256"
+    if re.fullmatch(r"checks/[^/]+/observation\.json", name):
+        return 4, None
     if name.startswith("checks/") and not name.endswith(("/result.json", "/response.json")):
         return 3, None
     if name.startswith(("checks/", "messages/", "tool-sources/")) or name in ("observations.json", "selection.json"):
@@ -122,9 +124,10 @@ def _category(kind, name):
     return (2 if name.startswith("candidate/") else 0), None
 
 
-def _record(node, path, name, digest, output, task_id):
+def _record(node, path, name, digest, output, task_id, store_path):
     number, field = _category(node.get("kind", "task"), name)
-    ref = {"path": _relative(path, output), "sha256": digest, "name": name}
+    ref = {"path": _relative(path, output), "sha256": digest, "name": name,
+           "store_path": store_path}
     if field:
         raw = read_stable_bytes(path, label=name, max_bytes=32 * 1024 * 1024)
         if sha256_bytes(raw) != digest:
@@ -157,7 +160,7 @@ def _sections():
     return {key: [] for key in _SECTIONS}
 
 
-def _task(task, directory, output, findings):
+def _task(task, directory, output, findings, destinations=()):
     page = output / directory
     page.mkdir()
     node = {"task_id": task.name, "directory": directory, "runs": [], "sections": _sections()}
@@ -166,7 +169,8 @@ def _task(task, directory, output, findings):
     # reviewed files differ from those linked below.
     before = dict(_files(task, []))
     try:
-        report = reconcile(task.parent, task.name)
+        report = (reconcile(task.parent, task.name, destinations) if destinations
+                  else reconcile(task.parent, task.name))
     except _ERRORS:
         findings.append({"code": "DOSSIER_REVIEW_UNAVAILABLE", "file": ".", "task_id": task.name,
                          "zh": "未能完成对账。下方只列出能读取的原件。",
@@ -184,7 +188,10 @@ def _task(task, directory, output, findings):
                 run = {"kind": kind, "run_id": row[key], "sections": _sections()}
                 run.update({k: row[k] for k in ("source_verdict", "received_verdict", "execution_status",
                             "includes_diagnosis", "action", "process_status", "status", "published",
-                            "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256") if k in row})
+                            "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
+                            "reviewed_candidate_sha256") if k in row})
+                if kind == "delivery" and destinations:
+                    run.update({k: row[k] for k in ("actual_sha256", "receipt_sha256", "actual_receipt_sha256")})
                 request = row.get("request") or {}
                 if request.get("task_id") == task.name and request.get("attempt_id") == row[key]:
                     run.update({k: request[k] for k in ("contract_sha256", "candidate_sha256", "created_at")
@@ -213,10 +220,13 @@ def _task(task, directory, output, findings):
             target = runs[key]
             parts = parts[2:]
         try:
-            _record(target, path, "/".join(parts), digest, output, task.name)
+            _record(target, path, "/".join(parts), digest, output, task.name, path.relative_to(task.parent).as_posix())
         except _ERRORS:
             findings.append(_omitted(relative.as_posix(), task.name))
 
+    if node["runs"]:
+        from .inspection.history import indexed_order
+        node["event_order"] = indexed_order(output, node)
     for i, run in enumerate(node["runs"], 1):
         run["directory"] = directory + f"/R{i:03d}"
         (output / run["directory"]).mkdir()
@@ -429,7 +439,7 @@ def _text(value):
     return re.sub(r"([\\\x60*[\]<>!#|])", r"\\\1", text)
 
 
-def _pages(index, output, lang):
+def _pages(index, output, lang, review=False, web=False):
     def say(zh, en):
         return en if lang == "en" else zh
 
@@ -481,7 +491,9 @@ def _pages(index, output, lang):
             exported = {True: say("记录显示已导出。", "The record says files were exported."),
                         False: say("记录显示未导出。", "The record says no files were exported.")}
             status = _text(run.get("status") or unknown)
-            return verdicts + " " + status + " · " + exported.get(run.get("published"), say("是否导出未知。", "Export unknown."))
+            from .reconciliation_text import readback_text
+            statement = exported.get(run.get("published"), say("是否导出未知。", "Export unknown."))
+            return " ".join((verdicts, status, "·", statement, readback_text(run.get("readback"), lang)))
         execution = _text(run.get("execution_status") or unknown)
         note = say(" 本轮包含排查，不能据此确认已修复。", " A diagnosis here cannot establish a fix.") \
             if run.get("includes_diagnosis") else ""
@@ -512,20 +524,35 @@ def _pages(index, output, lang):
                  *(item[k] for k in fields if item.get(k)), item["file"]) if value) for item in items]
 
     parent = say("[返回上一级](../README.md)", "[Up one level](../README.md)")
-    limits = say("卷宗只列出选中的本机记录，未核实签发人或导出目录。修订授权只适用于相应的修改。"
-                 "没有链接的决定仍属未知。要确认是否导出，请看交付记录。",
-                 "This index covers selected local records. It did not verify who issued them or inspect export folders. "
-                 "Revision approvals cover only those changes. An unlinked decision remains unknown. "
-                 "Check delivery records to see whether files were exported.")
+    limits = say("卷宗只列出选中的本机记录，未核实签发人。修订授权只适用于相应的修改。没有链接的决定仍属未知。",
+                 "This index covers selected local records. The issuer is unverified. "
+                 "Revision approvals cover only those changes. An unlinked decision remains unknown. ")
+    if "no-destination-readback" in index["limits"]:
+        limits += say("本次未核对导出目录。", "Export folders were not inspected.")
+    else:
+        limits += say("本次只核对明确指定且与交付记录对应的目录。结果见各次交付。",
+                      "Only selected directories matching a delivery record were checked. See each delivery.")
     findings = index["findings"]
-    root = ["# " + say("项目 ", "Project ") + _text(index["project"]), "",
-            (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
-             if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records.")),
+    overview = (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
+               if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records."))
+    extra = index.get("review_notes", 0)
+    if extra:
+        overview = say(f"对账与原件目录列出 {len(findings)} 处差异。[组件索引](review.json) 另有 {extra} 条待核实提示。",
+                      f"Reconciliation and directory findings · {len(findings)}. "
+                      f"Additional [component index](review.json) notes · {extra}.")
+    root = ["# " + say("项目 ", "Project ") + _text(index["project"]), "", overview,
             "", limits, "",
             say("生成时间 ", "Generated at ") + index["generated_at"], "",
             say("[机器索引](index.json) 列出相对路径和文件的 SHA-256。链接后的斜杠路径指向 JSON 中的具体位置。",
                 "The [machine index](index.json) lists relative paths and file SHA-256 hashes. "
                 "A slash path after a link points to a field inside the JSON file."), ""]
+    if web:
+        root[2:2] = [say("[打开验迹](index.html) · 先选卷宗范围，或直接查看全工程的组件。",
+                         "[Open Yanji](index.html) · Choose a scope or inspect a component across the project."), ""]
+    if review:
+        root.extend([say("[组件与版本反查](review.json) 按合同要求关联原件。可先核对检查器的取值和本轮原始结果。",
+                         "The [component and version index](review.json) links records by requirement. "
+                         "Start with the checker reading and the original result of this run."), ""])
     if index["channels"] is None:
         root.append(say("这次没有指定交接目录。", "No handoff folder was selected."))
     else:
@@ -557,10 +584,24 @@ def _pages(index, output, lang):
             if not task["runs"]:
                 for lines in (page, root):
                     lines.append("  - " + say("没有可列出的运行记录。", "No runs to show."))
-            for run in task["runs"]:
+            # Rnnn folders are stable directory addresses. Only the event chain gives a sequence.
+            ordered = task["runs"]
+            events = {entry["node"]: entry for entry in task.get("event_order") or ()}
+            def run_key(run):
+                return "/".join((run["kind"], task["task_id"], run["run_id"]))
+            if events:
+                ordered = sorted(ordered, key=lambda run: events[run_key(run)]["sequence"])
+            elif ordered:
+                for lines in (page, root):
+                    lines.append(say("无法核实事件顺序，以下按目录列出。",
+                                     "Event order is unconfirmed. Listed by folder."))
+            for run in ordered:
                 directory = run["directory"]
                 label = run["run_id"]
                 result = summary(run)
+                if events:
+                    number = events[run_key(run)]["sequence"]
+                    result = say(f"任务事件 #{number}", f"Task event #{number}") + " · " + result
                 for lines, start, indent in ((page, sub, ""), (root, "", "  ")):
                     lines.append(indent + "- " + link(label, directory + "/README.md", start) + " · " + result)
                 related = [f for f in task_issues if label in (f.get("agent_id"), f.get("delivery_id"),
@@ -617,10 +658,14 @@ def _pages(index, output, lang):
 
 
 def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
-                  pins=(), lang: str = "en", operator_records=()) -> dict:
+                  pins=(), lang: str = "en", operator_records=(), review: bool = False, web: bool = False,
+                  checker_notes=(), portable: bool = False, include_checker_source: bool = False,
+                  deliveries=()) -> dict:
     """Group selected task IDs by module. Only the new output directory is writable."""
     if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
         raise ValueError("Select tasks and use en or zh")
+    if include_checker_source and not web:
+        raise ValueError("Checker previews require a web dossier")
     store = checked_path(store)
     output = checked_path(output, exists=False)
     if output.exists():
@@ -637,6 +682,14 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
             if paths_overlap(root, output):
                 raise ValueError("The index must be outside the record directories")
             _relative(root, output)  # Check volume compatibility before creating any files.
+    destinations = {}
+    for owner, directory in deliveries:
+        if owner not in tasks:
+            raise ValueError("Select the task for this delivery")
+        path = checked_path(Path(directory), exists=False)
+        if paths_overlap(path, output):
+            raise ValueError("The index must be outside the selected delivery directories")
+        destinations.setdefault(owner, []).append(path)
     selected = {}
     for owner, file in operator_records:
         path = Path(file)
@@ -654,12 +707,12 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
             raise ValueError("Task records not found")
         grouped.setdefault(module, []).append(task)
 
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(mode=0o700 if portable else 0o777, parents=True, exist_ok=False)
     modules, findings = [], []
     for i, label in enumerate(sorted(grouped), 1):
         directory = f"M{i:03d}"
         (output / directory).mkdir()
-        nodes = [_task(task, directory + f"/T{j:03d}", output, findings)
+        nodes = [_task(task, directory + f"/T{j:03d}", output, findings, destinations.get(task.name, ()))
                  for j, task in enumerate(sorted(grouped[label]), 1)]
         for node in nodes:
             if node["task_id"] in selected:
@@ -670,9 +723,23 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
               "project": store.name, "modules": modules, "channels": handoffs,
               "findings": [{**item, "scope": "task"} for item in findings] +
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
-              "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
+              "limits": ["local-records-only", "selected-destination-readback" if destinations else "no-destination-readback",
+                         "no-authorization-decision",
                          "matching-identifiers-only"]}
-    _pages(result, output, lang)
+    review = bool(review or web or checker_notes or portable)
+    if review:
+        from .inspection import build_review
+        inspection = build_review(result, output, _SECTIONS, checker_notes)
+        if portable:
+            from .inspection.archive import preserve
+            preserve(output, result, inspection)
+        result["review_notes"] = sum(len(row["notes"]) for row in inspection["nodes"])
+        _write(output / "review.json", _json(inspection))
+        if web:
+            from .inspection.page import render
+            _write(output / "index.html", render(output, inspection, lang,
+                                                include_checker_source=include_checker_source))
+    _pages(result, output, lang, review, web)
     for item in result["findings"] + (handoffs or {}).get("findings", []):
         item.pop("zh", None)
     _write(output / "index.json", _json(result))

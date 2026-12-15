@@ -336,6 +336,11 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
               "staging_readback": None, "issues": records.issues}
     attempt = attempts.get(report["attempt_id"], {})
     original = _compare(records, report, attempt, source, received, started)
+    # A refused export has no published artifact. Its pre-export check can still
+    # be traced back to the submitted version when all three writers agree.
+    if (status == "BLOCKED" and published is False and started and source and received
+            and not records.issues and _digest(original.get("candidate_sha256"))):
+        report["reviewed_candidate_sha256"] = original["candidate_sha256"]
     if (staged or receipt or report["candidate_sha256"] is not None) and not _receipt_ok(
             receipt, report, original, records.hashes.get("receipt.json")):
         issue("RECEIPT_MISMATCH", "receipt.json", "保存的收据与验收版本或交付记录对不上。",

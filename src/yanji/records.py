@@ -429,7 +429,10 @@ def describe(value, *, language="zh", source=None) -> dict:
         notes["received_sha256"] = ("结束时保存的接收记录文件摘要。另查两边的结论是否一致。",
                                     "Digest of the received file at delivery close. Compare the two verdicts separately.")[index]
     if kind == "evidence" and "captured_at" in record:
-        if record.get("source") == "yanji-observer/1":
+        if record.get("source") == "yanji-observer/2":
+            notes["captured_at"] = ("宿主记录该项观察结果的时间。业务采样时间请查原件。",
+                                    "When the host recorded this observation. See the original for sampling time.")[index]
+        elif record.get("source") == "yanji-observer/1":
             notes["captured_at"] = ("这里沿用请求创建时间。实际观察时间还要另查。",
                                     "This copies the request time. Check separately when the observation occurred.")[index]
         else:

@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veritrail-testlab"
-version = "0.4.0"
+version = "0.5.0"
 description = "Check code against agreed requirements, review evidence, and export verified files"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
 dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
 
 [project.scripts]
 testlab = "testlab.__main__:main"
@@ -19,6 +22,7 @@ yanji-language = "yanji_language.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"yanji.inspection" = ["web/*.js", "web/*.css", "web/symbols.svg", "web/LICENSE.lucide", "web/yanji.png"]
 testlab = ["*.c"]
 yanji = ["data/*/*.json", "data/*/broken/*", "data/*/fixed/*", "data/*/attacks/*", "data/controlled/candidate/*.py", "data/controlled/observer/*.py"]
 

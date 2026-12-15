@@ -1,4 +1,5 @@
 """Follow the generated guide back to the product's retained files."""
+from copy import deepcopy
 from hashlib import sha256
 import json
 import os
@@ -13,6 +14,8 @@ from urllib.parse import unquote
 from yanji import channels, exchange, revision
 from yanji.dossier import build_dossier
 from yanji.examples import demo, sample
+from yanji.inspection import page
+from yanji.inspection.snapshot import Snapshot
 from yanji.reconcile import reconcile
 from yanji.store import read_json, write_json
 from yanji.workflow import Product
@@ -177,6 +180,18 @@ class DossierTests(unittest.TestCase):
         self.assertEqual({item["code"] for item in result["findings"]}, {"DELIVERY_NOT_REQUESTED"})
         task = result["modules"][0]["tasks"][0]
         failed, fixed, agent, first, second = task["runs"]
+        finished = [e["data"]["delivery_id"] for f in sorted((self.host / "demo/events").glob("*.json"))
+                    if (e := read_json(f))["kind"] == "DELIVERY_FINISHED"]
+        exports = {x["run_id"]: x for x in (first, second)}
+        expected = [failed, agent, fixed, *(exports[key] for key in finished)]
+        self.assertEqual([step["node"].split("/")[-1] for step in task["event_order"]],
+                         [run["run_id"] for run in expected])
+        for directory in ("", task["directory"]):
+            text = (self.out / directory / "README.md").read_text(encoding="utf-8")
+            positions = [text.index("[" + run["run_id"] + "]") for run in expected]
+            self.assertEqual(positions, sorted(positions))
+            for step in task["event_order"]:
+                self.assertIn("Task event #" + str(step["sequence"]), text)
         self.assertEqual([failed["source_verdict"], fixed["source_verdict"]], ["FAIL", "PASS"])
         raw = {ref["name"] for ref in failed["sections"]["03-original-observations"]}
         self.assertIn("checks/domain/request.json", raw)
@@ -191,6 +206,59 @@ class DossierTests(unittest.TestCase):
             self.assertIn("outcome.json", {r["name"] for r in delivery["sections"]["08-delivery"]})
             verdicts = {r["name"] for r in delivery["sections"]["05-verdict"]}
             self.assertTrue({"source/acceptance-report.json", "received.json"} <= verdicts)
+
+    def test_snapshot_keeps_each_ledger_and_export_with_its_recorded_owner(self):
+        build_dossier(self.host, self.out, {"demo": "ledger"}, web=True, portable=True)
+        entry = self.out / "index.html"
+        original = Snapshot(entry, sha256(entry.read_bytes()).hexdigest())
+        target = self.root / "repinned.html"
+        early = deepcopy(original.review)
+        for fid, key in early["store_paths"].items():
+            early["files"][fid]["store_key"] = key
+        del early["store_paths"]
+        early["store_keys"] = "yanji-store-keys/1"
+        raw = page.render_snapshot(early, original.previews, "en")
+        target.write_bytes(raw)
+        self.assertEqual(Snapshot(target, sha256(raw).hexdigest()).nodes, original.nodes)
+        for kind, name in (("attempt", "checks/domain/concurrent/snapshot.json"),
+                           ("delivery", "outcome.json"), ("delivery", "receipt.json"),
+                           ("delivery", "received.json"), ("delivery", "request.json"),
+                           ("attempt", "contract.json")):
+            with self.subTest(kind=kind, name=name):
+                review = deepcopy(original.review)
+                a, b = [r for n in review["nodes"] if n["kind"] == kind
+                        for r in n["records"] if r["name"] == name and not r.get("origin")]
+                self.assertNotEqual(a["file"], b["file"])
+                for ref in (a, b):
+                    self.assertTrue(review["store_paths"][ref["file"]].endswith("/" + name))
+                    self.assertEqual(set(review["files"][ref["file"]]), {"path", "sha256", "source_mode"})
+                if name == "contract.json":
+                    self.assertEqual(review["files"][a["file"]]["sha256"], review["files"][b["file"]]["sha256"])
+                a["file"], b["file"] = b["file"], a["file"]
+                raw = page.render_snapshot(review, original.previews, "en")
+                target.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "Store record owner"):
+                    Snapshot(target, sha256(raw).hexdigest())
+                # Old portable readers have no store keys. Check the receipts and IDs separately.
+                if name != "contract.json":
+                    del review["store_paths"]
+                    raw = page.render_snapshot(review, original.previews, "en")
+                    target.write_bytes(raw)
+                    with self.assertRaisesRegex(ValueError, "Attempt receipt|Delivery record|Delivery receipt"):
+                        Snapshot(target, sha256(raw).hexdigest())
+
+    def test_snapshot_preserves_discrepancies_recorded_before_collection(self):
+        run = sorted((self.host / "demo/attempts").iterdir())[-1]
+        receipt = next((self.host / "demo/deliveries").glob("*/receipt.json"))
+        for path in (run / "checks/domain/concurrent/snapshot.json", receipt):
+            path.write_bytes(path.read_bytes() + b"\n")
+        build_dossier(self.host, self.out, {"demo": "ledger"}, web=True, portable=True)
+        entry = self.out / "index.html"
+        saved = Snapshot(entry, sha256(entry.read_bytes()).hexdigest())
+        for key, expected in (("attempt/demo/" + run.name, "ATTEMPT_FILES_MISMATCH"),
+                              ("delivery/demo/" + receipt.parent.name, "DELIVERY_RECEIPT_MISMATCH")):
+            self.assertIn(expected, {r["code"] for r in saved.nodes[key]["findings"]})
+            self.assertEqual(saved.nodes[key]["source_verdict"], "PASS")
 
     def test_both_languages_keep_missing_conflicting_and_unsafe_records_visible(self):
         received = next((self.task / "deliveries").glob("*/received.json"))

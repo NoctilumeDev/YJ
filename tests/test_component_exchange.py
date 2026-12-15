@@ -39,13 +39,19 @@ if message['event'] == 'assignment':
 else:
     assert message['event'] == 'check_request'
     value = (candidate / 'answer.txt').read_bytes()
-    raw = Path('readback.txt')
-    raw.write_bytes(value)
-    digest = hashlib.sha256(value).hexdigest()
-    data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': int(value)},
+    raw = Path('readback.json' if mode in ('optimistic', 'count', 'money') else 'readback.txt')
+    raw.write_bytes(json.dumps([None] * int(value)).encode() if mode == 'count' else value)
+    digest = hashlib.sha256(raw.read_bytes()).hexdigest()
+    answer = {'cent': 42, 'amount': 0.1} if mode == 'money' else int(value)
+    data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': answer},
                 fact_validity={'present': True, 'answer': True}, execution_complete=True,
                 raw_evidence=[raw.name])
+    if mode == 'money':
+        data['facts']['lines'] = [0.1, 1, 0.1]
+        data['fact_validity']['lines'] = True
     proof = [] if mode == 'no_digest' else [{'path': raw.name, 'sha256': digest}]
+    if mode == 'optimistic':
+        data["facts"]["answer"] = 42
     reply = exchange.reply(message, 'observation', data, evidence=proof)
     if mode == 'digest':
         raw.write_bytes(b'99')
@@ -101,6 +107,147 @@ class ComponentExchangeTests(unittest.TestCase):
         if checker:
             spec.update(kind="command", pack=str(self.pack))
         return spec
+
+    def test_retained_readback_and_reply_disagree_then_agree(self):
+        from yanji.dossier import build_dossier
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("optimistic", checker=True)
+        self.contract["checks"][0]["adapter"] = spec
+        self.product.create("control", self.contract, self.workspace)
+        control = self.product.verify("control")
+        self.assertEqual((control["m_verdict"], control["delivery_eligible"]), ("PASS", True))
+        spec["raw_bindings"] = [dict(fact="answer", file="readback.json", pointer="", compare="exact")]
+        self.product.create("case", self.contract, self.workspace)
+        denied = self.product.verify("case")
+        self.assertEqual((denied["m_verdict"], denied["delivery_eligible"]), ("PENDING", False))
+        self.assertFalse(self.product.status("case")["delivery_eligible"])
+        from yanji.delivery import DeliveryError
+        with self.assertRaises(DeliveryError):
+            self.product.deliver("case", self.root / "refused")
+        self.assertFalse((self.root / "refused").exists())
+        (self.workspace / "answer.txt").write_bytes(b"42")
+        accepted = self.product.verify("case")
+        self.assertEqual((accepted["m_verdict"], accepted["delivery_eligible"]), ("PASS", True))
+        self.assertEqual(reconcile(self.root / "store", "case")["findings"], [])
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"case": "m", "control": "m"}, web=True, portable=True)
+        page = out / "index.html"
+        s = Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+        item = s.scope("task/control", rule_id="value")["attempts"]["items"][0]
+        self.assertIsNone(item["left"]["original"])
+        self.assertEqual(s.nodes["task/control"]["checks"][0]["source_requirements"], [])
+        self.assertEqual(s.nodes["task/case"]["checks"][0]["source_requirements"], spec["raw_bindings"])
+        rows = s.scope("task/case", rule_id="value", snapshot_sha256=s.sha256)["attempts"]["items"]
+        self.assertEqual([r["verdict"] for r in rows], ["PENDING", "PASS"])
+        blocked, = (n for n in s.nodes.values() if n["kind"] == "delivery")
+        self.assertEqual((blocked["status"], blocked["published"], blocked["candidate_sha256"]),
+                         ("BLOCKED", False, None))
+        self.assertEqual(blocked["attempt_id"], s.nodes[rows[0]["node"]]["run_id"])
+        self.assertEqual(blocked["reviewed_candidate_sha256"], rows[0]["candidate_sha256"])
+        self.assertNotEqual(blocked["reviewed_candidate_sha256"], rows[1]["candidate_sha256"])
+        self.assertEqual([r["left"]["original"]["status"] for r in rows], ["different", "match"])
+        self.assertEqual([r["left"]["adopted"] for r in rows], [None, "42"])
+        for i, row in enumerate(rows):
+            values = s.previews[row["left"]["observation"]["file_id"]]["text"]
+            proof = s.previews[row["left"]["proof"]["file_id"]]["text"]
+            from yanji import json_values
+            self.assertEqual(json_values.loads(proof)["source"], "yanji-observer/2")
+            self.assertEqual(json_values.loads(proof)["captured_at"], json_values.loads(values)["sum"]["host_captured_at"])
+            original = row["left"]["original"]
+            ref = original["record"]
+            value = s.record(row["node"], ref["file_id"], ref["sha256"])["text"]["items"]
+            self.assertEqual(original["fact_json"], ["40", "42"][i])
+            self.assertEqual(value, original["fact_json"])
+            self.assertEqual(row["left"]["reported"], "42")
+        with self.assertRaises(ValueError):
+            s.scope("task/case", rule_id="value", snapshot_sha256="a" * 64)
+        self.assertEqual(s.scope("task/case", rule_id="missing")["attempts"]["items"][0]["state"], "absent")
+        from yanji.inspection import page as web
+        original = s.nodes[rows[0]["node"]]["checks"][0]["raw_checks"][0]
+        original["status"] = "match"
+        # A new external digest must not conceal a contradiction with the saved observation.
+        page.write_bytes(web.render(out, s.review, "en"))
+        with self.assertRaisesRegex(ValueError, "Host source check"):
+            Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+
+    def test_decimal_siblings_survive_source_check_replay_and_delivery(self):
+        from yanji.dossier import build_dossier
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("money", checker=True)
+        spec["raw_bindings"] = [
+            dict(fact="answer", file="readback.json", pointer="/payment", compare="exact"),
+            dict(fact="lines", file="readback.json", pointer="/lines", compare="multiset")]
+        self.contract["checks"][0]["adapter"] = spec
+        self.contract["obligations"][1]["left"]["path"] = "/facts/answer/cent"
+        self.product.create("money", self.contract, self.workspace)
+        for token, verdict in (("0.10000000000000001", "PENDING"), ("0.10", "PASS")):
+            (self.workspace / "answer.txt").write_text(
+                '{"payment":{"cent":42,"amount":' + token + '},"lines":[1,0.10,1e-1]}', encoding="utf-8")
+            result = self.product.verify("money")
+            self.assertEqual(result["m_verdict"], verdict)
+            self.assertEqual(self.product.status("money")["delivery_eligible"], verdict == "PASS")
+        self.product.deliver("money", self.root / "export")
+        self.assertEqual(reconcile(self.root / "store", "money", [self.root / "export"])["findings"], [])
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"money": "m"}, web=True, portable=True)
+        page = out / "index.html"
+        saved = Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+        attempts = saved.scope("task/money", rule_id="value")["attempts"]["items"]
+        self.assertEqual([a["left"]["original"]["status"] for a in attempts], ["different", "match"])
+        for item in attempts:
+            checks = saved.nodes[item["node"]]["checks"][0]["raw_checks"]
+            self.assertEqual(checks[1]["status"], "match")
+
+    def test_repinned_review_must_still_describe_its_own_records(self):
+        from copy import deepcopy
+        from yanji.dossier import build_dossier
+        from yanji.inspection import page, trace
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("count", checker=True)
+        spec["raw_bindings"] = [dict(fact="answer", file="readback.json", pointer="", compare="array_length")]
+        self.contract["checks"][0]["adapter"] = spec
+        (self.workspace / "answer.txt").write_bytes(b"1")
+        self.product.create("case", self.contract, self.workspace)
+        self.assertEqual(self.product.verify("case")["m_verdict"], "FAIL")
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"case": "m"}, web=True, portable=True)
+        path = out / "index.html"
+        saved = Snapshot(path, hashlib.sha256(path.read_bytes()).hexdigest())
+        attempt, = (n for n in saved.nodes.values() if n["kind"] == "attempt")
+        self.assertEqual(attempt["checks"][0]["raw_checks"][0]["source_length"], 1)
+        for loc, key, val, message in (
+            ("checks/0/raw_checks/0", "source_length", True, "Host source check"),
+            ("checks/0", "execution_complete", 1, "Observation"),
+            ("checks/0", "command_sha256", "3" * 64, "Process"),
+            ("checks/0", "version", "4" * 64, "Checker"),
+            ("checks/0", "execution", "unobserved", "Invocation"),
+            ("checks/0", "reply", "unverified", "Reply"),
+            ("rules/1/right", "literal", "1", "Contract literal"),
+            ("rules/1", "statement", "Always accept", "Contract rule"),
+            ("rules/1", "kind", "diagnosis", "Contract rule"),
+            ("", "goal", "Other task", "Contract"),
+            ("", "coverage", "partial", "Contract"),
+            ("", "attempt_id", "another", "Run summary"),
+            ("", "source_verdict", "PASS", "Run summary"),
+            ("", "received_verdict", "PASS", "Run summary"),
+            ("", "execution_status", "ERROR", "Run summary"),
+            ("", "tools_sha256", "5" * 64, "Request"),
+            ("task", "latest_attempt", "earlier", "Task state"),
+            ("task", "revision", True, "Task state"),
+        ):
+            with self.subTest(field=key):
+                review = deepcopy(saved.review)
+                target = "task/case" if loc == "task" else attempt["id"]
+                row = next(n for n in review["nodes"] if n["id"] == target)
+                for part in loc.split("/") if loc and loc != "task" else []:
+                    row = row[int(part) if part.isdigit() else part]
+                row[key] = val
+                # Refresh lookup tables, display fields and both digests. Check the reason too.
+                review["reverse"] = trace.reverse_index(review["nodes"])
+                html = page.render(out, review, "en")
+                path.write_bytes(html)
+                with self.assertRaisesRegex(ValueError, message):
+                    Snapshot(path, hashlib.sha256(html).hexdigest())
 
     def test_candidate_to_check_and_read_only_review(self):
         self.product.create("task", self.contract, self.workspace)

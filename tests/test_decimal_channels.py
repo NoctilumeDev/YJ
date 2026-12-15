@@ -204,9 +204,16 @@ class DecimalChannels(TestCase):
         path.write_bytes(raw)
         for lang in ("zh", "en"):
             out = self.root / lang
-            build_dossier(product.root, out, {"demo": "test"}, channels=self.wire, pins=[pin], lang=lang)
+            build_dossier(product.root, out, {"demo": "test"}, channels=self.wire, pins=[pin], lang=lang,
+                          review=True)
             data = json.loads((out / "index.json").read_bytes())
             unverified, = data["channels"]["unverified"]
+            review = json.loads((out / "review.json").read_bytes())
+            entry, = [r for r in review["nodes"][0]["records"] if r["name"] == unverified["name"]]
+            self.assertEqual(entry["roles"], {"channels": "unverified"})
+            self.assertEqual(entry["field"], unverified["field"])
+            self.assertNotIn("task_id", entry)
+            self.assertEqual(review["files"][entry["file"]]["sha256"], sha256(raw).hexdigest())
             self.assertEqual((out / unverified["path"]).resolve(), path)
             self.assertEqual(unverified["sha256"], sha256(raw).hexdigest())
             self.assertNotIn("task_id", unverified)

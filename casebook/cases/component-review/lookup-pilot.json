@@ -1,0 +1,117 @@
+{
+  "when": "2026-12-15",
+  "reader_source": "4ef8dccfdc712ec0661a360f93122645917d1f2b",
+  "arms": {
+    "A": "Three complete JSON records via one read_files call",
+    "B": "One contract item via one inspect_scope call"
+  },
+  "clock": "Wall time in seconds from Codex CLI launch through exit",
+  "checks": [
+    "attempt",
+    "raw",
+    "reported",
+    "adopted",
+    "rule_status",
+    "verdict",
+    "raw_pointer",
+    "raw_hash12"
+  ],
+  "trials": [
+    {
+      "pair": 1,
+      "field": "issue1",
+      "arm": "A",
+      "tool_utf8_bytes": 7663,
+      "elapsed_seconds": 21.01,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 73357,
+      "cached_input_tokens": 65308,
+      "output_tokens": 267
+    },
+    {
+      "pair": 1,
+      "field": "issue1",
+      "arm": "B",
+      "tool_utf8_bytes": 2918,
+      "elapsed_seconds": 16.87,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 54842,
+      "cached_input_tokens": 46788,
+      "output_tokens": 196
+    },
+    {
+      "pair": 2,
+      "field": "permute",
+      "arm": "B",
+      "tool_utf8_bytes": 3007,
+      "elapsed_seconds": 19.38,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 54889,
+      "cached_input_tokens": 46790,
+      "output_tokens": 228
+    },
+    {
+      "pair": 2,
+      "field": "permute",
+      "arm": "A",
+      "tool_utf8_bytes": 7693,
+      "elapsed_seconds": 22.74,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 69104,
+      "cached_input_tokens": 62107,
+      "output_tokens": 284
+    },
+    {
+      "pair": 3,
+      "field": "permute",
+      "arm": "B",
+      "tool_utf8_bytes": 2909,
+      "elapsed_seconds": 15.69,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 36510,
+      "cached_input_tokens": 28791,
+      "output_tokens": 166
+    },
+    {
+      "pair": 3,
+      "field": "permute",
+      "arm": "A",
+      "tool_utf8_bytes": 7610,
+      "elapsed_seconds": 19.99,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 72717,
+      "cached_input_tokens": 64800,
+      "output_tokens": 333
+    },
+    {
+      "pair": 4,
+      "field": "issue1",
+      "arm": "A",
+      "tool_utf8_bytes": 7677,
+      "elapsed_seconds": 21.22,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 74548,
+      "cached_input_tokens": 65089,
+      "output_tokens": 237
+    },
+    {
+      "pair": 4,
+      "field": "issue1",
+      "arm": "B",
+      "tool_utf8_bytes": 2939,
+      "elapsed_seconds": 16.08,
+      "calls": 1,
+      "answer_matched": true,
+      "input_tokens": 54825,
+      "cached_input_tokens": 46764,
+      "output_tokens": 182
+    }
+  ]
+}

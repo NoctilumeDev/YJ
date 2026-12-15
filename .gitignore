@@ -7,4 +7,5 @@ __pycache__/
 build/
 dist/
 /runs/
+/frontend/node_modules/
 

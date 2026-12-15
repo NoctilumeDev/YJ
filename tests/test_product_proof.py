@@ -41,6 +41,21 @@ def observations():
 
 
 class ProductContractTests(unittest.TestCase):
+    def test_host_clock_is_explicit_and_old_inputs_keep_request_time(self):
+        value = contract()
+        req = request(value)
+        plan = proof.make_plan(value, req)
+        original = observations()["left"]
+        old = proof.build_evidence(plan, req, "left", original)
+        self.assertEqual((old["source"], old["captured_at"]), ("yanji-observer/1", req["created_at"]))
+        timestamp = "2026-12-07T00:01:23.456789Z"
+        new = proof.build_evidence(plan, req, "left", dict(original, host_captured_at=timestamp))
+        self.assertEqual((new["source"], new["captured_at"]), ("yanji-observer/2", timestamp))
+        self.assertEqual(new["facts"], old["facts"])
+        for bad in (None, 0, "2026-12-07T00:01:23", "later"):
+            with self.assertRaises(ContractError):
+                proof.build_evidence(plan, req, "left", dict(original, host_captured_at=bad))
+
     def test_validated_contract_is_copy_owned_without_semantic_rewrite(self):
         value = contract()
         validated = validate_contract(value)

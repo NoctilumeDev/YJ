@@ -496,6 +496,17 @@ def render_error(value, *, language="zh"):
     key = "error_abort" if error == "ABORTED" else "error_file" if error in {"FileNotFoundError", "PermissionError", "IsADirectoryError"} else "error_json" if error in {"JSONDecodeError", "UnicodeDecodeError"} else "error_other"
     detail = str(value.get("detail", ""))
     known = [
+        (("Expected a review index", "Expected a component index"),
+         ("请指定 review.json 和检查器的完整 SHA-256，使用 64 位小写十六进制。",
+          "Select review.json and the full checker SHA-256 in 64 lowercase hex digits.")),
+        (("Provide a /facts/",),
+         ("请同时填写字段路径和要对照的 JSON 值，例如 --field /facts/orders --equals 1。",
+          "Provide a field path and a JSON value together, such as --field /facts/orders --equals 1.")),
+        (("The reverse index", "The reverse entry"),
+         ("版本索引与轮次记录不一致。请核对原件并重新生成卷宗。",
+          "The version index disagrees with the runs. Check the originals and rebuild the dossier.")),
+        (("Select tasks and use en or zh", "Task path does not match"),
+         ("请核对任务目录，确保任务库里有能读取的任务。", "Check the store and select readable task folders.")),
         (("Select a task and a JSON file for each operator record",),
          ("请为每份原件指定已选中的任务编号和 .json 文件。", "For each record, name a selected task and a .json file.")),
         (("Choose an output directory outside the selected records",),

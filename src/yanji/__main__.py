@@ -95,14 +95,47 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p = command("channels", t("只读核对清单和交接两端的记录", "compare the planned handoffs with both ends' records"))
     p.add_argument("--input", type=Path, required=True, help=t("各方的交接记录目录", "directory holding each writer's records"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
+    p = command("watch", t("跟踪这个任务目录，变动后另存新卷宗", "save a new dossier when this task store changes"))
+    p.add_argument("--output", type=Path, required=True, help=t(
+        "专用本地目录。每版都保留所选原件，请预留空间。", "dedicated local directory with room for each edition's originals"))
+    p.add_argument("--once", action="store_true", help=t("只生成一版", "publish once and exit"))
+    p.add_argument("--interval", type=int, default=3, help=t("两次查看间隔的秒数，默认 3 秒", "seconds between scans, default 3"))
+    p.add_argument("--channels", type=Path, help=t("本工程的交接记录目录", "this project's handoff directory"))
+    p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "saved plan digest, repeat per plan"))
+    p.add_argument("--include-checker-source", action="store_true", help=t(
+        "在页面和 MCP 预览中包含检查器源码", "include checker source in page and MCP previews"))
     p = command("dossier", t("按模块、任务和轮次建立原件目录", "index originals by module, task and run"))
-    p.add_argument("--task", action="append", required=True, help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
+    p.add_argument("--portable", action="store_true", help=t(
+        "把所选原件复制到卷宗，保留当时的内容。含 --review，分享前请检查隐私。",
+        "Copy selected originals into the dossier. Includes --review. Check for private data before sharing."))
+    p.add_argument("--include-checker-source", action="store_true", help=t(
+        "在 --web 页面和 MCP 预览中包含检查器源码，请先检查敏感内容。",
+        "Include checker source in --web and MCP previews. Check for sensitive content first."))
+    scope = p.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--task", action="append", help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
+    scope.add_argument("--all-tasks", action="store_true", help=t("登记本目录中的所有任务，含未完成任务",
+                                                                  "include all tasks in this store, including unfinished ones"))
+    p.add_argument("--checker-note", type=Path, action="append", default=[],
+                   help=t("另列检查器版本的来源声明，未经独立核实。可重复指定，包含 --review",
+                          "link an unverified checker version declaration. Repeat for more files. Includes --review"))
+    p.add_argument("--web", action="store_true", help=t("另存离线只读页面、原文预览和 review.json",
+                                                        "include a read-only offline page, text previews and review.json"))
+    p.add_argument("--review", action="store_true", help=t("另存含字段值和版本引用的 review.json",
+                                                           "also write review.json with field values and version links"))
     p.add_argument("--operator-record", action="append", nargs=2, metavar=("TASK", "FILE"), default=[],
                    help=t("登记一份需求草案、确认、执行授权或交付决定。每份文件指定一次",
                           "link a draft, confirmation, execution permission or delivery decision. Repeat for each file"))
+    p.add_argument("--delivery", action="append", nargs=2, metavar=("TASK", "DIR"), default=[],
+                   help=t("核对这个任务实际导出的程序和收据。每个目标目录指定一次",
+                          "check the exported files and receipt for this task. Repeat for each destination"))
     p.add_argument("--output", type=Path, required=True, help=t("新的目录，须在原件目录之外", "new directory outside the original records"))
     p.add_argument("--channels", type=Path, help=t("另存的交接记录目录", "separate directory of handoff records"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
+    p = command("trace", t("按检查器版本反查卷宗中的要求和原判", "find requirements and original decisions by checker version"))
+    p.add_argument("--index", required=True, type=Path, help=t("所查卷宗的 review.json", "review.json for the selected dossier"))
+    p.add_argument("--version-sha256", required=True, help=t("检查器版本的完整摘要", "full checker version digest"))
+    p.add_argument("--field", help=t("可选，原判采用的 /facts/ 字段路径", "optional /facts/ path in an original decision"))
+    p.add_argument("--equals", help=t("与 --field 一起用，填写 JSON 值", "JSON value to compare with --field"))
     p = command("reconcile", t("只读核对历次验收和交付，列出差异与缺失", "compare checks with delivery records without authorizing or changing anything"))
     p.add_argument("--channels", type=Path, help=t("同时查这项任务的交接记录", "include this task's handoffs"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
@@ -193,16 +226,31 @@ def main(argv: list[str] | None = None) -> int:
             option == "--lang" or option.startswith("--lang=") for option in argv)):
         args.lang = "en"
     try:
+        if args.command == "watch":
+            from .inspection.inbox import run
+            return run(args)
         if args.command == "channels":
             from .channels import review_channels, render_channels
             from .message_io import technical_review
             report = review_channels(args.input, pins=args.pin)
             print(render_channels(report, args.lang, args.details) if args.human else dumps(technical_review(report)))
             return 0
+        if args.command == "trace":
+            from .inspection.trace import trace_file
+            result = trace_file(args.index, args.version_sha256, args.field, args.equals)
+            if args.human:
+                from .inspection.trace import describe_trace
+                print(describe_trace(result, args.lang))
+            else:
+                print(dumps(result))
+            return 0
         if args.command == "dossier":
             from .dossier import build_dossier
             tasks = {}
-            for spec in args.task:
+            if args.all_tasks:
+                from .inspection import all_tasks
+                tasks = all_tasks(args.store)
+            for spec in args.task or []:
                 task, sep, module = spec.partition("=")
                 if task in tasks:
                     raise ValueError("Select each task only once")
@@ -210,14 +258,27 @@ def main(argv: list[str] | None = None) -> int:
             if args.pin and not args.channels:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
-                                  lang=args.lang, pins=args.pin, operator_records=args.operator_record)
+                                  lang=args.lang, pins=args.pin, operator_records=args.operator_record,
+                                  deliveries=args.delivery,
+                                   review=args.review, web=args.web, checker_notes=args.checker_note,
+                                   portable=args.portable, include_checker_source=args.include_checker_source)
             entry = args.output / "README.md"
             count = len(index["findings"])
+            extra = {"review": str(args.output / "review.json")} if "review_notes" in index else {}
+            if extra:
+                extra["review_notes"] = index["review_notes"]
+            if args.web:
+                extra["page"] = str(args.output / "index.html")
             if args.human:
-                print(choose((f"有 {count} 处需要核实。打开 {entry} 查看原件。",
-                              f"Items to check · {count}. Open {entry} to find the originals."), args.lang))
+                total = count + extra.get("review_notes", 0)
+                print(choose((f"有 {total} 处需要核实。打开 {entry} 查看原件。",
+                              f"Items to check · {total}. Open {entry} to find the originals."), args.lang))
+                if extra:
+                    print(choose(("组件反查", "Component index"), args.lang), extra["review"])
+                if args.web:
+                    print(choose(("打开验迹", "Open Yanji"), args.lang), extra["page"])
             else:
-                print(dumps({"index": str(args.output / "index.json"), "guide": str(entry), "findings": count}))
+                print(dumps({"index": str(args.output / "index.json"), "guide": str(entry), "findings": count, **extra}))
             return 0
         if args.command == "message":
             from . import exchange, message_io
@@ -318,13 +379,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except KeyboardInterrupt:
         value = {"error": "ABORTED"}
-        if args.command not in {"records", "reconcile", "message", "channels", "dossier"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 130
     except Exception as exc:
         value = {"error": type(exc).__name__, "detail": str(exc)}
-        if args.command not in {"records", "reconcile", "message", "channels", "dossier"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 1

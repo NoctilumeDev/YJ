@@ -6,6 +6,8 @@
 
 People, agents and checkers can read the same message. Look at who reported what, which request it answers, what supports it and what’s missing. Switching the language of the explanation leaves the original words, numbers and results intact.
 
+For a command checker, declare the attachment, field and comparison in `raw_bindings` in the contract. See [what happens when the original disagrees with a reply](evidence.md).
+
 ## Try one request and reply
 
 Open the [check request](../../examples/messages/request.json) and the [checker’s reply](../../examples/messages/observation.json). This fictional example uses hashes of sample text for the program, contract and tools. It never contacts a ticket service.

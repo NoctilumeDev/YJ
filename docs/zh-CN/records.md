@@ -62,6 +62,7 @@ yanji records --input demo-run/delivery/receipt.json --lang zh
 - `acceptance_report` 里的 `verdict` 是验迹报告写下的结果。`delivery_input` 里的 `m_verdict` 是交付系统记下的接收结果。看见两者不同，就分别保留两份记录。仅凭差异还不知道哪里出了问题。
 - `reconciliation` 是对账报告。`result.findings` 列出核对时发现的问题，`result.limits` 说明还有哪些情况没查清。即使没有发现差异，也不代表程序验收通过或允许交付。
 - `coverage.complete` 为 `true` 表示每项要求都有明确结果，其中可能有失败项。
+- 来源写着 `yanji-observer/2` 时，`captured_at` 取自 `observations.json` 中该检查项的 `host_captured_at`。主机在收到结果或记录异常时读取自己的时钟。要查业务动作发生的时间，仍要看业务原件。
 - 来源写着 `yanji-observer/1` 时，`captured_at` 沿用请求的创建时间。要知道实际在什么时候观察到结果，得另外查。
 - 任务里的 `sequence` 只给这项任务中的事件排序，不能用它比较两个系统里的事件先后。
 - 排查原因通过，程序可能仍有问题。演示中的结论只适用于这次实验。

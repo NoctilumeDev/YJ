@@ -61,16 +61,15 @@ def _result(attempt, report, identity, recorded_at=None):
                          missing=report["missing_evidence"])
 
 
-def _check_reply(directory, question, observation):
+def _check_reply(directory, question, observation, adapter):
     """Compare the retained checker reply with the facts actually sent to M."""
     from .agents import verify_command_input
     from .artifacts import tree_identity
+    from .processes import read_response_values
     verify_command_input(directory, question)
-    reply = exchange.load(directory / "response.json", event="observation", parent=question)
+    response, original = read_response_values(directory / "response.json")
+    reply = exchange.validate(response, event="observation", parent=question)
     data = reply["data"]
-    for field in ("facts", "fact_validity", "execution_complete"):
-        if sha256_json(data[field]) != sha256_json(observation[field]):
-            raise ValueError("The tool response differs from the retained observation")
     files = tree_identity(directory)["files"]
     claimed = {item["path"]: item["sha256"] for item in reply["evidence"]}
     raw = observation["raw_evidence"]
@@ -78,6 +77,13 @@ def _check_reply(directory, question, observation):
             or any(files.get(item["path"]) != item["sha256"]
                    or claimed.get(item["path"], item["sha256"]) != item["sha256"] for item in raw)):
         raise ValueError("The tool response refers to different evidence")
+    expected = {k: data[k] for k in ("facts", "fact_validity", "execution_complete")}
+    if "raw_bindings" in adapter:
+        from .raw_bindings import assess
+        expected.update(assess(directory, adapter["raw_bindings"], raw, original["data"]))
+    for key, value in expected.items():
+        if key not in observation or sha256_json(value) != sha256_json(observation[key]):
+            raise ValueError("The tool response differs from the retained observation")
 
 
 def decided(attempt, contract, request):
@@ -115,8 +121,12 @@ def inputs(attempt: Path, contract, request, observations, *, source=None):
         expected.add(filename)
         message = exchange.load(root / filename, event="findings", parent=question)
         received[key] = message["data"]["observation"]
-        if check["adapter"].get("protocol") == exchange.PROTOCOL and "error" not in received[key]:
-            _check_reply(attempt / "checks" / key, question, received[key])
+        if check["adapter"].get("protocol") == exchange.PROTOCOL:
+            if "error" not in received[key]:
+                _check_reply(attempt / "checks" / key, question, received[key], check["adapter"])
+            elif "raw_bindings" in check["adapter"] and (
+                    received[key]["execution_complete"] or any(received[key]["fact_validity"].values())):
+                raise ValueError("A failed source check cannot support a fact")
         if message["evidence"] != [original] or message["missing"] != _missing(received[key]):
             raise ValueError("Recorded evidence or missing facts differ")
     if sha256_json(received) != sha256_json(observations):
