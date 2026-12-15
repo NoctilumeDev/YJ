@@ -210,6 +210,8 @@ class ComponentReview(unittest.TestCase):
                     retry["findings"].clear()
                     from yanji.inspection.trace import reverse_index
                     review["reverse"] = reverse_index(review["nodes"])
+                    # Also regenerate the linked field list. This must fail on the absent finding.
+                    previews = page._previews(self.out, review)
                 else:
                     finding[case] = "1 → 2"
                 with self.assertRaisesRegex(ValueError, "operator request|checker (declaration|note)|handoff differences"):
@@ -253,6 +255,58 @@ class ComponentReview(unittest.TestCase):
         path.write_bytes(data)
         with self.assertRaisesRegex(ValueError, "attachment name"):
             Snapshot(path, sha256(data).hexdigest())
+
+    def test_review_preserves_each_missing_party_and_does_not_claim_a_human_received_anything(self):
+        from yanji import channels
+        from yanji.inspection.trace import reverse_index
+        root, _ = self.variant()
+        stock, = self.attempts("stock")
+        identity = {k: stock[k] for k in ("task_id", "object_id", "contract_sha256", "run_id")}
+        identity["version"] = stock["candidate_sha256"]
+        slots = [channels.transfer(key, "explanation") for key in ("one", "none", "several", "other")]
+        plan = channels.plan(**identity, transfers=slots)
+        journal = root / "journal"
+        channels.record(journal, plan)
+        for i, sides in enumerate((["sent", "available"], [], ["sent", "sent"], ["available"])):
+            for side in sides:
+                target = {**identity, "task_id": "other"} if i == 3 else identity
+                channels.record(journal, channels.endpoint(
+                    side, **target, route=slots[i], plan_sha256=plan["sha256"],
+                    payload={"units": 10000000000000000 + int(side == "available")}))
+        out = root / "guide"
+        build_dossier(root / "store", out, {"stock": "Orders"}, channels=journal, pins=[plan["sha256"]], web=True)
+        pagefile = out / "index.html"
+        original = Snapshot(pagefile, sha256(pagefile.read_bytes()).hexdigest())
+        node = original.nodes[stock["id"]]
+        by_code = {f["code"]: f for f in node["findings"]}
+        gap = by_code["DIFFERENT"]
+        self.assertEqual(gap["recipient_side"], "available")
+        self.assertIn("可供查阅 10000000000000001", gap["zh"])
+        self.assertIn("available for review 10000000000000001", gap["en"])
+        self.assertEqual(by_code["WRONG_TARGET"]["fields"], ["task_id"])
+        self.assertEqual(len(by_code["DUPLICATE"]["files"]), 2)
+        self.assertEqual({(f["side"], f["source"]) for f in node["findings"] if f.get("transfer_id") == "none"},
+                         {("sent", "compiler"), ("available", "operator")})
+        for variant in ("drop", "swap", "duplicate", "target", "destination", "question"):
+            with self.subTest(variant=variant):
+                review = deepcopy(original.review)
+                changed = next(n for n in review["nodes"] if n["id"] == node["id"])
+                issues = changed["findings"]
+                if variant == "destination":
+                    review["routes"][0]["recipient"] = "agent"
+                elif variant == "question":
+                    review["components"][0]["question"]["en"] = "Has the operator accepted the change?"
+                elif variant == "swap":
+                    next(f for f in issues if f.get("transfer_id") == "none" and f["side"] == "sent")["side"] = "available"
+                else:
+                    code = {"drop": "MISSING", "duplicate": "DUPLICATE", "target": "WRONG_TARGET"}[variant]
+                    issues.remove(next(f for f in issues if f["code"] == code))
+                review["reverse"] = reverse_index(review["nodes"])
+                changed_page = root / (variant + ".html")
+                data = page.render_snapshot(review, original.previews, "zh")
+                changed_page.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, "handoff differences|component inventory|route inventory"):
+                    Snapshot(changed_page, sha256(data).hexdigest())
 
     def test_source_error_survives_agreement(self):
         run, = self.attempts("stock")

@@ -314,22 +314,24 @@ function handoffDetail(n, item, record) {
     if (item.scope !== "channels" || item.code !== "DIFFERENT" || record.origin !== "channels" ||
         !item.transfer_id || !item.changes?.length)
         return;
-    const links = n.handoffs.filter(h => h.transfer_id === item.transfer_id && h.channel === record.channel);
+    const links = n.handoffs.filter(h => h.transfer_id === item.transfer_id && h.channel === record.channel &&
+        h[h.recipient_side].includes(record.file));
     if (links.length !== 1)
         return;
     const h = links[0];
-    if (h.sent.length !== 1 || h.received.length !== 1 || h.sent[0] === h.received[0] ||
-        (record.file !== h.sent[0] && record.file !== h.received[0]))
+    const dest = h.recipient_side;
+    if (h.sent.length !== 1 || h[dest].length !== 1 || h.sent[0] === h[dest][0] ||
+        (item.recipient_side && dest !== item.recipient_side))
         return;
     const end = (side) => {
         const refs = n.records.filter(r => r.file === h[side][0] && r.side === side && r.origin === "channels" &&
             r.channel === h.channel && r.transfer_id === h.transfer_id);
         return refs.length === 1 ? refs[0] : undefined;
     };
-    const sent = end("sent"), received = end("received");
-    if (!sent?.pointer || !received?.pointer)
+    const sent = end("sent"), received = end(dest);
+    if (!sent?.pointer || !received?.pointer || (item.original && item.original !== sent.name))
         return;
-    const details = div("issue-detail", span("code-label", item.code), span("", t("两端保存的内容不同。", "The two ends recorded different content.")));
+    const details = div("issue-detail", span("code-label", item.code), span("", t("两端保存的内容不同。", "The two ends recorded different content.")), code(h.transfer_id));
     const route = review.routes.find(r => r.channel === h.channel);
     const checker = h.channel === "checker_findings";
     const sender = checker ? t("检查器", "Checker") : route?.source ?? unknown();
@@ -340,10 +342,14 @@ function handoffDetail(n, item, record) {
             continue;
         const left = sent.pointer + change.field, right = received.pointer + change.field;
         // Never borrow a value from another handoff or mask missing sides.
-        if (!change.field.startsWith("/") || change.sent === undefined || change.received === undefined ||
-            previews[sent.file]?.fields?.[left] !== change.sent || previews[received.file]?.fields?.[right] !== change.received)
+        const matches = (file, path, token) => token === undefined
+            ? previews[file]?.absent?.includes(path)
+            : previews[file]?.fields?.[path] === token;
+        if (!change.field.startsWith("/") || !matches(sent.file, left, change.sent) ||
+            !matches(received.file, right, change.received))
             return;
-        details.append(span("mono", change.field), div("issue-pair", stage(n, sender + " · " + roleName("sent"), change.sent, sent, left), stage(n, recipient + " · " + roleName("received"), change.received, received, right)));
+        const absent = t("字段缺失", "Field absent");
+        details.append(span("mono", change.field), div("issue-pair", stage(n, sender + " · " + roleName("sent"), change.sent ?? absent, sent, left), stage(n, recipient + " · " + roleName(dest), change.received ?? absent, received, right)));
         rows++;
     }
     if (!rows)
@@ -363,7 +369,9 @@ function alertRow(n, item) {
     const detail = f && handoffDetail(n, item, f);
     if (detail)
         return detail;
-    const details = [div("issue-detail", span("code-label", item.code), span("", item[lang] || item.code), item.file ? span("subtle mono", item.file) : null)];
+    const where = [item.transfer_id, item.source, item.side ? roleName(item.side) : null,
+        item.location, item.field, ...(item.fields || [])].filter(Boolean).join(" · ");
+    const details = [div("issue-detail", span("code-label", item.code), span("", item[lang] || item.code), where ? span("mono", where) : null, item.file ? span("subtle mono", item.file) : null)];
     if (f)
         return btn(item[lang] || item.code, "issue-line clickable", () => preview(n, f), icon("triangle-alert"), ...details, icon("chevron-right", 14));
     return div("issue-line", icon("triangle-alert"), ...details);

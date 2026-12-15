@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from ..exchange import ROUTES
 from .bindings import ERRORS, Originals, inspect_contract
-from .catalog import catalogue, ROUTE_COMPONENTS
+from .catalog import catalogue, route_catalogue
 from .history import event_order
 from .records import Inventory, attach_checker_notes, finding_record
 from .trace import reverse_index
@@ -145,10 +145,9 @@ def build_review(index, output, sections, checker_notes=()):
 
     _attach_handoffs(index["channels"], refs, nodes, by_dir)
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)
-    pairs = [{"channel": name, "source": src, "recipient": dst,
-              "components": list(ROUTE_COMPONENTS.get(name, ()))} for name, (src, dst) in ROUTES.items()]
     review = dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
-                selected_tasks=selected, components=catalogue(), routes=pairs, files=refs.files, nodes=nodes,
+                selected_tasks=selected, components=catalogue(), routes=route_catalogue(), files=refs.files, nodes=nodes,
+                handoff_details="yanji-handoff-details/1",
                 sections=[dict(id=k[:2], zh=zh, en=en) for k, (zh, en) in sections.items()],
                 reverse=reverse_index(nodes), channels_selected=index["channels"] is not None,
                 pins=(index["channels"] or {}).get("pins", []),

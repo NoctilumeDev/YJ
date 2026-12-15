@@ -144,6 +144,10 @@ class Inventory:
 def finding_record(issue):
     event = {k: issue[k] for k in ("code", "scope", "file", "task_id", "run_id", "check_id",
                                     "transfer_id", "side", "field", "case_id", "zh", "en") if k in issue}
+    if issue["scope"] == "channels":
+        for key in ("source", "fields", "original", "recipient_side", "files", "missing", "attempt_file", "location"):
+            if key in issue:
+                event[key] = issue[key]
     if issue.get("changes"):
         event["changes"] = [{key: show(change[key]) if key in ("sent", "received") else change[key]
                              for key in ("field", "sent", "received") if key in change}

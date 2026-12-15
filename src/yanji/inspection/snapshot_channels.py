@@ -21,9 +21,11 @@ def _slot(row):
 def _check_endpoint(node, ref, text):
     side = ref["side"]
     is_plan = side == "plan"
-    if (ref["roles"] != roles(node["kind"], ref["section"], ref)
-            or ref.get("pointer") != ("/data/transfers" if is_plan else "/data/payload")
-            or ref["contract_sha256"] != node["contract_sha256"]):
+    unrelated = ref.get("matched") is False
+    pointer = None if unrelated else "/data/transfers" if is_plan else "/data/payload"
+    if (ref["roles"] != roles(node["kind"], ref["section"], ref) or ref.get("pointer") != pointer
+            or unrelated != (node["kind"] == "project")
+            or not unrelated and ref["contract_sha256"] != node["contract_sha256"]):
         raise ValueError("handoff role")
     if not is_plan and (ref["sender"], ref["recipient"]) != exchange.ROUTES[ref["channel"]]:
         raise ValueError("handoff parties")
@@ -37,8 +39,10 @@ def _check_endpoint(node, ref, text):
     if outer["schema_version"] == exchange.PROTOCOL:
         outer = json_values.as_legacy(outer)
     exchange.validate(outer, event=event)
-    if (any(outer[k] != node[k] for k in ("task_id", "run_id", "object_id", "contract_sha256"))
-            or outer["version"] != node["candidate_sha256"] or outer["source"] != ref["source"]):
+    context = ref if unrelated else node
+    if (any(outer[k] != context[k] for k in ("task_id", "run_id", "contract_sha256"))
+            or outer["source"] != ref["source"] or not unrelated and (
+                outer["object_id"] != node["object_id"] or outer["version"] != node["candidate_sha256"])):
         raise ValueError("handoff run")
     data = outer["data"]
     if is_plan:
@@ -81,29 +85,42 @@ def _attachments(ref, parent, files, verified):
         verified.add((ref["file"], item["file"]))
 
 
-def _differences(node, documents):
-    """Replay each readable plan. A different payload must keep its direction and wording."""
+def check_findings(nodes, documents, *, legacy):
+    """Replay readable plans across the whole selection, including misdirected records."""
     plans, entries, incomplete = {}, defaultdict(list), set()
-    for ref, message in documents:
+    for ref, message in sorted(documents, key=lambda pair: pair[0]["name"]):
         sha = ref["plan_sha256"]
         if message is None:
             incomplete.add(sha)
         elif ref["side"] == "plan":
-            plans[sha] = ref["name"], message
+            plans.setdefault(sha, (ref["name"], message))
         else:
             entries[sha].append((ref["name"], message))
     ready = plans.keys() - incomplete
     if not ready:
         return
-    replay = []
+    owners = {(n["task_id"], n["run_id"]): n["id"] for n in nodes.values()
+              if n["kind"] in ("attempt", "delivery")}
+    expected = Counter()
     for sha in ready:
         name, message = plans[sha]
+        replay = []
         _review_plan(name, message, entries[sha], replay, [])
+        task = message["task_id"]
+        fallback = "task/" + task if "task/" + task in nodes else "project"
+        owner = owners.get((task, message["run_id"]), fallback)
+        for issue in replay:
+            if legacy:
+                # Older summaries did not carry these locations. Check their original projection.
+                for key in ("source", "fields", "original", "recipient_side", "files"):
+                    issue.pop(key, None)
+                if issue.pop("location", None) == "envelope" or issue["code"] == "WRONG_CONTENT":
+                    issue.pop("side", None)
+            expected[owner, show(finding_record(dict(issue, scope="channels")))] += 1
     readable = {ref["name"] for ref, _ in documents if ref["plan_sha256"] in ready}
-    expected = Counter(show(finding_record(dict(issue, scope="channels"))) for issue in replay
-                       if issue["code"] == "DIFFERENT")
-    actual = Counter(show(item) for item in node["findings"] if item["code"] == "DIFFERENT"
-                     and (item.get("file") in readable or len(ready) == len(plans)))
+    actual = Counter((node["id"], show(item)) for node in nodes.values() for item in node["findings"]
+                     if item.get("scope") == "channels" and "transfer_id" in item
+                     and item["code"] != "ATTEMPT_COPY" and (item.get("file") in readable or not incomplete))
     if actual != expected:
         raise ValueError("handoff differences")
 
@@ -119,14 +136,15 @@ def check_handoffs(node, previews, pins, files, verified):
             continue
         file_id = ref["file"]
         original = previews[file_id].get("text")
-        if ref.get("matched") is False:
-            if ref.get("attachments"):
-                parent = exchange.validate(json_values.loads(original)) if original is not None else None
-                _attachments(ref, parent, files, verified)
+        if ref.get("matched") is False and "side" not in ref:
+            if ref.get("attachments") or ref["roles"] != {"channels": "unverified"}:
+                raise ValueError("unverified record")
             continue
         message = _check_endpoint(node, ref, original)
         _attachments(ref, message, files, verified)
         documents.append((ref, message))
+        if ref.get("matched") is False:
+            continue
         if ref["side"] == "plan":
             plans[file_id] = (ref["plan_sha256"], message is not None)
             for slot in message["data"]["transfers"] if message is not None else ():
@@ -153,4 +171,4 @@ def check_handoffs(node, previews, pins, files, verified):
                 actual[sha, slot, side, file_id] += 1
     if expected != actual:
         raise ValueError("handoff references")
-    _differences(node, documents)
+    return documents

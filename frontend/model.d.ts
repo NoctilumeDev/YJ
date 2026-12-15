@@ -14,6 +14,13 @@ interface Finding extends Localized {
   code: string;
   scope?: string;
   transfer_id?: string;
+  recipient_side?: "received" | "available";
+  source?: string;
+  side?: string;
+  field?: string;
+  fields?: string[];
+  location?: string;
+  original?: string;
   changes?: {field:string; sent?:string; received?:string}[];
   file?: string;
   file_id?: string;

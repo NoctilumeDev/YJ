@@ -10,7 +10,7 @@ from .. import json_values
 from ..artifacts import checked_path
 from . import page, trace
 from .bindings import NO_VALUE, digest, field, show
-from .catalog import catalogue
+from .catalog import catalogue, route_catalogue
 from .snapshot_links import check_links
 
 START = b'<script id="payload" type="application/json">'
@@ -56,8 +56,13 @@ def _check_tree(review):
         if not valid:
             raise ValueError("node binding")
     components = [c["id"] for c in review["components"]]
-    if sorted(components) != sorted(c["id"] for c in catalogue()):
+    if sorted(map(show, review["components"])) != sorted(map(show, catalogue())):
         raise ValueError("component inventory")
+    if "handoff_details" in review and review["handoff_details"] != "yanji-handoff-details/1":
+        raise ValueError("handoff details")
+    if "routes" in review or "handoff_details" in review or any(n["handoffs"] for n in nodes.values()):
+        if sorted(map(show, review.get("routes", ()))) != sorted(map(show, route_catalogue())):
+            raise ValueError("route inventory")
     if sorted(review["selected_tasks"]) != sorted(n["task_id"] for n in nodes.values() if n["kind"] == "task"):
         raise ValueError("task inventory")
     if show(trace.reverse_index(review["nodes"])) != show(review["reverse"]):
@@ -137,7 +142,8 @@ class Snapshot:
             raise ValueError("project")
         self.nodes = _check_tree(self.review)
         self.previews = _previews(self.review, data["previews"])
-        self.attachments = check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()))
+        self.attachments = check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()),
+                                       legacy="handoff_details" not in self.review)
         self.components = {c["id"]: c for c in self.review["components"]}
         self.children = {key: [] for key in self.nodes}
         for node in self.nodes.values():
@@ -175,7 +181,7 @@ class Snapshot:
                    sha256=self.review["files"][fid]["sha256"], preview=preview["state"])
         if "source_mode" in self.review["files"][fid]:
             row["source_mode"] = self.review["files"][fid]["source_mode"]
-        for key in ("origin", "matched", "attempt_id", "channel", "source", "side", "transfer_id",
+        for key in ("origin", "matched", "attempt_id", "channel", "source", "sender", "recipient", "side", "transfer_id",
                     "plan_sha256", "case_id", "call_id", "delivery_id"):
             if r.get(key) is not None:
                 row[key] = r[key]

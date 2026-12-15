@@ -44,6 +44,16 @@ def _fields(review):
     pointers = defaultdict(set)
     for node in review["nodes"]:
         local = {r["name"]: r["file"] for r in node["records"] if not r.get("origin")}
+        # Link both saved endpoints of a difference. The transfer name alone may recur in another plan.
+        reported = {r["name"]: r for r in node["records"] if r.get("origin") == "channels"}
+        for issue in node["findings"]:
+            if issue["code"] != "DIFFERENT" or issue.get("scope") != "channels" or not issue.get("original"):
+                continue
+            for name in (issue["original"], issue["file"]):
+                record = reported.get(name)
+                if record and record.get("pointer") == "/data/payload":
+                    for change in issue.get("changes", []):
+                        pointers[record["file"]].add(record["pointer"] + change["field"])
         for ref in node["records"]:
             for key in ("field", "pointer"):
                 if ref.get(key):

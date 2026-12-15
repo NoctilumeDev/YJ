@@ -6,7 +6,7 @@ from ..proof import _id
 from ..raw_bindings import compare, validate
 from .bindings import field, show, text, NO_VALUE, source_rows
 from .records import roles, validate_note
-from .snapshot_channels import check_handoffs
+from .snapshot_channels import check_findings, check_handoffs
 from .snapshot_projection import check_projection
 
 
@@ -200,14 +200,15 @@ def _sources(node, previews, files):
                         raise ValueError("Source length differs from the saved array")
 
 
-def check_links(nodes, previews, files, pins):
+def check_links(nodes, previews, files, pins, *, legacy=False):
     """A new HTML digest alone cannot establish who wrote a value or authorized an export."""
     pins = set(pins)
     check_projection(nodes, previews, files)
     known = {(c["version_kind"], c["version"]) for n in nodes.values() for c in n["checks"] if c.get("version")}
     verified = set()
+    documents = []
     for node in nodes.values():
-        check_handoffs(node, previews, pins, files, verified)
+        documents.extend(check_handoffs(node, previews, pins, files, verified))
         _sources(node, previews, files)
         _operands(node, previews, files)
         for ref in node["records"]:
@@ -218,4 +219,5 @@ def check_links(nodes, previews, files, pins):
                 _request(node, ref, original)
             if "decision" in ref or (ref.get("role") == "delivery_decision" and ref.get("matched") is not False):
                 _decision(node, ref, previews, nodes)
+    check_findings(nodes, documents, legacy=legacy)
     return verified

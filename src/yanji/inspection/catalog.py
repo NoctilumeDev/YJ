@@ -1,4 +1,5 @@
 """Stable review questions. An absent record cannot remove a component from the list."""
+from ..exchange import ROUTES
 
 # Component ID, name, question, comparison to make and limit of the evidence.
 # The two languages share a single inventory and the same references.
@@ -101,3 +102,8 @@ ROUTE_COMPONENTS = {
     "difference_explanation": ("reconciliation", "up"), "explanation": ("up", "dossier"),
     "agent_report": ("agent", "dossier"),
 }
+
+
+def route_catalogue():
+    return [dict(channel=name, source=source, recipient=recipient, components=list(ROUTE_COMPONENTS[name]))
+            for name, (source, recipient) in ROUTES.items()]
