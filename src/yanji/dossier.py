@@ -671,7 +671,7 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
             raise ValueError("Task records not found")
         grouped.setdefault(module, []).append(task)
 
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(mode=0o700 if portable else 0o777, parents=True, exist_ok=False)
     modules, findings = [], []
     for i, label in enumerate(sorted(grouped), 1):
         directory = f"M{i:03d}"

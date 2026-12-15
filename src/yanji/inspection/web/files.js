@@ -218,6 +218,8 @@ function preview(n, r, pointer = "", match = "") {
         body.push(fullValue(t("字段", "Field"), path));
     const info = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), t("原件路径与 SHA-256", "Path and SHA-256")), fullValue(t("路径", "Path"), target.path), fullValue("SHA-256", target.sha256));
     info.open = p.state !== "preview";
+    if (target.source_mode)
+        info.append(fullValue(t("归档时原件权限位（八进制）", "Source mode at collection (octal)"), target.source_mode));
     if (n.run_id)
         info.append(fullValue(t("操作编号", "Run ID"), n.run_id));
     if (r.check_id)

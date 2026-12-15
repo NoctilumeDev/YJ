@@ -10,6 +10,8 @@ Use `dossier --web --portable` to copy the referenced originals alongside the vi
 
 Copies can include checker source, arguments and business data. Adding `--include-checker-source` also puts eligible checker source in the page previews available to readers and MCP. Review the whole folder before sharing. See [automatic collection](codex.md) for new runs in the same store.
 
+The copy preserves file contents. For copied originals, expand **Path and SHA-256** or read `source_mode` to see the original permission bits that the host reported, in octal. The copy is for reading. Yanji does not apply the source execution bits to it. On Windows these bits do not describe the full access control list.
+
 ## Start with one order
 
 Install this checkout, then run the example from the repository root. Choose a new folder. This runs the included programs and SQLite locally. A script handles the repair. Both hold decisions are simulated. No real payments, outgoing notifications or exports occur.

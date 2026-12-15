@@ -152,7 +152,7 @@ interface Dossier {
   components: ComponentSpec[];
   nodes: ScopeNode[];
   sections: (Localized & {id: string})[];
-  files: Record<string, {path: string; sha256: string}>;
+  files: Record<string, {path: string; sha256: string; source_mode?: string}>;
   routes: {channel: string; source: string; recipient: string}[];
   channels_selected: boolean;
   reverse: {versions: {kind: string; sha256: string; uses: ToolUse[]}[]; unresolved: {node: string}[]};

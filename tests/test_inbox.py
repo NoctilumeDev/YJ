@@ -3,9 +3,11 @@ from hashlib import sha256
 from io import StringIO
 from contextlib import redirect_stdout
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -76,6 +78,31 @@ class EditionTests(unittest.TestCase):
         self.check_all(first)
         self.check_all(second)
         self.assertEqual(Snapshot(first.path, first.sha256).review, first.review)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX mode bits")
+    def test_portable_bytes_keep_source_modes_without_making_the_copy_executable(self):
+        self.create()
+        result = self.product.verify("one")
+        candidate = self.store / "one" / "attempts" / result["request"]["attempt_id"] / "candidate"
+        sources = {}
+        for name, mode in (("a", 0o600), ("b", 0o700)):
+            path = candidate / name
+            path.write_bytes(b"identical bytes")
+            path.chmod(mode)
+            sources["candidate/" + name] = mode
+        edition = self.reader.refresh()
+        saved = inbox.current(self.out, edition["sha256"])
+        node, = [n for n in saved.nodes.values() if n["kind"] == "attempt"]
+        refs = {r["name"]: saved.review["files"][r["file"]] for r in node["records"] if r["name"] in sources}
+        self.assertEqual(refs["candidate/a"]["sha256"], refs["candidate/b"]["sha256"])
+        self.assertEqual(stat.S_IMODE(saved.path.parent.stat().st_mode) & 0o077, 0)
+        for name, mode in sources.items():
+            ref = refs[name]
+            self.assertEqual(ref["source_mode"], f"{mode:04o}")
+            self.assertEqual((saved.path.parent / ref["path"]).stat().st_mode & 0o177, 0)
+            self.assertEqual(stat.S_IMODE((candidate / Path(name).name).stat().st_mode), mode)
+            fid = next(r["file"] for r in node["records"] if r["name"] == name)
+            self.assertEqual(saved.record(node["id"], fid, ref["sha256"])["source_mode"], ref["source_mode"])
 
     def test_busy_store_and_changed_original_leave_previous_edition(self):
         self.create()

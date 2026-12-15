@@ -170,6 +170,7 @@ function preview(n: ScopeNode,r: FileRef,pointer="",match="") {
   const info=el("details","meta-box",el("summary","",icon("chevron-right",14),
     t("原件路径与 SHA-256","Path and SHA-256")),fullValue(t("路径","Path"),target.path),fullValue("SHA-256",target.sha256));
   info.open=p.state!=="preview";
+  if(target.source_mode) info.append(fullValue(t("归档时原件权限位（八进制）","Source mode at collection (octal)"),target.source_mode));
   if(n.run_id) info.append(fullValue(t("操作编号","Run ID"),n.run_id));
   if(r.check_id) info.append(meta(t("检查项","Check"),r.check_id));
   if(embedded) info.append(hint(originalHint()));

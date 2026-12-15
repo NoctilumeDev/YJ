@@ -9,13 +9,14 @@ import stat
 from ..artifacts import _name, checked_path
 
 
-def _copy(source: Path, destination: Path, expected: str) -> None:
+def _copy(source: Path, destination: Path, expected: str) -> str:
     """Stream an ordinary file. A changed source must never receive the old reference."""
     before = source.lstat()
     if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
         raise ValueError("Expected one ordinary original")
     digest = sha256()
-    with source.open("rb") as reader, destination.open("xb") as writer:
+    # The copy is for reading. Record source bits separately, never apply them to the copy.
+    with source.open("rb") as reader, open(destination, "xb", opener=lambda p, f: os.open(p, f, 0o600)) as writer:
         opened = os.fstat(reader.fileno())
         if not os.path.samestat(before, opened):
             raise ValueError("Original changed while opening")
@@ -28,6 +29,7 @@ def _copy(source: Path, destination: Path, expected: str) -> None:
                 or before.st_mtime_ns != item.st_mtime_ns or item.st_nlink != 1
                 or before.st_mode != item.st_mode or digest.hexdigest() != expected):
             raise ValueError("Original changed while saving the dossier")
+    return f"{stat.S_IMODE(before.st_mode):04o}"
 
 
 def _links(index):
@@ -45,8 +47,9 @@ def _links(index):
 def preserve(output: Path, index: dict, review: dict) -> None:
     """Only called on in-memory records from build_dossier, never on imported JSON."""
     destination = output / "originals"
-    destination.mkdir()
+    destination.mkdir(mode=0o700)
     paths = {}
+    modes = {}
 
     def save(ref):
         key = ref["path"], ref["sha256"]
@@ -62,9 +65,11 @@ def preserve(output: Path, index: dict, review: dict) -> None:
                 folder = destination / str(len(paths) + 1)
                 checked_path(folder, exists=False).mkdir()
                 target = checked_path(folder / source.name, exists=False)
-                _copy(source, target, key[1])
+                modes[key] = _copy(source, target, key[1])
                 paths[key] = target.relative_to(output).as_posix()
         ref["path"] = paths[key]
+        if key in modes:
+            ref["source_mode"] = modes[key]
 
     for info in review["files"].values():
         save(info)
@@ -72,4 +77,3 @@ def preserve(output: Path, index: dict, review: dict) -> None:
         save(ref)
         for attachment in ref.get("attachments", ()):
             save(attachment)
-

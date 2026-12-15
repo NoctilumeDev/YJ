@@ -85,6 +85,10 @@ def _previews(review, saved):
     for fid, info in review["files"].items():
         item = saved[fid]
         state = item["state"]
+        if "source_mode" in info:
+            mode = info["source_mode"]
+            if not isinstance(mode, str) or len(mode) != 4 or any(c not in "01234567" for c in mode):
+                raise ValueError("source mode")
         if not digest(info["sha256"]) or state not in {"preview", "large", "link", "changed", "unavailable"}:
             raise ValueError("preview")
         current = result[fid] = dict(state=state)
@@ -157,6 +161,8 @@ class Snapshot:
         row = dict(file_id=fid, name=r["name"], role=r["roles"].get(component),
                    pointer=r.get("pointer") or r.get("field"), check_id=r.get("check_id"),
                    sha256=self.review["files"][fid]["sha256"], preview=preview["state"])
+        if "source_mode" in self.review["files"][fid]:
+            row["source_mode"] = self.review["files"][fid]["source_mode"]
         for key in ("origin", "matched", "attempt_id", "channel", "source", "side", "transfer_id",
                     "plan_sha256", "case_id", "call_id", "delivery_id"):
             if r.get(key) is not None:
@@ -263,6 +269,8 @@ class Snapshot:
             raise ValueError("record binding")
         preview = self.previews[file_id]
         result = dict(node=node, file_id=file_id, sha256=sha256, path=info["path"], state=preview["state"])
+        if "source_mode" in info:
+            result["source_mode"] = info["source_mode"]
         if preview["state"] != "preview":
             if pointer or offset:
                 raise ValueError("no saved text")
