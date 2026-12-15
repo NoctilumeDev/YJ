@@ -3,13 +3,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from yanji.mcp import main
 from yanji.inspection import _node, page, trace
-from yanji.inspection.catalog import catalogue
+from yanji.inspection.catalog import catalogue, route_catalogue
 from yanji.inspection.snapshot import CHUNK, PAGE_SIZE, Snapshot
 
 
@@ -136,6 +137,61 @@ class SavedDossier(unittest.TestCase):
             previews["f"].pop(key)
             legacy = self.load(page.render_snapshot(view.review, previews, "zh"))
             self.assertEqual(legacy.previews["f"][key], view.previews["f"][key])
+
+    def _old_page(self):
+        # e310d45 wrote this two-key payload, before the separate review digest.
+        view = self.load()
+        review = view.review
+        review.update(routes=route_catalogue(), sections=[], channels_selected=False, pins=[])
+        adapter = next(c for c in review["components"] if c["id"] == "adapter")
+        adapter["guide"] = {
+            "zh": "逐字段比较回复、有效标记和 Evidence。区分空值、缺失与无效。旧格式的 captured_at 取自请求时间，实际采样时间另查。",
+            "en": "Compare replies, validity and Evidence field by field. Distinguish null, absent and invalid. "
+                  "Legacy captured_at uses request time. Check sampling time separately.",
+        }
+        return dict(review=review, previews=view.previews)
+
+    @staticmethod
+    def _encode_old(data):
+        return (b'<script id="payload" type="application/json">' +
+                json.dumps(data, ensure_ascii=False).encode("utf-8") + b"</script>")
+
+    def test_saved_04_catalogue_keeps_the_original_guide_pin_and_field(self):
+        data = self._old_page()
+        data["review"]["components"].reverse()
+        html = self._encode_old(data)
+        view = self.load(html)
+        self.assertEqual(view.review, data["review"])
+        self.assertEqual(view.sha256, sha256(html).hexdigest())
+        self.assertIn("Legacy captured_at", view.components["adapter"]["guide"]["en"])
+        self.assertEqual(view.record(**self.ref, pointer="/a~1b~0/3")["text"]["items"], "1.0000000000000001")
+        self.assertEqual(self.path.read_bytes(), html)
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            Snapshot(self.path, "0" * 64)
+
+    def test_04_guide_is_not_a_bypass_for_inventory_or_evidence_checks(self):
+        data = self._old_page()
+        mutations = {
+            "wrong translation": lambda r: r["components"][0]["guide"].update(en="PASS"),
+            "missing component": lambda r: r["components"].pop(),
+            "duplicate": lambda r: r["components"].append(r["components"][0]),
+            "missing route": lambda r: r["routes"].pop(),
+            "mixed inventory": lambda r: r.update(store_paths={}),
+            "mixed file": lambda r: r["files"]["f"].update(source_mode=420),
+            "mixed chronology": lambda r: r["nodes"][2].update(event_order=[]),
+            "wrong owner": lambda r: r["nodes"][-1].update(parent="task/u"),
+        }
+        for name, change in mutations.items():
+            altered = deepcopy(data)
+            change(altered["review"])
+            reason = {"missing route": "route inventory", "wrong owner": "node binding"}.get(name, "component inventory")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, reason):
+                self.load(self._encode_old(altered))
+        with self.assertRaisesRegex(ValueError, "component inventory"):
+            self.load(page.render_snapshot(data["review"], data["previews"], "zh"))
+        data["previews"]["f"]["text"] = "[]"
+        with self.assertRaisesRegex(ValueError, "preview digest"):
+            self.load(self._encode_old(data))
 
     def test_scope_stays_local_and_retains_empty_components(self):
         report = self.review

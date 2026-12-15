@@ -6,11 +6,13 @@ Select a run, then a component at the top. To trace an affected version across t
 
 ## Three things to check first
 
-Download the offline example from [Releases](https://github.com/NoctilumeDev/test/releases). Extract the whole folder and open `en/index.html`. No installation is required.
+Download the offline example from [Releases](https://github.com/NoctilumeDev/test/releases). Extract the whole archive and open `en/index.html` inside the version folder. No installation is required. The two language folders contain separate runs. To share an exact reference, switch languages within the same page before copying it.
 
 1. **stock, Run 1**. Open `readback.json #/orders` from the contract. Two rows share an order ID. The second column gives the submission attempt. The contract counts rows. The checker replied 1, and Yanji excluded that count. Find the PENDING verdict and the separate hold decision.
 2. **retry, Run 1**. Open Channels. The sending side recorded 2, the receiving side recorded 1. The checker reply file agrees with the receiving side. Reading that file alone would miss the change.
-3. Select the task name **confirm** in the lower Dossier tree or on the home page. Runs lists the two checks. The task page also shows the agent's change between them. Follow the failure, change and passing check. The page, text report and `event_order` in `index.json` use the same task events. Folder numbers locate files. When event order cannot be confirmed, the records remain available with the order marked unknown.
+3. Select the task name **confirm** in the lower Dossier tree or on the home page. Runs lists the two checks. On the task page, “Agent requested acceptance” records the candidate submission between them. Compare the two copies of `policy.json`. The change enabled message deduplication and left order deduplication off. Notifications dropped from two to one. The second check passed. The orders table still has two rows.
+
+The page, text report and `event_order` in `index.json` use the same task events. Folder numbers locate files. When event order cannot be confirmed, the records remain available with the order marked unknown.
 
 The orders, messages and operator decisions come from a local demo. [Compare two contracts using the same checker](evidence.md) to see which requirement changed the evidence admitted.
 
