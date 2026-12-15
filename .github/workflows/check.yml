@@ -48,6 +48,10 @@ jobs:
         run: python -m pip install ".[mcp]"
       - name: Follow a new task through two read-only MCP sessions and read back a local export
         run: python -I -B -X utf8 scripts/smoke_review.py
+      - name: Check every public route against the independent list and follow each endpoint into the reader
+        run: |
+          python -I -B -X utf8 casebook/cases/component-review/handoffs.py probes
+          python -I -B -X utf8 casebook/cases/component-review/read_handoffs.py probes copies --all
       - name: Compare the same checker with and without a declared row count
         run: |
           python -I -B -X utf8 scripts/try_dossier.py --output baseline
@@ -64,6 +68,7 @@ jobs:
           python -I -B -X utf8 casebook/cases/component-review/browser.py baseline
           python -I -B -X utf8 casebook/cases/component-review/browser.py counted --bind-rows
           python -I -B -X utf8 casebook/cases/component-review/mcp_ui.py panel.html
+          python -I -B -X utf8 casebook/cases/component-review/handoff_browser.py copies
   acceptance:
     strategy:
       fail-fast: false

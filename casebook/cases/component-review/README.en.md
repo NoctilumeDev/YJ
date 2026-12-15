@@ -47,6 +47,24 @@ The SDK starts the installed server, locates the stock run through the tools, re
 
 Run the [row count control](../../../docs/en/evidence.md) as well. Add `--bind-rows --portable` to `try_dossier.py` and `--bind-rows` to `read_orders.py`, `mcp_probe.py` and `browser.py`. The stock original still contains two rows and the reply still says 1. The verdict changes to PENDING.
 
+## What did both ends of each of the 27 routes save?
+
+Read the [independent list](handoffs.json) first. It names each writer, its peer, the two views and the expected record. A file made available to a person establishes availability. Reading it or authorizing an action requires separate evidence.
+
+Run these commands from the repository root. Install the MCP extra for the first two commands. The last also needs Playwright and Chromium. Use two new directories.
+
+```sh
+python -I casebook/cases/component-review/handoffs.py probes
+python -I casebook/cases/component-review/read_handoffs.py probes copies --all
+python -I casebook/cases/component-review/handoff_browser.py copies
+```
+
+1. Exercise 29 cases per route. Accept reordered keys and equivalent decimals. Identify missing writers, wrong IDs, changed fields and altered attachments. When both ends repeat the same mistake, check each against the plan.
+2. Follow each dossier back to both originals and their attachments. For unchanged values, adjacent large integers and close decimals, inspect ownership in all 18 views. Read the exact fields over MCP by digest and pointer.
+3. Check five distinctions in both languages in Chromium. Open the original from each displayed value and match the copied reference to the field on disk.
+
+The exercise uses a real reservation run with simulated peers. Its plan omits the actual requests required by the contract. The dossier must retain `UNCONFIRMED_PLAN`. These 783 controls exercise the protocol. They cannot authenticate a provider.
+
 ## How much did one lookup cost?
 
 In a small local trial we asked fresh Codex CLI sessions the same four questions about string matches. Before running them, we fixed the expected answers, the order AB, BA, BA, AB and the tool to use. A local comparison tool returned three complete JSON documents in A. In B, `inspect_scope` returned one requirement from the same run. Each session called one tool once. All eight answers matched the original, reported and adopted values, rule status, verdict, run, pointer and digest prefix.
