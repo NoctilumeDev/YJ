@@ -68,6 +68,20 @@ def inspect(page, guide):
                     "coverage failure visible")
             require(coverage.locator(".admission-values code").all_text_contents() == ['"PARTIAL"', '"COMPLETE"'],
                     "coverage comparison")
+            if "validity_pointer" in run(task)["rules"][0]["left"]:
+                row.locator(".validity-link").click()
+                require(find("dialog .selected-value").inner_text() == "false", "flag points to false")
+                page.keyboard.press("Escape")
+                row.locator(".absent-link").click()
+                require(find('dialog [data-path-status="absent"]').is_visible(), "identify the missing field")
+                require(find("dialog .selected-value").count() == 0, "absence is not null")
+                text = find("dialog .formatted").inner_text()
+                raw = find("dialog .source").text_content()
+                require(len(text.splitlines()) > 2, "readable JSON uses line breaks")
+                require(json.loads(text, parse_float=str, parse_int=str) == json.loads(raw, parse_float=str, parse_int=str),
+                        "readable and raw JSON")
+                require("notifications" not in json.loads(raw)["facts"], "absence in the evidence itself")
+                page.keyboard.press("Escape")
         require("Codex" in find(".note-heading").inner_text(), "authorship declaration")
         require("未经独立核实" in find(".note-heading").inner_text(), "declaration qualification")
 
@@ -76,6 +90,8 @@ def inspect(page, guide):
     require(find("html").get_attribute("data-theme") == "dark", "default theme")
     require(find("button.enter").count() == 7, "two modules and five tasks")
     require(find('button.enter[data-node^="attempt/"]').count() == 0, "no run selected")
+    stock = find('button.enter[data-node="task/stock"]').get_attribute("aria-description")
+    require("PASS" in stock and "暂缓交付" in stock, "status and decision in accessible description")
     require(find('[data-node="task/planned"] .verdict').count() == 0, "registration without verdict")
     names = {row["id"]: row["label"]["zh"] for row in review["components"]}
     require(list(names) == list(plan["components"]), "independent component list")
@@ -466,6 +482,15 @@ def inspect(page, guide):
     require(find(".runs-open .muted").inner_text() == "2", "scoped total")
     find(".runs-open").press("Space")
     wait("task/confirm", "dossier")
+    values = find(".run-value")
+    require(values.all_text_contents() == ["第 1 轮 · 2", "第 2 轮 · 1"], "two separate adopted values")
+    for index, expected in enumerate([2, 1]):
+        values.nth(index).click()
+        source = json.loads(find("dialog .selected-value").text_content())
+        require(source["left"]["value"] == expected and source["id"] == "obligation-one-notifications",
+                ("original per run", index))
+        require(f"第 {index+1} 轮" in find("dialog .scope-mini").inner_text(), "reference has correct run")
+        page.keyboard.press("Escape")
     require(find(".run-directory .verdict").all_inner_texts() == ["FAIL", "PASS"], "scoped runs from checker")
     click(".back-action")
     wait(run("confirm", 2)["id"], "checker")
@@ -626,6 +651,13 @@ def inspect(page, guide):
     page.set_viewport_size({"width": 390, "height": 790})
     click('[data-tab="delivery"]')
     wait(run("stock")["id"], "delivery")
+    require("未见对应交付记录" in find(".decision").last.inner_text(), "delivery status")
+    require("验收收据" in find('main .file-row[data-file="receipt.json"]').inner_text(), "acceptance receipt")
+    click('[data-tab="provider"]')
+    wait(run("stock")["id"], "provider")
+    require(find(".source-part").count() == 2, "raw arrays on the original records tab")
+    click('main [title="对照检查器回复和 M 采用值"]')
+    wait(run("stock")["id"], "checker")
     page.set_viewport_size({"width": 1080, "height": 790})
     click('[data-tab="checker"]')
     wait(run("stock")["id"], "checker")
@@ -706,9 +738,15 @@ def inspect(page, guide):
                 require(page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (width, component, node))
                 require(find("main").evaluate("m => m.scrollWidth<=m.clientWidth+1"), ("reader overflow",width,component,node))
                 require(find("main").inner_text().strip(), "empty component")
-    for bad in [{"at": run("confirm")["id"], "list": "runs"}, {"list": "runs", "view": "checker"}]:
+    for bad in [{"at": run("confirm")["id"], "list": "runs"}, {"list": "runs", "view": "checker"},
+                [("at", run("stock")["id"]), ("at", run("retry")["id"])],
+                [("view", "m"), ("view", "checker")], {"at": ""}, {"at": "task/missing"},
+                {"view": "provider", "version": run("stock")["checks"][0]["version"]}]:
         page.goto(url + "#" + urlencode(bad))
         wait("", "")
+        page.keyboard.press("/")
+        require(find(".copy-scope").is_disabled() and not find("dialog").is_visible(),
+                "invalid reference cannot be copied or searched as a different scope")
         require(find(".runs-open").is_disabled() and not find("main .verdict").count(),
                 "an invalid directory cannot expand into all runs")
         click(".toggle-rail")

@@ -238,7 +238,9 @@ function refreshHeader() {
     const menu = btn(t("全部组件", "All components"), "all-tabs", topicList, icon("sliders-horizontal", 16), span("menu-label", t("全部组件", "All components")));
     menu.setAttribute("aria-haspopup", "dialog");
     menu.setAttribute("aria-controls", "overlay");
-    const actions = div("tools", menu, tool("search", t("查找卷宗  /", "Search  /"), search), tool(mode === "system" ? "monitor" : mode === "light" ? "sun" : "moon", t("切换外观", "Change appearance"), chooseTheme));
+    const find = tool("search", t("查找卷宗  /", "Search  /"), search);
+    find.disabled = state.missing;
+    const actions = div("tools", menu, find, tool(mode === "system" ? "monitor" : mode === "light" ? "sun" : "moon", t("切换外观", "Change appearance"), chooseTheme));
     const toggle = tool("list-tree", t("卷宗导航", "Dossier navigation"), () => {
         if (compact.matches)
             return scopePicker();
@@ -298,6 +300,7 @@ function scopeBar() {
     const snapshot = btn(t("只读快照", "Snapshot"), "snapshot", help, icon("clock-3", 14), span("", t("只读快照", "Snapshot")));
     snapshot.title = review.generated_at;
     const copyScope = btn(t("复制当前引用", "Copy current reference"), "copy-scope", () => copy(citation(scope, state.version ? { checker_version: state.version } : {})), icon("copy", 15), span("", t("复制引用", "Copy reference")));
+    copyScope.disabled = state.missing;
     return div("scope-bar", breadcrumb(), div("tools", snapshot, copyScope, swap, tool("circle-help", t("如何查卷宗", "Reading this dossier"), help)));
 }
 // In both layouts a chevron only discloses children. Its sibling opens a folder.
@@ -326,6 +329,7 @@ function revealSelection(root) {
 function runLink(n, showTask) {
     const label = span("run-label", showTask ? span("truncate", n.task_id) : null, showTask ? span("run-dot", "·") : null, span("run-number", runName(n)));
     const item = btn(locationName(n), "run-jump", () => go(n), label, verdict(n.source_verdict));
+    item.setAttribute("aria-description", item.querySelector(".verdict")?.textContent || unknown());
     item.dataset.run = n.id;
     item.title = locationName(n) + " · " + n.run_id;
     if (n === scope)

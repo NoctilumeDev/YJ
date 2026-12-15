@@ -11,6 +11,12 @@ function fileType(name) {
     return "file-text";
 }
 function fileLabel(r) {
+    if (!r.origin && r.name === "receipt.json") {
+        if (r.roles?.host === "output" && r.roles.delivery === "context")
+            return t("验收收据", "Acceptance receipt");
+        if (r.roles?.delivery === "output")
+            return t("导出清单", "Export manifest");
+    }
     if (r.side)
         return r.side === "plan" ? t("交接清单", "Handoff plan") :
             (r.channel || "") + " · " + roleName(r.side);
@@ -103,7 +109,21 @@ function material(n, component = state.tab, open = false) {
             }
         }
         for (const [label, refs] of groups) {
-            box.append(el("h4", "", label, span("count", refs.length)), sectionFiles(n, refs, component));
+            box.append(el("h4", "", label, span("count", refs.length)));
+            const sources = refs.filter(r => !r.origin && r.name.startsWith("tool-sources/"));
+            if (!sources.length) {
+                box.append(sectionFiles(n, refs, component));
+                continue;
+            }
+            const other = refs.filter(r => !r.name.startsWith("tool-sources/") || !!r.origin);
+            if (other.length)
+                box.append(sectionFiles(n, other, component));
+            const sourceBox = el("details", "tool-files", el("summary", "", icon("chevron-right", 14), t("工具源码快照", "Tool source snapshot"), span("count", sources.length)));
+            sourceBox.addEventListener("toggle", () => {
+                if (sourceBox.open && sourceBox.childElementCount === 1)
+                    sourceBox.append(sectionFiles(n, sources, component));
+            });
+            box.append(sourceBox);
         }
     }
     box.addEventListener("toggle", fill);
@@ -122,6 +142,67 @@ function fileCitation(n, r, pointer) {
     return citation(n, { check_id: r.check_id, checker_version: c?.version, transfer_id: r.transfer_id,
         channel: r.channel, side: r.side, role: r.role, file: r.name, file_id: r.file, path: target.path, sha256: target.sha256,
         pointer: pointer || r.pointer, field: r.field });
+}
+// Add whitespace around punctuation only. Never stringify the JS values of evidence numbers.
+function readableJSON(text) {
+    const raw = text.trim();
+    if (!raw || raw.includes("\n") || !["[", "{"].includes(raw[0]))
+        return null;
+    try {
+        JSON.parse(raw);
+    }
+    catch {
+        return null;
+    } // Syntax check only.
+    let line = "", depth = 0, quoted = false, escaped = false;
+    const lines = [];
+    function flush() {
+        if (line)
+            lines.push("  ".repeat(depth) + line);
+        line = "";
+    }
+    for (let i = 0; i < raw.length; i++) {
+        const c = raw[i];
+        if (quoted) {
+            line += c;
+            if (escaped)
+                escaped = false;
+            else if (c === "\\")
+                escaped = true;
+            else if (c === '"')
+                quoted = false;
+        }
+        else if (c === '"') {
+            quoted = true;
+            line += c;
+        }
+        else if (c === "[" || c === "{") {
+            line += c;
+            if (raw[i + 1] === (c === "[" ? "]" : "}"))
+                line += raw[++i];
+            else {
+                flush();
+                depth++;
+            }
+        }
+        else if (c === "]" || c === "}") {
+            flush();
+            depth--;
+            line += c;
+        }
+        else if (c === ",") {
+            line += c;
+            flush();
+        }
+        else if (c === ":")
+            line += ": ";
+        else if (c !== " " && c !== "\t" && c !== "\r")
+            line += c;
+        if (depth > 40 || lines.length > 3000)
+            return null;
+    }
+    flush();
+    return lines.length > 1 ? lines.join("\n") : null;
 }
 function preview(n, r, pointer = "", match = "") {
     const p = previews[r.file], target = review.files[r.file];
@@ -147,14 +228,40 @@ function preview(n, r, pointer = "", match = "") {
         body.push(groupHeading(t("本条附件", "Attachments")), div("chips", r.attachments.map(a => fileLink(n, a))));
     }
     if (p.state === "preview") {
-        if (path && p.fields && Object.hasOwn(p.fields, path)) {
-            body.push(groupHeading(t("定位到的值", "Value at this path")), el("pre", "source selected-value", p.fields[path]));
+        const selected = path && p.fields && Object.hasOwn(p.fields, path) ? p.fields[path] : undefined;
+        const absent = !!path && p.absent?.includes(path);
+        if (selected !== undefined) {
+            const at = el("pre", "source selected-value", selected);
+            at.tabIndex = 0;
+            body.push(groupHeading(t("定位到的值", "Value at this path")), at);
         }
+        else if (absent) {
+            const note = cue(t("原件中未找到这个字段", "Path absent from this record"), t("保存的 JSON 在这个位置没有值。若字段值为 null，这里会显示 null。", "No value was found at this path in the saved JSON. An explicit null would appear as null."), "warn");
+            note.dataset.pathStatus = "absent";
+            body.push(note);
+        }
+        else if (path && p.long_fields?.includes(path)) {
+            body.push(hint(t("值较长，请在下方查阅全文。", "The value is long. Read it in the full text below.")));
+        }
+        else if (path) {
+            body.push(hint(t("未能单独显示这个位置，请核对下方原文。", "This path has no separate preview. Check the original below.")));
+        }
+        if (p.text === "")
+            body.push(hint(t("空文件 · 0 字节", "Empty file · 0 bytes")));
         if (p.arrays) {
             const list = div("array-counts");
             for (const arr of p.arrays)
                 list.append(div("array-row", code(arr.path || t("根列表", "Root array")), span("array-num", count(arr.size, "项", "item"))));
             body.push(groupHeading(p.more_arrays ? t("前 8 个列表", "First 8 arrays") : t("列表条目数", "Array lengths")), list);
+        }
+        const json = r.name.toLowerCase().endsWith(".json");
+        const formatted = json && !match && p.text && p.text.length > 120 ? readableJSON(p.text) : null;
+        if (formatted) {
+            const readable = el("pre", "formatted", formatted);
+            readable.tabIndex = 0;
+            const box = el("details", "meta-box json-layout", el("summary", "", icon("chevron-right", 14), t("分行阅读 · 仅调整空白", "Readable JSON · spacing only")), readable);
+            box.open = selected === undefined;
+            body.push(box);
         }
         const raw = el("pre", "source", p.text);
         // Keep the original spelling and digits when highlighting a text match.
@@ -165,8 +272,8 @@ function preview(n, r, pointer = "", match = "") {
                 raw.replaceChildren(p.text.slice(0, hit.index), el("mark", "", hit[0]), p.text.slice(hit.index + hit[0].length));
         }
         raw.tabIndex = 0;
-        const full = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), r.name.endsWith(".json") ? t("完整 JSON", "Full JSON") : t("生成时的原文", "Text at generation")), hint(t("预览是生成索引时的副本。可用原件摘要核对现在的文件。", "Preview captured when indexing. Use the original hash to verify the file now.")), raw);
-        full.open = !!match || !(path && p.fields && Object.hasOwn(p.fields, path));
+        const full = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), json ? t("JSON 原文", "Original JSON") : t("生成时的原文", "Text at generation")), hint(t("预览是生成索引时的副本。可用原件摘要核对现在的文件。", "Preview captured when indexing. Use the original hash to verify the file now.")), raw);
+        full.open = !!match || (!formatted && selected === undefined);
         body.push(full);
     }
     else if (p.state === "changed" || p.state === "unavailable") {
@@ -203,6 +310,8 @@ function originalSet(n, checkId = null) {
     return div("chips originals", files.map(r => fileLink(n, r)));
 }
 function search() {
+    if (state.missing)
+        return;
     const input = el("input", "search-input");
     input.type = "search";
     input.autocomplete = "off";
@@ -236,9 +345,9 @@ function search() {
             if (p?.state === "preview" && p.text && !originals.has(r.file))
                 originals.set(r.file, norm(p.text));
             // Match a relative field in a finding, but always open the full original pointer.
-            for (const pointer of Object.keys(p?.fields ?? {})) {
+            for (const pointer of [...Object.keys(p?.fields ?? {}), ...(p?.absent ?? []), ...(p?.long_fields ?? [])]) {
                 const path = norm(pointer);
-                index.push({ n, r, title: title + " · " + pointer, subtitle, path, text: terms + " " + path,
+                index.push({ n, r, title: title + " · " + pointer + (p?.absent?.includes(pointer) ? t(" · 字段缺失", " · Missing field") : ""), subtitle, path, text: terms + " " + path,
                     open: () => preview(n, r, pointer) });
             }
         }

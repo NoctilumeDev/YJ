@@ -197,10 +197,11 @@ function readState(): ReaderRoute {
   const version=p.get("version")||"";
   const check=p.get("check")||"";
   const runs=p.get("list")==="runs";
-  const missing=!byId.has(id)||!components.has(tab)||
-    (p.has("list")&&(!runs||p.getAll("list").length!==1||tab!=="dossier"||
+  const ambiguous=["at","view","version","check","list"].some(k=>p.getAll(k).length>1||p.get(k)==="");
+  const missing=ambiguous||!byId.has(id)||!components.has(tab)||
+    (p.has("list")&&(!runs||tab!=="dossier"||
       !!version||!!check||!["project","module","task"].includes(nodeAt(id).kind)))||(!!version &&
-    !review.reverse.versions.some(row=>row.sha256===version))||(!!check &&
+    (tab!=="checker"||!review.reverse.versions.some(row=>row.sha256===version)))||(!!check &&
     (tab!=="checker"||nodeAt(id).kind!=="attempt"||!nodeAt(id).checks.some(
       row=>row.check_id===check&&(!version||row.version===version))));
   return {id:byId.has(id)?id:"project",tab:components.has(tab)?tab:"dossier",

@@ -49,6 +49,7 @@ interface Operand {
   observed?: string | null;
   binding?: string;
   validity?: boolean | null;
+  validity_pointer?: string;
 }
 interface Rule {
   id: string;
@@ -158,6 +159,8 @@ interface OriginalPreview {
   state: string;
   href: string;
   fields?: Dictionary;
+  absent?: string[];
+  long_fields?: string[];
   text?: string;
   arrays?: {path: string; size: number}[];
   more_arrays?: boolean;

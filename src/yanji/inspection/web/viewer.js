@@ -82,6 +82,9 @@ function folderRow(n, depth, redraw) {
             decision.append(span("muted", t("按轮查看", "By run")));
     }
     const enter = btn(locationName(n), "enter", () => go(n, "dossier"), primary, stats, detail, decision, icon("chevron-right", 14));
+    const summary = [stats, detail, decision].map(cell => [...cell.children].map(x => x.textContent).join(" → ")).filter(Boolean);
+    if (summary.length)
+        enter.setAttribute("aria-description", summary.join(" · "));
     enter.dataset.node = n.id;
     enter.title = [locationName(n), extra].filter(Boolean).join("\n");
     row.append(lead, enter);
@@ -101,7 +104,7 @@ function runDirectory(n) {
         list.append(folderRow(row, 0));
     if (!rows.length)
         list.append(noData(t("当前范围未见验收记录", "No recorded runs here"), t("可在卷宗目录中查看任务和已登记的材料。", "Open Dossier to see the tasks and registered materials.")));
-    return div("stack dossier run-directory", title, div("directory", directoryHead(), list));
+    return div("stack dossier run-directory", title, div("directory", directoryHead(), list), n.kind === "task" ? runValues(n) : null);
 }
 function directory(n) {
     const list = div("tree-rows");
@@ -168,6 +171,70 @@ function concerns(list) {
     }
     return box.childElementCount ? box : null;
 }
+// A row is only a shortcut to comparable original reports. Never pick the latest run
+// or compare by position, display name, or an approximate JS number.
+function comparableValues(runs) {
+    if (runs.length < 2)
+        return [];
+    const groups = new Map();
+    const numbers = new Set();
+    for (const n of runs) {
+        const seq = /^attempt-([0-9]{1,10})-/.exec(n.run_id || "");
+        if (!seq || !n.contract_sha256 || n.coverage !== "declared")
+            return [];
+        const number = Number(seq[1]);
+        if (numbers.has(number))
+            return [];
+        numbers.add(number);
+        const tools = new Map(n.checks.map(c => [c.check_id, c]));
+        if (tools.size !== n.checks.length)
+            return [];
+        for (const r of n.rules) {
+            if (!r.pointer)
+                continue;
+            for (const side of ["left", "right"]) {
+                const op = r[side], c = op.check_id && tools.get(op.check_id);
+                if (!c || !c.version || !op.path || op.binding !== "linked" || op.adopted == null || op.validity !== true)
+                    continue;
+                const key = JSON.stringify([n.task_id, n.contract_sha256, r.id, r.statement, r.operator, side,
+                    c.check_id, c.version_kind, c.version, c.configuration, op.path]);
+                if (!groups.has(key))
+                    groups.set(key, { path: op.path, statement: r.statement, rule: r.id + " · " + c.check_id, cells: new Map() });
+                const cells = groups.get(key).cells;
+                if (cells.has(number))
+                    return [];
+                cells.set(number, { value: op.adopted, pointer: r.pointer });
+            }
+        }
+    }
+    return [...groups.values()].filter(g => g.cells.size === runs.length && new Set([...g.cells.values()].map(c => c.value)).size > 1);
+}
+function runValues(task) {
+    const runs = nodesBy(childNodesOf(task.id), "attempt");
+    const groups = comparableValues(runs);
+    if (!groups.length)
+        return null;
+    const reports = runs.map(n => ({ n, report: findOwned(n, "acceptance/acceptance-report.json"),
+        seq: Number(n.run_id.split("-")[1]) })).sort((a, b) => a.seq - b.seq);
+    if (reports.some(r => !r.report))
+        return null;
+    const panel = div("run-values");
+    for (const group of groups) {
+        const line = div("run-values-line", span("subtle", t("M 采用值", "Values used by M")), code(group.path));
+        if (groups.length > 1)
+            line.prepend(code(group.rule));
+        for (const { n, seq, report } of reports) {
+            const cell = group.cells.get(seq);
+            const button = fileLink(n, report, runName(n) + " · " + cell.value, "mini-file run-value", cell.pointer);
+            button.title = group.statement + "\n" + button.title;
+            line.append(button);
+        }
+        panel.append(line);
+    }
+    if (groups.length === 1 && reports.length <= 3)
+        return panel;
+    return el("details", "meta-box", el("summary", "", icon("chevron-right", 14), t("查看各轮采用值的变化", "Compare changed values across runs")), panel);
+}
 function showScope(n) {
     const panel = div("stack dossier");
     const num = issueCount(region);
@@ -178,6 +245,11 @@ function showScope(n) {
         if (n.goal)
             panel.append(btn(n.goal, "goal", () => go(n, "contract"), icon("scroll-text", 16), span("wrap", n.goal), icon("chevron-right", 14)));
         panel.append(directory(n));
+        if (n.kind === "task") {
+            const changes = runValues(n);
+            if (changes)
+                panel.append(changes);
+        }
         if (n === project) {
             const note = t("先选卷宗，再沿上方组件核对这件事。也可以直接点组件，查全工程。", "Choose a folder to narrow the scope, or a component to review the entire project.");
             const tip = div("quiet-tip", icon("info", 15), div("", span("", note), span("muted", t("原判只覆盖合同与当时采用的证据。收发一致时，仍可抽查原件。", "Verdicts cover the agreed checks and evidence used. Even matching records can share an error."))));

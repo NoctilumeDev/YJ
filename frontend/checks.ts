@@ -40,6 +40,8 @@ function operandTrace(n: ScopeNode,op: Operand,r: Rule) {
   if(!op.check_id||!op.path) return hint(unknown());
   const id=op.check_id, check=n.checks.find(c=>c.check_id===id);
   const box=div("trace"); box.dataset.operand=op.path;
+  const observations=findOwned(n,"observations.json");
+  const evidence=findOwned(n,check?.evidence);
   const channels=endpointRecords(n,id);
   const shown=channels.filter(rec=>rec.values && Object.hasOwn(rec.values,op.path!));
   const steps=div("steps");
@@ -57,9 +59,9 @@ function operandTrace(n: ScopeNode,op: Operand,r: Rule) {
     steps.append(stage(n,t("回复文件","Reply"),op.reported,doc,
                       check.reply==="linked"?"/data"+op.path:check.reply==="local_only"?op.path:""));
   }
-  steps.append(stage(n,t("适配后","Observation"),op.observed,findOwned(n,"observations.json"),"/"+id+op.path,
+  steps.append(stage(n,t("适配后","Observation"),op.observed,observations,"/"+id+op.path,
                     op.validity!==false),
-    stage(n,t("证据值","Evidence"),op.evidence,findOwned(n,check?.evidence),op.path),
+    stage(n,t("证据值","Evidence"),op.evidence,evidence,op.path),
     stage(n,t("M 采用","Used by M"),op.adopted,findOwned(n,"acceptance/acceptance-report.json"),
           r.pointer||"",op.binding==="linked"));
   const copyRule=()=>copy(citation(n,{checker_version:check?.version,check_id:id,field:op.path,rule:r.id,
@@ -68,7 +70,19 @@ function operandTrace(n: ScopeNode,op: Operand,r: Rule) {
      span(op.binding==="linked"?"muted":"warning",bindingName(op.binding)),
      tool("copy",t("复制证据引用","Copy evidence reference"),copyRule));
   box.append(tools,steps);
-  if(op.validity===false) box.append(el("p","warning",t("观察记录把这个值标为无效。","The observation marks this value invalid.")));
+  const missing=evidence&&previews[evidence.file]?.absent?.includes(op.path);
+  if(op.validity===false || missing){
+    const note=div("trace-note");
+    if(op.validity===false){
+      note.append(span("warning",t("观察记录把这个值标为无效。","The observation marks this value invalid.")));
+      if(observations&&op.validity_pointer){
+        note.append(fileLink(n,observations,t("查有效标记","Check validity"),"mini-file validity-link",op.validity_pointer));
+      }
+    }
+    if(missing&&evidence)note.append(fileLink(n,evidence,t("证据缺少 ","Missing from evidence ")+op.path,
+      "mini-file absent-link",op.path));
+    box.append(note);
+  }
   if(check?.reply==="unverified") box.append(el("p","warning",
     t("无法把回复与这轮请求对应。","Could not match the reply to this request.")));
   if(shown.length<channels.length) box.append(hint(t("部分交接无法与这个字段对应，请查两端原件。",
@@ -543,7 +557,7 @@ function decisionSummary(n: ScopeNode) {
   if(!opts.length) section.append(span("",t("未见对应决定","No linked decision")));
   for (const r of opts) section.append(fileLink(n,r,decisionName(r.decision)));
   const acts=div("decision",span("subtle",t("交付记录","Delivery")));
-  if(!deliveries.length) acts.append(span("",t("未见对应回执","No linked receipt")));
+  if(!deliveries.length) acts.append(span("",t("未见对应交付记录","No linked delivery record")));
   for(const d of deliveries) acts.append(action(publication(d),()=>go(d,"delivery"),"chevron-right","text-action"));
   card.append(section,acts);
   if(opts.length>1) card.append(span("warning",t("多份决定，需逐份核对。","Multiple decisions. Check each original.")));
@@ -598,6 +612,17 @@ function componentContent(n: ScopeNode, tab: string) {
   if (n.kind==="attempt"&&["authorization","delivery"].includes(tab)) panel.append(decisionSummary(n));
   if (n.kind==="delivery"&&tab==="delivery") panel.append(executive(n));
   if (n.kind==="agent"&&tab==="agent") panel.append(executive(n));
+  if(tab==="provider"&&n.kind==="attempt"){
+    for(const c of n.checks){
+      const extras=div("chips primary-sources"),sources=readbacks(n,c,extras);
+      if(!sources.childElementCount&&!extras.childElementCount)continue;
+      if(n.checks.length>1)panel.append(el("h3","",c.check_id));
+      if(sources.childElementCount)panel.append(sources);
+      if(extras.childElementCount)panel.append(extras);
+      panel.append(action(t("对照检查器回复和 M 采用值","Compare reply and values used by M"),
+        ()=>go(n,"checker",c.version||"",c.check_id),"scan-line","text-action"));
+    }
+  }
   if (tab==="channels") panel.append(handoffs(n));
   if (tab==="checker"&&n.kind==="attempt"){
     const chosen=n.checks.filter(c=>(!state.version||state.version===c.version)&&(!state.check||state.check===c.check_id));
