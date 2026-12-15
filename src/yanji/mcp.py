@@ -12,7 +12,7 @@ from .inspection.bindings import ERRORS
 from .inspection.snapshot import Snapshot
 
 
-def server(snapshot: Snapshot, lang: str):
+def server(snapshot: Snapshot, lang: str, *, inbox=None):
     # Keep the SDK optional. Ordinary dossier generation needs only the standard library.
     from mcp import types
     from mcp.server import MCPServer
@@ -73,6 +73,13 @@ def server(snapshot: Snapshot, lang: str):
     def respond(method, *args):
         try:
             values = method(*args)
+            if inbox is not None:
+                from .inspection.inbox import head
+                try:
+                    latest = head(inbox)["sha256"]
+                    values["inbox"] = "pinned" if latest == snapshot.sha256 else "reconnect_for_new_edition"
+                except ERRORS:
+                    values["inbox"] = "unavailable"
             output = json_values.dumps(dict(snapshot_sha256=snapshot.sha256, project=snapshot.review["project"],
                                             generated_at=snapshot.review["generated_at"], **values),
                                        compact=True, exact=True)
@@ -123,16 +130,25 @@ def main(argv=None):
                                  description="用 MCP 通过标准输入输出只读查询一份指定的卷宗。"
                                  if zh else "Read one pinned dossier using MCP over standard I/O.")
     parser.add_argument("--lang", choices=("zh", "en"), default="zh", help="界面语言" if zh else "Display language")
-    parser.add_argument("--page", type=Path, required=True, help="本地卷宗的 index.html" if zh else "Local dossier index.html")
-    parser.add_argument("--sha256", required=True, help="这份网页的 SHA-256" if zh else "SHA-256 of this exact HTML file")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--page", type=Path, help="本地卷宗的 index.html，须配 --sha256" if zh else "Local index.html. Requires --sha256")
+    source.add_argument("--inbox", type=Path, help="信任指定的本地 watch 目录，启动时固定一版。重新连接读取新版。" if zh else
+                        "Trust a local watch directory and pin its edition at startup. Reconnect for a new edition.")
+    parser.add_argument("--sha256", help="核对网页的 SHA-256" if zh else "Check the SHA-256 of the HTML file")
     args = parser.parse_args(argv)
+    if args.page is not None and args.sha256 is None:
+        parser.error("--page 需要 --sha256" if zh else "--page requires --sha256")
     try:
-        snapshot = Snapshot(args.page, args.sha256)
+        if args.inbox is not None:
+            from .inspection.inbox import current
+            snapshot = current(args.inbox, args.sha256)
+        else:
+            snapshot = Snapshot(args.page, args.sha256)
     except ERRORS:
         parser.exit(2, "无法核实卷宗快照。请检查文件、摘要和索引。\n" if zh else
                     "Cannot verify this snapshot. Check the file, digest and index.\n")
     try:
-        app = server(snapshot, args.lang)
+        app = server(snapshot, args.lang, inbox=args.inbox)
     except ImportError:
         parser.exit(2, "请在当前环境安装验迹的 mcp 可选依赖。\n" if zh else
                     "Install Yanji with the optional mcp dependencies.\n")

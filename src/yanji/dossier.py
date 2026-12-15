@@ -632,10 +632,12 @@ def _pages(index, output, lang, review=False, web=False):
 
 def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
                   pins=(), lang: str = "en", operator_records=(), review: bool = False, web: bool = False,
-                  checker_notes=()) -> dict:
+                  checker_notes=(), portable: bool = False, include_checker_source: bool = False) -> dict:
     """Group selected task IDs by module. Only the new output directory is writable."""
     if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
         raise ValueError("Select tasks and use en or zh")
+    if include_checker_source and not web:
+        raise ValueError("Checker previews require a web dossier")
     store = checked_path(store)
     output = checked_path(output, exists=False)
     if output.exists():
@@ -687,15 +689,19 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
               "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
                          "matching-identifiers-only"]}
-    review = bool(review or web or checker_notes)
+    review = bool(review or web or checker_notes or portable)
     if review:
         from .inspection import build_review
         inspection = build_review(result, output, _SECTIONS, checker_notes)
+        if portable:
+            from .inspection.archive import preserve
+            preserve(output, result, inspection)
         result["review_notes"] = sum(len(row["notes"]) for row in inspection["nodes"])
         _write(output / "review.json", _json(inspection))
         if web:
             from .inspection.page import render
-            _write(output / "index.html", render(output, inspection, lang))
+            _write(output / "index.html", render(output, inspection, lang,
+                                                include_checker_source=include_checker_source))
     _pages(result, output, lang, review, web)
     for item in result["findings"] + (handoffs or {}).get("findings", []):
         item.pop("zh", None)

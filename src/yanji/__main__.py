@@ -95,7 +95,22 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p = command("channels", t("只读核对清单和交接两端的记录", "compare the planned handoffs with both ends' records"))
     p.add_argument("--input", type=Path, required=True, help=t("各方的交接记录目录", "directory holding each writer's records"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
+    p = command("watch", t("跟踪这个任务目录，变动后另存新卷宗", "save a new dossier when this task store changes"))
+    p.add_argument("--output", type=Path, required=True, help=t(
+        "专用本地目录。每版都保留所选原件，请预留空间。", "dedicated local directory with room for each edition's originals"))
+    p.add_argument("--once", action="store_true", help=t("只生成一版", "publish once and exit"))
+    p.add_argument("--interval", type=int, default=3, help=t("两次查看间隔的秒数，默认 3 秒", "seconds between scans, default 3"))
+    p.add_argument("--channels", type=Path, help=t("本工程的交接记录目录", "this project's handoff directory"))
+    p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "saved plan digest, repeat per plan"))
+    p.add_argument("--include-checker-source", action="store_true", help=t(
+        "在页面和 MCP 预览中包含检查器源码", "include checker source in page and MCP previews"))
     p = command("dossier", t("按模块、任务和轮次建立原件目录", "index originals by module, task and run"))
+    p.add_argument("--portable", action="store_true", help=t(
+        "把所选原件复制到卷宗，保留当时的内容。含 --review，分享前请检查隐私。",
+        "Copy selected originals into the dossier. Includes --review. Check for private data before sharing."))
+    p.add_argument("--include-checker-source", action="store_true", help=t(
+        "在 --web 页面和 MCP 预览中包含检查器源码，请先检查敏感内容。",
+        "Include checker source in --web and MCP previews. Check for sensitive content first."))
     scope = p.add_mutually_exclusive_group(required=True)
     scope.add_argument("--task", action="append", help=t("任务编号或编号=模块名，可重复指定", "task ID or ID=module, repeat for each task"))
     scope.add_argument("--all-tasks", action="store_true", help=t("登记本目录中的所有任务，含未完成任务",
@@ -208,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
             option == "--lang" or option.startswith("--lang=") for option in argv)):
         args.lang = "en"
     try:
+        if args.command == "watch":
+            from .inspection.inbox import run
+            return run(args)
         if args.command == "channels":
             from .channels import review_channels, render_channels
             from .message_io import technical_review
@@ -238,10 +256,11 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
                                   lang=args.lang, pins=args.pin, operator_records=args.operator_record,
-                                  review=args.review, web=args.web, checker_notes=args.checker_note)
+                                   review=args.review, web=args.web, checker_notes=args.checker_note,
+                                   portable=args.portable, include_checker_source=args.include_checker_source)
             entry = args.output / "README.md"
             count = len(index["findings"])
-            extra = {"review": str(args.output / "review.json")} if args.review or args.web or args.checker_note else {}
+            extra = {"review": str(args.output / "review.json")} if "review_notes" in index else {}
             if extra:
                 extra["review_notes"] = index["review_notes"]
             if args.web:
@@ -356,13 +375,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except KeyboardInterrupt:
         value = {"error": "ABORTED"}
-        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 130
     except Exception as exc:
         value = {"error": type(exc).__name__, "detail": str(exc)}
-        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace"}:
+        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 1

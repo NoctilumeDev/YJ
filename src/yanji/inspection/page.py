@@ -106,16 +106,34 @@ def _describe(entry, pointers):
         pass  # Keep the original text even if the file is invalid or uses an unsupported number.
 
 
-def _previews(root, review):
+def _checker_sources(review):
+    """Only the saved pack and checker attachments, never arbitrary workspace source."""
+    for node in review["nodes"]:
+        for record in node["records"]:
+            name = PurePosixPath(record["name"])
+            if name.suffix.lower() not in {".py", ".ts", ".js", ".mjs", ".rs", ".c", ".go", ".java"}:
+                continue
+            if record.get("origin") or "checker" not in record["roles"]:
+                continue
+            if (node["kind"] == "task" and name.parts[:1] == ("authorities",)
+                    and name.parts[3:4] == ("pack",)):
+                yield record["file"]
+            if (node["kind"] == "attempt" and record["roles"]["checker"] == "original"
+                    and name.parts[:1] == ("checks",)):
+                yield record["file"]
+
+
+def _previews(root, review, *, include_checker_source=False):
     """No subprocess, database parser or URL fetch. Copy whole small text files only."""
     files = review["files"]
     pointers = _fields(review)
     remaining = MAX_TOTAL
+    sources = set(_checker_sources(review)) if include_checker_source else set()
     output = {}
     for fid in sorted(files, key=lambda key: _priority(files[key])):
         ref = files[fid]
         entry = output[fid] = dict(href=_address(ref["path"]), state="link")
-        if _priority(ref) == 4:
+        if _priority(ref) == 4 and fid not in sources:
             continue
         try:
             path = checked_path(root / ref["path"])
@@ -143,9 +161,9 @@ def _asset(name):
     return (ASSETS / name).read_text(encoding="utf-8")
 
 
-def render(output, review, lang):
+def render(output, review, lang, *, include_checker_source=False):
     """Keep values as exact text through the DOM, including JSON in original files."""
-    return render_snapshot(review, _previews(output, review), lang)
+    return render_snapshot(review, _previews(output, review, include_checker_source=include_checker_source), lang)
 
 
 def render_snapshot(review, previews, lang, *, embedded=False, snapshot_sha256=None):
