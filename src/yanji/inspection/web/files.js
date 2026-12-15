@@ -319,17 +319,18 @@ function search() {
     input.placeholder = t("查任务、状态、字段、原文或摘要", "Task, status, path, text or hash");
     input.setAttribute("aria-label", input.placeholder);
     const result = div("search-results"), note = hint("");
+    note.classList.add("search-summary");
     const locate = div("scope-mini", icon("folder"), locationName(scope));
     const index = [], originals = new Map();
     const norm = (v) => str(v).toLowerCase();
-    function append(n, r, title, subtitle, values, open) {
-        index.push({ n, r, title, subtitle, open, text: [title, subtitle, ...values].map(norm).join(" ") });
+    function append(n, r, title, subtitle, values, open, location = false) {
+        index.push({ n, r, title, subtitle, open, location, text: [title, subtitle, ...values].map(norm).join(" ") });
     }
     for (const n of region) {
         const key = locationName(n);
         const summary = [n.execution_status, n.process_status, n.source_verdict, n.goal || n.run_id].filter(Boolean).join(" · ");
         append(n, null, key, summary, [n.run_id, n.contract_sha256, n.candidate_sha256, n.received_verdict,
-            ...n.checks.flatMap(c => [c.check_id, c.version, c.configuration])], () => go(n));
+            ...n.checks.flatMap(c => [c.check_id, c.version, c.configuration])], () => go(n), true);
         for (const item of issues(n)) {
             append(n, null, item.code + " · " + nameOf("reconciliation"), key, [item.transfer_id], () => go(n, "reconciliation"));
         }
@@ -353,27 +354,35 @@ function search() {
         }
     }
     function filter() {
-        const query = norm(input.value.trim()), parts = query.split(/\s+/);
-        const rows = [], matches = [], statuses = [];
+        const phrase = input.value.trim(), query = norm(phrase), parts = query.split(/\s+/);
+        // A task ID can also be the name of a check in unrelated runs.
+        const prefix = /^(\S+)\s+(.+)$/.exec(phrase);
+        const tasks = [], statuses = [], other = [], matches = [];
         for (const row of index) {
             if (!query) {
-                if (!row.r && row.title === locationName(row.n))
-                    rows.push(row);
+                if (row.location)
+                    other.push(row);
                 continue;
             }
             // A filename alone should not repeat its file once per field.
             const path = row.path;
             if (path && !parts.some(word => path.includes(word)))
                 continue;
-            if (!row.r && row.title === locationName(row.n) &&
-                [row.n.execution_status, row.n.process_status, row.n.source_verdict].some(value => norm(value) === query))
+            if (row.location && row.n.kind === "task" && norm(row.n.task_id) === query)
+                tasks.push(row);
+            else if (row.location && [row.n.execution_status, row.n.process_status, row.n.source_verdict].some(value => norm(value) === query))
                 statuses.push({ ...row, open: () => go(row.n, "dossier") });
             else if (parts.every(word => row.text.includes(word)))
-                rows.push(row);
-            else if (row.r && !path && originals.get(row.r.file)?.includes(query))
-                matches.push(row);
+                other.push(row);
+            else if (row.r && !path) {
+                const raw = originals.get(row.r.file);
+                if (raw?.includes(query))
+                    matches.push({ ...row, match: phrase });
+                else if (prefix && norm(row.n.task_id) === norm(prefix[1]) && raw?.includes(norm(prefix[2])))
+                    matches.push({ ...row, match: prefix[2] });
+            }
         }
-        rows.unshift(...statuses);
+        const rows = tasks.concat(statuses, other);
         result.replaceChildren();
         function listing(hits, textOnly) {
             const list = div("plain-list");
@@ -381,7 +390,7 @@ function search() {
             function page() {
                 const end = Math.min(shown + 60, hits.length);
                 for (const item of hits.slice(shown, end)) {
-                    const open = textOnly ? () => preview(item.n, item.r, "", input.value.trim()) : item.open;
+                    const open = textOnly ? () => preview(item.n, item.r, "", item.match) : item.open;
                     list.append(btn(item.title, "search-hit", open, icon(item.r ? fileType(item.r.name) : treeIcon[item.n.kind]), div("", span("wrap", item.title), span("muted", item.subtitle)), icon("chevron-right", 13)));
                 }
                 shown = end;
@@ -400,11 +409,17 @@ function search() {
             page();
             return list;
         }
-        note.textContent = query ? t("索引 " + rows.length + " 条 · 另有 " + matches.length + " 条原文匹配", rows.length + " index matches · " + matches.length + " more in the original text") :
-            t("当前范围 · " + rows.length + " 个位置", "In this scope · " + rows.length + " locations");
+        function sharedFiles(hits) {
+            const refs = hits.flatMap(h => h.r ? [h.r.file] : []);
+            const total = new Set(refs).size;
+            return refs.length > total ? t("（" + refs.length + " 处引用对应 " + total + " 份原件）", " (" + refs.length + " references to " + total + (total === 1 ? " file)" : " files)")) : "";
+        }
+        const additional = matches.length ? t(" · 另有 " + matches.length + " 条原文匹配", " · " + matches.length + " more in the original text") : "";
+        note.textContent = query ? t("索引 " + rows.length + " 条", rows.length + (rows.length === 1 ? " index match" : " index matches")) +
+            sharedFiles(rows) + additional : t("当前范围 · " + rows.length + " 个位置", "In this scope · " + rows.length + " locations");
         result.append(listing(rows, false));
         if (matches.length) {
-            const extra = el("details", "material", el("summary", "", icon("chevron-right", 14), t("在已收录的原文中找到", "Found in preview text"), span("count", matches.length)), listing(matches, true));
+            const extra = el("details", "material", el("summary", "", icon("chevron-right", 14), t("在已收录的原文中找到", "Found in preview text") + sharedFiles(matches), span("count", matches.length)), listing(matches, true));
             extra.open = !rows.length;
             result.append(extra);
         }
@@ -416,6 +431,6 @@ function search() {
         result.querySelector(".search-hit")?.click(); });
     filter();
     showDialog(t("查找卷宗", "Search dossier"), [locate, input, note, result,
-        hint(t("查当前范围的索引和已嵌入的原文，不查仅供下载的附件。", "Search covers this scope’s index and embedded text. Download-only files are excluded."))], "wide");
+        hint(t("可输入任务名和原文，中间留空格。只查当前范围的索引和内嵌原文。", "Type a task ID followed by a space and some text. Only this scope’s index and embedded text are searched."))], "wide");
     input.focus();
 }

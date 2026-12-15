@@ -59,6 +59,10 @@ def inspect(page, guide):
         path = "orders" if task == "stock" else "notifications"
         row = find(f'.trace[data-operand="/facts/{path}"]')
         require(row.locator(".stage-value").all_text_contents() == values, (task, number, values))
+        if not row.is_visible():
+            click(".trace-list:not([open]) summary")
+        label = row.locator(".trace-label").inner_text()
+        require("检查项 retry" in label, ("check name is not the task", label))
         require(find(".run-result .verdict").text_content() == expected, (task, expected))
         item = "NOT_EVALUATED" if task == "receipt" else expected
         require(find(f'[data-rule="one-{path}"] .verdict').text_content() == item, (task, item))
@@ -346,6 +350,9 @@ def inspect(page, guide):
     catalogue(baseline, baseline)
     page.keyboard.press("Escape")
     click('[data-fold="task/confirm"]')
+    agent = find('button.enter[data-node^="agent/confirm/"]')
+    require(agent.locator(".node-label").inner_text() == "Agent 请求验收"
+            and not agent.locator(".tree-stats").inner_text(), "candidate is an action, not a verdict")
     click('button.enter[data-node^="attempt/confirm/attempt-0001-"]')
     wait(run("confirm")["id"], "dossier")
     click(".back-action")
@@ -372,13 +379,40 @@ def inspect(page, guide):
     for query in ("hold", "暂缓交付", "DIFFERENT"):
         box.fill(query)
         require(find(".search-results > .plain-list .search-hit").count() > 0, ("indexed", query))
+    box.fill("暂缓交付")
+    require("4 处引用对应 2 份原件" in find(".search-summary").inner_text(),
+            "task and run refer to the same two decisions")
     box.fill("ERROR")
     first = find(".search-results > .plain-list .search-hit").first.inner_text()
     require("receipt" in first and "ERROR" in first, "execution status before matching filenames")
     box.fill("retry")
+    require(find(".search-results > .plain-list .search-hit").first.inner_text().startswith("订单消息 / retry\n"),
+            "exact task before a check with the same name")
     require(find(".search-results > .plain-list .search-hit").count() == 60, "bounded first page")
     click(".search-results > .plain-list .more-line")
     require(find(".search-results > .plain-list .search-hit").count() > 60, "continue past first 60")
+    box.fill("stock A-410")
+    one = find(".search-results details[open] .search-hit")
+    require(one.count() == 1 and "stock" in one.inner_text() and "readback.json" in one.inner_text(),
+            "task and embedded text in one search")
+    one.click()
+    require(find(".source mark").inner_text() == "A-410", "only the text portion is highlighted")
+    page.keyboard.press("Escape")
+    click(".language")
+    page.keyboard.press("/")
+    box.fill("hold")
+    require("4 references to 2 files" in find(".search-summary").inner_text(),
+            ("reference count in English", find(".search-summary").inner_text(),
+             find(".search-results > .plain-list .search-hit").all_inner_texts()[:5]))
+    box.fill("RETRY")
+    require(" / retry\n" in find(".search-results > .plain-list .search-hit").first.inner_text(),
+            "exact task in English")
+    box.press("Enter")
+    wait("task/retry", "reconciliation")
+    click(".back-action")
+    wait("project", "reconciliation")
+    click(".language")
+    page.keyboard.press("/")
     box.fill("A-410")
     require(find(".search-results details[open] .search-hit").count() > 0, "embedded records")
     click(".search-results details[open] .search-hit")
@@ -607,6 +641,13 @@ def inspect(page, guide):
     require("4 个任务有启动记录" in find(".launch-tasks").inner_text(), "launches and selections are distinct")
     find(".field-select").select_option("/facts/orders")
     click('[data-use^="attempt/stock/"] + .use-info summary')
+    require(find(".use-info .launch-args").count() == 5, "only the five runs have recorded arguments")
+    click(".use-info[open] .launch-args")
+    process = next(item for item in run("stock")["records"] if item["name"] == "checks/retry/process/process.json")
+    argv = json.loads((guide / review["files"][process["file"]]["path"]).read_bytes())["argv"]
+    require(json.loads(find("dialog .selected-value").inner_text()) == argv
+            and argv[-1] == "source", "command points at this run's arguments")
+    page.keyboard.press("Escape")
     stock_link = find('button[data-use^="attempt/stock/"]')
     stock_link.evaluate("el=>el.scrollIntoView({block:'center'})")
     offset = find("main").evaluate("el=>el.scrollTop")

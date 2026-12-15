@@ -66,7 +66,7 @@ function operandTrace(n, op, r) {
     steps.append(stage(n, t("适配后", "Observation"), op.observed, observations, "/" + id + op.path, op.validity !== false), stage(n, t("证据值", "Evidence"), op.evidence, evidence, op.path), stage(n, t("M 采用", "Used by M"), op.adopted, findOwned(n, "acceptance/acceptance-report.json"), r.pointer || "", op.binding === "linked"));
     const copyRule = () => copy(citation(n, { checker_version: check?.version, check_id: id, field: op.path, rule: r.id,
         verdict_pointer: r.pointer, evidence: check?.evidence, adopted_json: op.adopted, binding: op.binding }));
-    const tools = div("trace-label", code(id + " · " + op.path), span("stretch"), span(op.binding === "linked" ? "muted" : "warning", bindingName(op.binding)), tool("copy", t("复制证据引用", "Copy evidence reference"), copyRule));
+    const tools = div("trace-label", span("subtle", t("检查项 ", "Check "), code(id)), code(op.path), span("stretch"), span(op.binding === "linked" ? "muted" : "warning", bindingName(op.binding)), tool("copy", t("复制证据引用", "Copy evidence reference"), copyRule));
     box.append(tools, steps);
     const missing = evidence && previews[evidence.file]?.absent?.includes(op.path);
     if (op.validity === false || missing) {
@@ -318,8 +318,16 @@ function comparedFields(n, c) {
         }
     return rows;
 }
+function launchRecord(n, id) {
+    const process = findOwned(n, "checks/" + id + "/process/process.json");
+    if (!process)
+        return null;
+    const argv = previews[process.file]?.fields?.["/argv"];
+    return argv !== undefined ? fileLink(n, process, t("查启动参数", "Launch arguments"), "mini-file launch-args", "/argv") :
+        fileLink(n, process);
+}
 function checkerMeta(n, c) {
-    const top = div("check-meta", div("flex", icon("scan-line", 17), el("strong", "mono", c.check_id), badge(executionName(c)), c.process_status ? code(c.process_status) : null), div("flex", span("subtle", c.version_kind === "builtin_bundle" ? t("内置工具组合", "Built-in bundle") : t("检查器版本", "Pack")), hashValue(c.version)));
+    const top = div("check-meta", div("flex", icon("scan-line", 17), span("subtle", t("检查项", "Check")), el("strong", "mono", c.check_id), badge(executionName(c)), c.process_status ? code(c.process_status) : null), div("flex", span("subtle", c.version_kind === "builtin_bundle" ? t("内置工具组合", "Built-in bundle") : t("检查器版本", "Pack")), hashValue(c.version)));
     const full = el("details", "meta-box");
     full.append(el("summary", "", icon("chevron-right", 14), t("工具来源与实际调用", "Provenance and invocation")));
     const values = div("meta-grid", meta(t("封存材料", "Archive"), archiveName(c)), meta(t("完成取证", "Collection complete"), c.execution_complete == null ? unknown() : c.execution_complete ? t("是", "Yes") : t("否", "No")), meta(t("配置摘要", "Configuration"), hashValue(c.configuration)), meta(t("实际命令摘要", "Command"), hashValue(c.command_sha256)));
@@ -334,7 +342,10 @@ function checkerMeta(n, c) {
     full.append(values, hint(t("可查启动参数和输入，不能仅凭启动记录认定内部使用了这些值。", "A launch can document arguments and input. It cannot establish their use inside the program.")));
     const task = n.kind === "task" ? n : nodeAt(n.parent);
     const links = div("chips");
-    for (const rec of [findOwned(n, "selection.json"), findOwned(n, "checks/" + c.check_id + "/process/process.json"),
+    const launch = launchRecord(n, c.check_id);
+    if (launch)
+        links.append(launch);
+    for (const rec of [findOwned(n, "selection.json"),
         findOwned(n, "checks/" + c.check_id + "/process/stdin.json"), findOwned(task, c.frozen)])
         if (rec)
             links.append(fileLink(rec.name === c.frozen ? task : n, rec));
@@ -487,6 +498,9 @@ function checkerIndex() {
                 refs.append(meta(t("配置", "Config"), hashValue(u.configuration)));
                 if (n.kind !== "task") {
                     refs.append(meta(t("执行", "Execution"), executionName(u)), meta(t("实际命令", "Command"), hashValue(u.command_sha256)));
+                    const launch = launchRecord(n, u.check_id);
+                    if (launch)
+                        refs.append(div("chips", launch));
                     const originals = originalSet(n, u.check_id);
                     if (originals)
                         refs.append(originals);

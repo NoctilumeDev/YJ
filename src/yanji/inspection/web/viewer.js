@@ -6,6 +6,19 @@ function nodeJump(n, tab = state.tab, detail = "") {
     a.dataset.node = n.id;
     return a;
 }
+function operationLabel(n) {
+    if (n.kind === "delivery")
+        return runName(n) + " · " + publication(n);
+    if (n.kind !== "agent")
+        return runName(n);
+    // Agent responses request work. Only an acceptance run has a verdict.
+    switch (n.action) {
+        case "candidate": return t("Agent 请求验收", "Agent requested acceptance");
+        case "ask": return t("Agent 提问", "Agent asked a question");
+        case "blocked": return t("Agent 报告受阻", "Agent reported a blocker");
+        default: return runName(n) + " · " + (n.action || unknown());
+    }
+}
 function folderRow(n, depth, redraw) {
     const kids = childNodesOf(n.id), all = members(n), target = nodesBy(all, "attempt");
     const expanded = kids.length && !folded.has(n.id);
@@ -29,7 +42,7 @@ function folderRow(n, depth, redraw) {
     }
     else
         lead.append(span("fold-space"));
-    const label = state.runs ? locationName(n) : task ? (n.task_id || n.label) : runName(n);
+    const label = state.runs ? locationName(n) : task ? (n.task_id || n.label) : operationLabel(n);
     const extra = group ? count(kids.length, "个任务", "task") : task ? n.goal : n.run_id;
     const primary = div("tree-name", icon(group && expanded ? "folder-open" : treeIcon[n.kind], 17), div("node-text", span("node-label", label), group ? span("tree-caption", extra) : null));
     const stats = div("tree-stats");
@@ -52,10 +65,6 @@ function folderRow(n, depth, redraw) {
     }
     else if (n.kind === "attempt")
         stats.append(verdict(n.source_verdict));
-    else if (n.kind === "agent")
-        stats.append(span("subtle", n.action || unknown()));
-    else
-        stats.append(span("subtle", publication(n)));
     const detail = div("tree-attention");
     if (problem)
         detail.append(span("flag", icon("triangle-alert", 13), count(problem, "处待核实", "finding")));
@@ -81,12 +90,13 @@ function folderRow(n, depth, redraw) {
         else if (target.length)
             decision.append(span("muted", t("按轮查看", "By run")));
     }
-    const enter = btn(locationName(n), "enter", () => go(n, "dossier"), primary, stats, detail, decision, icon("chevron-right", 14));
+    const name = n.kind === "delivery" || n.kind === "agent" ? locationName(nodeAt(n.parent)) + " / " + label : locationName(n);
+    const enter = btn(name, "enter", () => go(n, "dossier"), primary, stats, detail, decision, icon("chevron-right", 14));
     const summary = [stats, detail, decision].map(cell => [...cell.children].map(x => x.textContent).join(" → ")).filter(Boolean);
     if (summary.length)
         enter.setAttribute("aria-description", summary.join(" · "));
     enter.dataset.node = n.id;
-    enter.title = [locationName(n), extra].filter(Boolean).join("\n");
+    enter.title = [name, n.action, extra].filter(Boolean).join("\n");
     row.append(lead, enter);
     return row;
 }
