@@ -37,6 +37,10 @@ class EditionTests(unittest.TestCase):
 
     def check_all(self, snapshot):
         folder = snapshot.path.parent
+        self.assertEqual(snapshot.review_sha256, sha256((folder / "review.json").read_bytes()).hexdigest())
+        self.assertEqual(snapshot.scope(review_sha256=snapshot.review_sha256)["scope"]["id"], "project")
+        with self.assertRaises(ValueError):
+            snapshot.scope(review_sha256="a" * 64)
         for ref in snapshot.review["files"].values():
             path = (folder / ref["path"]).resolve()
             self.assertTrue(path.is_relative_to(folder))

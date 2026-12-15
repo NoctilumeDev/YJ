@@ -76,7 +76,8 @@ class SavedDossier(unittest.TestCase):
         with self.assertRaises(ValueError):
             Snapshot(self.path, saved.sha256)
         for changed in ({"node": "task/u"}, {"file_id": "../check.json"}, {"sha256": "0" * 64},
-                        {"pointer": "/a~1b~0/8"}, {"snapshot_sha256": "f" * 64}, {"pointer": "/a~b"}, {"offset": True}, {"offset": -1}):
+                        {"pointer": "/a~1b~0/8"}, {"snapshot_sha256": "f" * 64}, {"review_sha256": "f" * 64},
+                        {"pointer": "/a~b"}, {"offset": True}, {"offset": -1}):
             with self.subTest(changed=changed), self.assertRaises((KeyError, ValueError)):
                 saved.record(**{**self.ref, **changed})
 

@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--font);
 button,input,textarea,a{font:inherit;color:inherit}
 button,a{touch-action:manipulation}
 button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;
-  background:none;border:0;padding:0;text-align:left;border-radius:6px;transition:background .1s,color .1s}
+  background:none;border:0;padding:0;text-align:left;border-radius:6px;transition:background .1s}
 button:disabled{opacity:.3;cursor:default}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
   outline:2px solid var(--focus);outline-offset:2px;position:relative;z-index:2}
@@ -721,6 +721,22 @@ dialog.catalogue{width:min(760px,calc(100vw - 26px));height:min(704px,calc(100dv
   align-items:baseline;gap:4px 12px;padding:9px 0;min-width:0;border-bottom:1px solid var(--line)}
 .compared-row .subtle{flex:none}
 .compared-row .warning{grid-column:1/-1}
+.compared-row.with-original{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;padding:12px 0 15px}
+.source-line{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.source-line .field-path{padding-left:0}
+.source-line .field-path code{color:var(--text)}
+.source-method{font-size:12px;color:var(--muted)}
+.source-line .source-status{padding:2px;gap:5px;font-size:12px}
+.with-original .reading{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.with-original .field-value{padding-left:0}
+.with-original .field-value code{overflow-wrap:anywhere;text-align:left}
+.with-original .field-value svg{flex-shrink:0}
+@container reading (max-width:590px){
+  .compared-row.with-original{grid-template-columns:minmax(0,1fr)}
+  .source-method{order:2;flex-basis:100%}
+  .with-original .reading{display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr);align-items:baseline}
+  .with-original .reading .subtle{white-space:normal}
+}
 .field-path,.field-value{font-size:13px;justify-self:start;min-width:0;max-width:100%;padding:2px 5px}
 .field-value{align-items:baseline;gap:4px}
 .field-value svg{color:var(--faint)}

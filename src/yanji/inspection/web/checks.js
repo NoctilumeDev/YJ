@@ -28,6 +28,47 @@ function ruleEquation(r) {
 function endpointRecords(n, cid) {
     return n.records.filter(r => r.origin === "channels" && r.channel === "checker_findings" && r.check_id === cid);
 }
+function sourceFor(n, c, path) {
+    const fact = path.split("/")[2]?.replace(/~1/g, "/").replace(/~0/g, "~");
+    const binding = c?.raw_checks?.find(r => r.fact === fact);
+    if (!binding)
+        return null;
+    const rec = findOwned(n, binding.file);
+    const fields = rec && previews[rec.file]?.fields, pointer = binding.pointer;
+    const value = fields && pointer !== null && Object.hasOwn(fields, pointer) ? fields[pointer] : null;
+    return { binding, rec, value };
+}
+function sourceState(status) {
+    return {
+        match: t("原件与回复一致", "Original matches reply"),
+        different: t("原件与回复不同", "Original differs from reply"),
+        missing_file: t("缺少指定附件", "Attachment missing"),
+        missing_field: t("未找到指定字段", "Field missing"),
+        missing_row: t("未找到这条记录", "Row missing"),
+        missing_fact: t("回复缺少该值", "Reply value missing"),
+        duplicate_row: t("编号重复，无法确定是哪一条", "Duplicate ID, row ambiguous"),
+        expected_arrays: t("需要两个列表才能核对", "Expected two arrays"),
+        invalid_rows: t("原件中应有记录列表", "Expected an array of records"),
+        unreadable: t("无法读取指定原件", "Original unreadable")
+    }[status] || t("原件对应关系待核实", "Original link unverified");
+}
+function fieldCount(value) {
+    if (!value || value[0] !== "[")
+        return "";
+    // Read only the length. Render the original token even for numbers JavaScript cannot represent.
+    try {
+        const items = JSON.parse(value);
+        return Array.isArray(items) ? " · " + count(items.length, "项", "item") : "";
+    }
+    catch {
+        return "";
+    }
+}
+function ruleCitation(n, r, op, c) {
+    return citation(n, { checker_version: c?.version, check_id: op.check_id, field: op.path, rule: r.id,
+        verdict_pointer: r.pointer, evidence: c?.evidence, adopted_json: op.adopted, binding: op.binding,
+        inspect_scope: { node: n.id, rule_id: r.id, review_sha256: data.review_sha256, snapshot_sha256: data.snapshot_sha256 } });
+}
 function stage(n, title, value, rec, pointer = "", valid = true) {
     const val = span("stage-value" + (value == null ? " missing" : ""), value == null ? unknown() : code(value));
     const content = [span("stage-title", title, rec ? icon("arrow-up-right", 12) : null), val];
@@ -49,6 +90,9 @@ function operandTrace(n, op, r) {
     const channels = endpointRecords(n, id);
     const shown = channels.filter(rec => rec.values && Object.hasOwn(rec.values, op.path));
     const steps = div("steps");
+    const raw = sourceFor(n, check, op.path);
+    if (raw)
+        steps.append(stage(n, t("原件整项", "Original fact"), raw.value, raw.rec, raw.binding.pointer ?? "", raw.binding.status === "match"));
     const planned = n.handoffs.some(h => h.channel === "checker_findings" && h.check_id === id);
     if (channels.length || planned) {
         for (const side of ["sent", "received"]) {
@@ -64,8 +108,7 @@ function operandTrace(n, op, r) {
         steps.append(stage(n, t("回复文件", "Reply"), op.reported, doc, check.reply === "linked" ? "/data" + op.path : check.reply === "local_only" ? op.path : ""));
     }
     steps.append(stage(n, t("适配后", "Observation"), op.observed, observations, "/" + id + op.path, op.validity !== false), stage(n, t("证据值", "Evidence"), op.evidence, evidence, op.path), stage(n, t("M 采用", "Used by M"), op.adopted, findOwned(n, "acceptance/acceptance-report.json"), r.pointer || "", op.binding === "linked"));
-    const copyRule = () => copy(citation(n, { checker_version: check?.version, check_id: id, field: op.path, rule: r.id,
-        verdict_pointer: r.pointer, evidence: check?.evidence, adopted_json: op.adopted, binding: op.binding }));
+    const copyRule = () => copy(ruleCitation(n, r, op, check));
     const tools = div("trace-label", span("subtle", t("检查项 ", "Check "), code(id)), code(op.path), span("stretch"), span(op.binding === "linked" ? "muted" : "warning", bindingName(op.binding)), tool("copy", t("复制证据引用", "Copy evidence reference"), copyRule));
     box.append(tools, steps);
     const missing = evidence && previews[evidence.file]?.absent?.includes(op.path);
@@ -286,11 +329,31 @@ function comparedFields(n, c) {
             const sent = c.adapter === "command" && reply ?
                 btn(path + " · " + (left ?? unknown()), "field-value reply-row", () => preview(n, reply, dest), code(left ?? unknown()), icon("arrow-up-right", 12)) :
                 code(left ?? unknown());
+            const used = op.adopted ?? (op.validity === false && rule.pointer ? t("未进入证据", "Excluded from evidence") : unknown());
             const adopted = report && rule.pointer ?
-                btn(rule.id + " · " + (op.adopted ?? unknown()), "field-value", () => preview(n, report, rule.pointer), code(op.adopted ?? unknown()), icon("arrow-up-right", 12)) : code(op.adopted ?? unknown());
+                btn(rule.id + " · " + used, "field-value", () => preview(n, report, rule.pointer), code(used), icon("arrow-up-right", 12)) : code(used);
             const ref = btn(rule.statement, "field-path", () => focusRule(rule.id), code(path));
-            const row = div("compared-row", div("reading", span("subtle", c.adapter === "command" ?
-                t("检查器回复", "Reply file") : t("观察值", "Observed")), sent), div("reading", span("subtle", t("验迹采用", "Used by M")), adopted), ref);
+            const raw = sourceFor(n, c, path);
+            const row = div("compared-row" + (raw ? " with-original" : ""));
+            if (raw) {
+                const { binding, rec, value } = raw;
+                const host = findOwned(n, "observations.json");
+                const label = sourceState(binding.status);
+                const warning = binding.status === "match" ? "subtle" : "warning";
+                const reason = binding.host_pointer && host ?
+                    btn(label, "source-status " + warning, () => preview(n, host, binding.host_pointer), label, icon("arrow-up-right", 12)) :
+                    span(warning, label);
+                const how = binding.compare === "multiset" ? t("忽略列表顺序，保留重复项", "Order ignored, duplicates counted") :
+                    t("逐值核对", "Exact comparison");
+                const tools = div("source-line", ref, span("source-method", how), span("stretch"), reason, tool("copy", t("复制本项引用", "Copy rule reference"), () => copy(ruleCitation(n, rule, op, c))));
+                const v = value ?? (rec && binding.pointer !== null ? t("查原件", "Open original") : unknown());
+                row.append(tools, div("reading", span("subtle", (path.split("/").length > 3 ? t("原件整项", "Original fact") :
+                    t("原件", "Original")) + fieldCount(value)), rec ? btn(binding.file + " · " + (binding.pointer ?? ""), "field-value", () => preview(n, rec, binding.pointer ?? ""), code(v), icon("arrow-up-right", 12)) : code(v)));
+            }
+            row.append(div("reading", span("subtle", (c.adapter === "command" ?
+                t("检查器回复", "Reply file") : t("观察值", "Observed")) + (raw ? fieldCount(left) : "")), sent), div("reading", span("subtle", t("验迹采用", "Used by M") + (raw ? fieldCount(op.adopted) : "")), adopted));
+            if (!raw)
+                row.append(ref);
             // A response file and a handoff record have different authors. Show
             // both endpoints when investigating findings, without inferring a verdict.
             const endpoints = endpointRecords(n, c.check_id);
@@ -310,7 +373,7 @@ function comparedFields(n, c) {
                 }
                 row.append(wire);
             }
-            if (op.validity === false || op.binding !== "linked" || c.reply === "unverified") {
+            if ((!raw || raw.binding.status === "match") && (op.validity === false || op.binding !== "linked" || c.reply === "unverified")) {
                 row.append(span("warning", op.validity === false ? t("观察无效", "Invalid observation") :
                     c.reply === "unverified" ? t("回复归属待核实", "Reply unverified") : bindingName(op.binding)));
             }
@@ -390,8 +453,10 @@ function checkerDetail(n, list = n.checks) {
     if (choices.length > 1)
         decision.append(span("warning", t("多份决定", "Multiple decisions")));
     const found = issueCount([n]), rec = findOwned(n, "reconciliation.json");
+    const bound = list.some(c => c.raw_checks?.length);
     const text = found ? count(found, "处待核实", "finding") : !rec ? t("未见报告", "No report") :
-        review.channels_selected ? t("未列出差异", "No listed differences") : t("未选入信道", "Handoffs omitted");
+        bound ? t("查看报告", "Open report") :
+            review.channels_selected ? t("未列出差异", "No listed differences") : t("未选入信道", "Handoffs omitted");
     out.append(div("run-result", div("reading", span("subtle", t("原裁决", "Verdict")), verdict(n.source_verdict)), decision, div("reading", span("subtle", t("对账与索引", "Review")), btn(text, found ? "flag" : "review-link", () => go(n, "reconciliation")))));
     if (!list.length) {
         out.append(noData(t("未能确定本轮检查器", "Checker unknown"), t("请查本轮请求、合同和工具选择记录。", "Inspect this request, contract and tool selection.")));

@@ -170,7 +170,8 @@ function citation(n=scope, extra={}) {
   const context=Object.fromEntries(keys.filter(k=>n[k]!=null).map(k=>[k,n[k]]));
   const filter=n===scope&&state.check?{check_id:state.check}:{};
   return JSON.stringify({project:review.project,index:"review.json",generated_at:review.generated_at,
-    snapshot_sha256:data.snapshot_sha256,component:state.tab,node:n.id,...context,...filter,...extra},null,2);
+      review_sha256:data.review_sha256,snapshot_sha256:data.snapshot_sha256,
+      component:state.tab,node:n.id,...context,...filter,...extra},null,2);
 }
 function closeDialog() {
   if(dialog.open) dialog.close();

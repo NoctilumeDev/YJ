@@ -80,7 +80,8 @@ def server(snapshot: Snapshot, lang: str, *, inbox=None):
                     values["inbox"] = "pinned" if latest == snapshot.sha256 else "reconnect_for_new_edition"
                 except ERRORS:
                     values["inbox"] = "unavailable"
-            output = json_values.dumps(dict(snapshot_sha256=snapshot.sha256, project=snapshot.review["project"],
+            output = json_values.dumps(dict(snapshot_sha256=snapshot.sha256, review_sha256=snapshot.review_sha256,
+                                            project=snapshot.review["project"],
                                             generated_at=snapshot.review["generated_at"], **values),
                                        compact=True, exact=True)
             return output
@@ -93,25 +94,25 @@ def server(snapshot: Snapshot, lang: str, *, inbox=None):
               description=say("从 project 开始。列出直接子节点、本节点的检查、原判和选定组件的原件引用。"
                               "用 id 逐级查询，按 next_offset 翻页。side 区分收发端。absent 是原文中未找到的位置，"
                               "long_fields 里的值要读原文。查同一要求的历轮原件、回复和采用值时，用 task/任务编号 或具体轮次，"
-                              "保留默认 component 并传合同里的 rule_id。引用中有 snapshot_sha256 时一并传入。",
+                              "保留默认 component 并传合同里的 rule_id。一并传入引用中的 review_sha256 和 snapshot_sha256。",
                               "Start at project. List direct children, local checks, original verdicts and references "
                               "for the component. Use exact node IDs and next_offset. Check side for each endpoint. "
                               "absent lists paths missing from saved text. Read long_fields in the original. "
                               "For each attempt's original, reply and adopted value, use task/ID or an attempt node, "
-                              "the default component and the contract rule_id. Supply snapshot_sha256 when cited."))
+                              "the default component and the contract rule_id. Supply review_sha256 and snapshot_sha256 when cited."))
     def inspect_scope(node: str = "project", component: str = "dossier", offset: int = 0,
-                      rule_id: str = "", snapshot_sha256: str = "") -> str:
-        return respond(snapshot.scope, node, component, offset, rule_id, snapshot_sha256)
+                      rule_id: str = "", snapshot_sha256: str = "", review_sha256: str = "") -> str:
+        return respond(snapshot.scope, node, component, offset, rule_id, snapshot_sha256, review_sha256)
 
     @app.tool(title=say("核对卷宗原文", "Check saved record"), annotations=readonly, structured_output=False,
               description=say("按节点、file_id 和原件完整 SHA-256 读取生成时的文本。可指定 JSON Pointer。"
-                              "引用带 snapshot_sha256 时一并核对。text.items 为精确文本，按 next_offset 续读。没有文本时只返回坐标。",
+                              "一并传入引用中的 review_sha256 和 snapshot_sha256。text.items 为精确文本，按 next_offset 续读。没有文本时只返回坐标。",
                               "Read a saved text preview by node, file_id and the full record SHA-256. Optional JSON "
-                              "Pointer. Supply snapshot_sha256 if cited. text.items is exact text. Page with next_offset. Files without "
+                              "Pointer. Supply review_sha256 and snapshot_sha256 if cited. text.items is exact text. Page with next_offset. Files without "
                               "previews return coordinates only."))
     def read_record(node: str, file_id: str, sha256: str, pointer: str = "", offset: int = 0,
-                    snapshot_sha256: str = "") -> str:
-        return respond(snapshot.record, node, file_id, sha256, pointer, offset, snapshot_sha256)
+                    snapshot_sha256: str = "", review_sha256: str = "") -> str:
+        return respond(snapshot.record, node, file_id, sha256, pointer, offset, snapshot_sha256, review_sha256)
 
     @app.tool(title=say("反查检查器版本", "Trace checker version"), annotations=readonly, structured_output=False,
               description=say("用检查器完整 SHA-256 区分登记、实际运行和原判引用。可同时传 /facts/ 字段路径和 "

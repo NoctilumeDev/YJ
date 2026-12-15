@@ -119,6 +119,10 @@ class Snapshot:
         data = json_values.loads(raw)
         self.sha256 = expected
         self.review = data["review"]
+        from ..dossier import _json
+        self.review_sha256 = sha256(_json(self.review)).hexdigest()
+        if data.get("review_sha256", self.review_sha256) != self.review_sha256:
+            raise ValueError("review digest")
         if not all(isinstance(self.review[k], str) for k in ("project", "generated_at")):
             raise ValueError("project")
         self.nodes = _check_tree(self.review)
@@ -201,10 +205,14 @@ class Snapshot:
                     report=link("acceptance/acceptance-report.json", rule["pointer"]),
                     left=side(rule["left"]), right=side(rule["right"]))
 
-    def scope(self, node="project", component="dossier", offset=0, rule_id="", snapshot_sha256=""):
-        """List direct children and node-local evidence. Never default to the last run."""
-        if snapshot_sha256 and snapshot_sha256 != self.sha256:
+    def _check_citation(self, snapshot_sha256, review_sha256):
+        if ((snapshot_sha256 and snapshot_sha256 != self.sha256)
+                or (review_sha256 and review_sha256 != self.review_sha256)):
             raise ValueError("wrong snapshot")
+
+    def scope(self, node="project", component="dossier", offset=0, rule_id="", snapshot_sha256="", review_sha256=""):
+        """List direct children and node-local evidence. Never default to the last run."""
+        self._check_citation(snapshot_sha256, review_sha256)
         current = self.nodes[node]
         topic = self.components[component]
         children = self.children[node]
@@ -240,10 +248,9 @@ class Snapshot:
                     components=list(self.components), record_count_here=len(records), limits=self.review["limits"],
                     entries=window)
 
-    def record(self, node, file_id, sha256, pointer="", offset=0, snapshot_sha256=""):
+    def record(self, node, file_id, sha256, pointer="", offset=0, snapshot_sha256="", review_sha256=""):
         """Return whole text segments. A JSON token stays a string, including a JSON null."""
-        if snapshot_sha256 and snapshot_sha256 != self.sha256:
-            raise ValueError("wrong snapshot")
+        self._check_citation(snapshot_sha256, review_sha256)
         n = self.nodes[node]
         info = self.review["files"][file_id]
         if sha256 != info["sha256"] or not any(r["file"] == file_id for r in n["records"]):

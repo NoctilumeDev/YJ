@@ -85,6 +85,7 @@ interface ToolCheck extends ToolIdentity {
   reply?: string;
   evidence?: string;
   raw: {file: string; status: string}[];
+  raw_checks?: {fact:string; file:string; pointer:string|null; compare:string; status:string; host_pointer:string|null}[];
   evidence_rules?: Admission[];
   provenance: Record<string,string|null>;
 }
@@ -168,7 +169,8 @@ interface OriginalPreview {
 interface Snapshot {
   review: Dossier;
   previews: Record<string, OriginalPreview>;
-  snapshot_sha256: string;
+  snapshot_sha256?: string;
+  review_sha256: string;
 }
 interface ReaderRoute {
   id: string;
