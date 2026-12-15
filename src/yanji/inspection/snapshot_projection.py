@@ -70,6 +70,9 @@ def _summary(node, saved):
     if node["kind"] == "delivery":
         _expect(node, "Export", **{k: row.get(k, NO_VALUE) for k in (
             "contract_sha256", "candidate_sha256", "reviewed_candidate_sha256")})
+        observed = ("actual_sha256", "receipt_sha256", "actual_receipt_sha256")
+        if any(k in node for k in observed) or row.get("readback") in ("MATCH", "CHANGED", "MISSING", "UNREADABLE"):
+            _expect(node, "Destination", **{k: row.get(k, NO_VALUE) for k in observed})
 
 
 def _refusal(node, saved, nodes):

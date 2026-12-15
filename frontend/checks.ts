@@ -644,7 +644,10 @@ function decisionSummary(n: ScopeNode) {
   for (const r of opts) section.append(fileLink(n,r,decisionName(r.decision)));
   const acts=div("decision",span("subtle",t("交付记录","Delivery")));
   if(!deliveries.length) acts.append(span("",t("未见对应交付记录","No linked delivery record")));
-  for(const d of deliveries) acts.append(action(publication(d),()=>go(d,"delivery"),"chevron-right","text-action"));
+  for(const d of deliveries) {
+    const label=d.published===true?publication(d)+" · "+destinationStatus(d):publication(d);
+    acts.append(action(label,()=>go(d,"delivery"),"chevron-right","text-action"));
+  }
   card.append(section,acts);
   if(opts.length>1) card.append(span("warning",t("多份决定，需逐份核对。","Multiple decisions. Check each original.")));
   return card;
@@ -653,6 +656,18 @@ function publication(n: ScopeNode){
   if(n.published===false&&n.status==="BLOCKED")return t("请求被拒，未导出","Request refused, no export");
   return n.published===true?t("记录为已导出","Recorded export"):n.published===false?
     t("记录为未导出","Recorded no export"):t("导出状态未知","Export unknown");
+}
+function destinationStatus(n: ScopeNode){
+  const states:Dictionary={
+    MATCH:t("程序和收据相符","Files and receipt match"),
+    CHANGED:t("程序或收据不同","Files or receipt differ"),
+    MISSING:t("程序或收据缺失","Files or receipt missing"),
+    UNREADABLE:t("无法核对程序或收据","Could not check files or receipt"),
+    NOT_REQUESTED:t("未核对导出目录","Export folder not checked"),
+    NOT_PUBLISHED:t("未确认有文件导出","No export confirmed")
+  };
+  const key=n.readback||"";
+  return Object.hasOwn(states,key)?states[key]:unknown();
 }
 function executive(n: ScopeNode) {
   const body=div("meta-grid");
@@ -663,8 +678,14 @@ function executive(n: ScopeNode) {
         count(n.findings.length,"处待核实","finding"):t("未列出差异","No listed differences")));
   }
   if(n.kind==="agent") body.append(meta(t("原始动作","Recorded action"),n.action),meta(t("进程状态","Process status"),n.process_status));
-  if(n.kind==="delivery") body.append(meta(t("导出","Export"),publication(n)),meta(t("关联验收","Acceptance"),n.attempt_id),
-    meta(t("接收的裁决","Received verdict"),verdict(n.received_verdict)));
+  if(n.kind==="delivery"){
+    const report=findOwned(n,"reconciliation.json");
+    const pointer=report?.pointer&&"actual_sha256" in n?report.pointer+"/readback":"";
+    const link=report?fileLink(n,report,destinationStatus(n),"mini-file",pointer):destinationStatus(n);
+    body.append(meta(t("导出","Export"),publication(n)),meta(t("关联验收","Acceptance"),n.attempt_id),
+      meta(t("接收的裁决","Received verdict"),verdict(n.received_verdict)),
+      meta(t("目标目录读回","Destination check"),link));
+  }
   const section=div("summary-record",body);
   const event=taskEvents.get(n.id);
   if(event){
@@ -672,12 +693,17 @@ function executive(n: ScopeNode) {
     if(record)body.append(meta(t("任务事件","Task event"),fileLink(owner,record,"#"+event.sequence)));
   }
   if(n.kind==="attempt") section.append(decisionSummary(n));
+  if(n.kind==="delivery"&&n.readback==="NOT_REQUESTED")section.append(hint(t(
+    "生成卷宗时加 --delivery 任务编号 导出目录，即可对照实际文件和收据。",
+    "Add --delivery TASK DIR when building the dossier to compare the exported files and receipt.")));
   if(n.includes_diagnosis) section.append(hint(t("本轮包含原因排查。排查通过不代表已经修复。",
     "This run includes a diagnosis. A passed diagnosis cannot establish repair.")));
   const coords=el("details","meta-box",el("summary","",icon("chevron-right",14),t("本次版本与编号","Versions and IDs")));
   for(const [label,key] of [[t("操作编号","Run ID"),"run_id"],[t("对象","Object"),"object_id"],
     [t("请求时间","Request time"),"created_at"],[t("合同","Contract"),"contract_sha256"],
     [t("候选版本","Candidate"),"candidate_sha256"],[t("导出前复验的版本","Version checked before export"),"reviewed_candidate_sha256"],
+    [t("目标端程序摘要","Exported file tree"),"actual_sha256"],[t("记录中的收据摘要","Recorded receipt"),"receipt_sha256"],
+    [t("目标端收据摘要","Exported receipt"),"actual_receipt_sha256"],
     [t("工具","Tools"),"tools_sha256"]] as const)
     if(n[key]) coords.append(fullValue(label,n[key]));
   section.append(coords);

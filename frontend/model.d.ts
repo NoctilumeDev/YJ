@@ -141,6 +141,9 @@ interface ScopeNode {
   reviewed_candidate_sha256?: string;
   status?: string;
   readback?: string;
+  actual_sha256?: string | null;
+  receipt_sha256?: string | null;
+  actual_receipt_sha256?: string | null;
   tools_sha256?: string;
   source_verdict?: string;
   received_verdict?: string;

@@ -57,6 +57,18 @@ yanji --lang zh --store host dossier --task stock=库存服务 --task confirm=�
 
 `--review` 增加 `review.json`。`--web` 还会把同一份数据和部分原文放进 `index.html`。单份文本最多 128 KiB，嵌入的原文合计最多 8 MiB。大文件和数据库可按链接查阅。页面列出的数组长度只表示元素数量。它不会执行附件、重新验收、交付或随文件变化自动刷新。即使移走原件，网页仍可能含有敏感信息。
 
+### 导出的文件和验收时一样吗？
+
+先运行首页的 `yanji demo --output demo-run`。然后指定任务和实际导出目录。
+
+```console
+yanji --lang zh --store demo-run/host dossier --task demo --delivery demo demo-run/delivery --web --output checked-demo
+```
+
+打开 `checked-demo/index.html`，选第二轮的交付记录。先看“目标目录读回”，点它可定位到对账原文。在“本次版本与编号”里分别核对程序和收据的摘要。程序相同而收据不同也会提示差异。交付后的变化保留在这次核对里，原判仍按当时的证据显示。
+
+每个目录各写一次 `--delivery 任务编号 目录`。只读取你指定且与交付记录对应的目录。未指定、目录不匹配、文件缺失和内容改变各有记录。`watch` 不会沿着旧路径读取导出物。导出物后来发生变化时，用新目录再查一次。
+
 ### 这版检查器是谁写的
 
 如有作者说明，生成卷宗时可重复加 `--checker-note operator/checker-note.json`。参照示例的 `order-review/operator/checker-note.json`，按原件填写。必须提供以下六个字段。

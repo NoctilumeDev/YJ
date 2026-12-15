@@ -125,6 +125,9 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p.add_argument("--operator-record", action="append", nargs=2, metavar=("TASK", "FILE"), default=[],
                    help=t("登记一份需求草案、确认、执行授权或交付决定。每份文件指定一次",
                           "link a draft, confirmation, execution permission or delivery decision. Repeat for each file"))
+    p.add_argument("--delivery", action="append", nargs=2, metavar=("TASK", "DIR"), default=[],
+                   help=t("核对这个任务实际导出的程序和收据。每个目标目录指定一次",
+                          "check the exported files and receipt for this task. Repeat for each destination"))
     p.add_argument("--output", type=Path, required=True, help=t("新的目录，须在原件目录之外", "new directory outside the original records"))
     p.add_argument("--channels", type=Path, help=t("另存的交接记录目录", "separate directory of handoff records"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
@@ -256,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
                                   lang=args.lang, pins=args.pin, operator_records=args.operator_record,
+                                  deliveries=args.delivery,
                                    review=args.review, web=args.web, checker_notes=args.checker_note,
                                    portable=args.portable, include_checker_source=args.include_checker_source)
             entry = args.output / "README.md"

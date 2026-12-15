@@ -55,6 +55,10 @@ def _fields(review):
                     for change in issue.get("changes", []):
                         pointers[record["file"]].add(record["pointer"] + change["field"])
         for ref in node["records"]:
+            if (ref["name"] == "reconciliation.json" and not ref.get("origin") and ref.get("pointer")
+                    and node["kind"] == "delivery" and "actual_sha256" in node):
+                for key in ("readback", "destination", "actual_sha256", "receipt_sha256", "actual_receipt_sha256"):
+                    pointers[ref["file"]].add(ref["pointer"] + "/" + key)
             for key in ("field", "pointer"):
                 if ref.get(key):
                     pointers[ref["file"]].add(ref[key])

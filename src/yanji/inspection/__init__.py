@@ -128,6 +128,7 @@ def build_review(index, output, sections, checker_notes=()):
                 attributes = {k: run[k] for k in (
                     "source_verdict", "received_verdict", "execution_status", "includes_diagnosis", "created_at",
                     "action", "process_status", "status", "published", "readback", "attempt_id",
+                    "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
                     "contract_sha256", "candidate_sha256", "reviewed_candidate_sha256", "object_id", "directory")
                     if k in run}
                 row = _node(kind, f"{kind}/{task}/{name}", name, node["id"], run_id=name, **scope, **attributes)

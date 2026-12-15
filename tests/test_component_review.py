@@ -474,6 +474,58 @@ class ComponentReview(unittest.TestCase):
         self.assertEqual(delivery["attempt_id"], second["run_id"])
         self.assertNotEqual(delivery["run_id"], second["run_id"])
         self.assertFalse(any(r.get("role") == "delivery_decision" for r in second["records"]))
+        self.assertEqual(delivery["readback"], "NOT_REQUESTED")
+        destination = root / "delivery"
+        for task, output in (("other", root / "foreign"), ("demo", destination / "nested")):
+            with self.assertRaises(ValueError):
+                build_dossier(root / "host", output, {"demo": "ledger"}, deliveries=[(task, destination)])
+            self.assertFalse(output.exists())
+
+        def observe(name, target):
+            out = root / name
+            with redirect_stdout(StringIO()):
+                result = main(["--store", str(root / "host"), "dossier", "--task", "demo=ledger",
+                               "--delivery", "demo", str(target), "--web", "--portable", "--output", str(out)])
+            self.assertEqual(result, 0)
+            path = out / "index.html"
+            s = Snapshot(path, sha256(path.read_bytes()).hexdigest())
+            node = s.scope(delivery["id"], "delivery")["scope"]
+            self.assertEqual(s.nodes[second["id"]]["source_verdict"], "PASS")
+            self.assertEqual(s.nodes[first["id"]]["source_verdict"], "FAIL")
+            self.assertIn("selected-destination-readback", s.review["limits"])
+            return s, node
+
+        original = signature([root / "host", destination])
+        saved, checked = observe("checked", destination)
+        self.assertEqual(checked["readback"], "MATCH")
+        self.assertEqual(checked["actual_sha256"], second["candidate_sha256"])
+        self.assertEqual(checked["actual_receipt_sha256"], sha256((destination / "receipt.json").read_bytes()).hexdigest())
+        self.assertEqual(original, signature([root / "host", destination]))
+        unlinked, missed = observe("unrelated", root / "other-export")
+        self.assertEqual(missed["readback"], "NOT_REQUESTED")
+        self.assertIn("UNMATCHED_DESTINATION", {i["code"] for n in unlinked.nodes.values() for i in n["findings"]})
+        changed = root / "receipt-drift"
+        receipt = destination / "receipt.json"
+        raw = receipt.read_bytes()
+        receipt.write_bytes(raw + b" ")
+        _, drift = observe(changed.name, destination)
+        self.assertEqual(drift["readback"], "CHANGED")
+        self.assertEqual(drift["actual_sha256"], checked["actual_sha256"])
+        self.assertNotEqual(drift["actual_receipt_sha256"], checked["actual_receipt_sha256"])
+        receipt.write_bytes(raw)
+        artifact, = [p for p in (destination / "artifact").rglob("*") if p.is_file()]
+        artifact.write_bytes(artifact.read_bytes() + b"# changed\n")
+        _, altered = observe("file-drift", destination)
+        self.assertEqual(altered["readback"], "CHANGED")
+        self.assertNotEqual(altered["actual_sha256"], checked["actual_sha256"])
+        self.assertEqual(altered["actual_receipt_sha256"], checked["actual_receipt_sha256"])
+        self.assertEqual(saved.scope(delivery["id"], "delivery")["scope"], checked)
+        saved.nodes[delivery["id"]]["actual_sha256"] = altered["actual_sha256"]
+        fake = root / "repinned-delivery.html"
+        data = page.render_snapshot(saved.review, saved.previews, "zh")
+        fake.write_bytes(data)
+        with self.assertRaisesRegex(ValueError, "Destination"):
+            Snapshot(fake, sha256(data).hexdigest())
 
     def test_subset_has_no_other_task_in_its_reverse_lookup(self):
         out = self.home / "subset"

@@ -57,6 +57,18 @@ The index covers only what you selected at generation time. It cannot account fo
 
 `--review` adds `review.json`. `--web` also writes `index.html` with the same data and selected source text. Each text preview is at most 128 KiB. The total limit on embedded originals is 8 MiB. Follow the links for larger files and databases. Array counts give the number of elements only. The snapshot cannot run attachments, repeat acceptance, deliver files or reflect later changes. It may contain sensitive information even after the originals are moved.
 
+### Do the exported files match the checked version?
+
+Run `yanji demo --output demo-run` from the home page first. Then select the task and the actual destination.
+
+```console
+yanji --lang en --store demo-run/host dossier --task demo --delivery demo demo-run/delivery --web --output checked-demo
+```
+
+Open `checked-demo/index.html` and follow the delivery record from the second run. Click **Destination check** to see the underlying report. Expand **Versions and IDs** to compare separate digests for the program and receipt. An altered receipt matters even if every program file matches. A change after export leaves the historical verdict intact.
+
+Repeat `--delivery TASK DIR` for each destination. Yanji compares only directories you select that match a recorded delivery. An unselected directory, an unrelated directory, a missing file and a changed file have distinct results. The watcher never follows saved destination paths. To check later changes, generate another dossier in a new directory.
+
 ### Who wrote this checker?
 
 If you have declarations, repeat `--checker-note operator/checker-note.json` for each file when generating the dossier. See `order-review/operator/checker-note.json` in the example. All six fields are required.

@@ -15,7 +15,9 @@ import time
 from mcp import Client, StdioServerParameters
 
 from yanji.delivery import DeliveryError
+from yanji.dossier import build_dossier
 from yanji.examples import sample
+from yanji.inspection.snapshot import Snapshot
 from yanji.reconcile import reconcile
 from yanji.workflow import Product
 
@@ -108,6 +110,16 @@ async def exercise(root):
                         and receipt["contract_sha256"] == first["request"]["contract_sha256"]
                         and digest(destination / "receipt.json") == export["receipt_sha256"], "receipt")
                 require(not reconcile(store, "transfer", [destination])["findings"], "delivery readback")
+                guide = root / "checked"
+                build_dossier(store, guide, {"transfer": "Sample"}, web=True, portable=True,
+                              deliveries=[("transfer", destination)])
+                page = guide / "index.html"
+                saved = Snapshot(page, digest(page))
+                published, = [n for n in saved.nodes.values() if n["kind"] == "delivery" and n["published"]]
+                checked = saved.scope(published["id"], "delivery")["scope"]
+                require(checked["readback"] == "MATCH" and checked["actual_sha256"] == receipt["candidate"]["sha256"]
+                        and checked["actual_receipt_sha256"] == digest(destination / "receipt.json"),
+                        "destination in the dossier")
                 product.create("planned", contract, workspace)
                 b = await wait_for(box, child, ["planned", "transfer"], ["FAIL", "PASS"], 2)
                 require(a != b, "unchanged edition")

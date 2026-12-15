@@ -64,6 +64,8 @@ yanji --store demo-run/host reconcile --task demo --delivery demo-run/delivery -
 
 The demo runs real SQLite checks. A script copies in the supplied fix, then Yanji checks it again and exports the files to `demo-run/delivery/artifact`. It uses no AI model. The last command compares the exported files with the saved records. Without `--delivery`, it checks only the task records. For individual steps, see [Get started](docs/en/getting-started.md).
 
+To compare both runs and the exported program in one page, [build a dossier with a destination check](docs/en/review.md#do-the-exported-files-match-the-checked-version).
+
 Use `--lang en` for English help and reports. Most commands print JSON by default. Add `--human` for a report or `--human --details` to see each check. `explain` displays a saved report by default. It does not repeat the experiment.
 
 To inspect the export receipt, run `yanji records --input demo-run/delivery/receipt.json --lang en`. The [JSON view](docs/en/records.md) explains the fields and includes the original values.

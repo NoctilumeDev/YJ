@@ -159,7 +159,7 @@ def _sections():
     return {key: [] for key in _SECTIONS}
 
 
-def _task(task, directory, output, findings):
+def _task(task, directory, output, findings, destinations=()):
     page = output / directory
     page.mkdir()
     node = {"task_id": task.name, "directory": directory, "runs": [], "sections": _sections()}
@@ -168,7 +168,8 @@ def _task(task, directory, output, findings):
     # reviewed files differ from those linked below.
     before = dict(_files(task, []))
     try:
-        report = reconcile(task.parent, task.name)
+        report = (reconcile(task.parent, task.name, destinations) if destinations
+                  else reconcile(task.parent, task.name))
     except _ERRORS:
         findings.append({"code": "DOSSIER_REVIEW_UNAVAILABLE", "file": ".", "task_id": task.name,
                          "zh": "未能完成对账。下方只列出能读取的原件。",
@@ -188,6 +189,8 @@ def _task(task, directory, output, findings):
                             "includes_diagnosis", "action", "process_status", "status", "published",
                             "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
                             "reviewed_candidate_sha256") if k in row})
+                if kind == "delivery" and destinations:
+                    run.update({k: row[k] for k in ("actual_sha256", "receipt_sha256", "actual_receipt_sha256")})
                 request = row.get("request") or {}
                 if request.get("task_id") == task.name and request.get("attempt_id") == row[key]:
                     run.update({k: request[k] for k in ("contract_sha256", "candidate_sha256", "created_at")
@@ -484,7 +487,9 @@ def _pages(index, output, lang, review=False, web=False):
             exported = {True: say("记录显示已导出。", "The record says files were exported."),
                         False: say("记录显示未导出。", "The record says no files were exported.")}
             status = _text(run.get("status") or unknown)
-            return verdicts + " " + status + " · " + exported.get(run.get("published"), say("是否导出未知。", "Export unknown."))
+            from .reconciliation_text import readback_text
+            statement = exported.get(run.get("published"), say("是否导出未知。", "Export unknown."))
+            return " ".join((verdicts, status, "·", statement, readback_text(run.get("readback"), lang)))
         execution = _text(run.get("execution_status") or unknown)
         note = say(" 本轮包含排查，不能据此确认已修复。", " A diagnosis here cannot establish a fix.") \
             if run.get("includes_diagnosis") else ""
@@ -515,11 +520,14 @@ def _pages(index, output, lang, review=False, web=False):
                  *(item[k] for k in fields if item.get(k)), item["file"]) if value) for item in items]
 
     parent = say("[返回上一级](../README.md)", "[Up one level](../README.md)")
-    limits = say("卷宗只列出选中的本机记录，未核实签发人或导出目录。修订授权只适用于相应的修改。"
-                 "没有链接的决定仍属未知。要确认是否导出，请看交付记录。",
-                 "This index covers selected local records. It did not verify who issued them or inspect export folders. "
-                 "Revision approvals cover only those changes. An unlinked decision remains unknown. "
-                 "Check delivery records to see whether files were exported.")
+    limits = say("卷宗只列出选中的本机记录，未核实签发人。修订授权只适用于相应的修改。没有链接的决定仍属未知。",
+                 "This index covers selected local records. The issuer is unverified. "
+                 "Revision approvals cover only those changes. An unlinked decision remains unknown. ")
+    if "no-destination-readback" in index["limits"]:
+        limits += say("本次未核对导出目录。", "Export folders were not inspected.")
+    else:
+        limits += say("本次只核对明确指定且与交付记录对应的目录。结果见各次交付。",
+                      "Only selected directories matching a delivery record were checked. See each delivery.")
     findings = index["findings"]
     overview = (say(f"对账与索引中有 {len(findings)} 处需要核实。", f"Reconciliation and index findings · {len(findings)}")
                if findings else say("在选中的记录中，没有发现对账或索引差异。", "No discrepancies found in the selected records."))
@@ -633,7 +641,8 @@ def _pages(index, output, lang, review=False, web=False):
 
 def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels: Path | None = None,
                   pins=(), lang: str = "en", operator_records=(), review: bool = False, web: bool = False,
-                  checker_notes=(), portable: bool = False, include_checker_source: bool = False) -> dict:
+                  checker_notes=(), portable: bool = False, include_checker_source: bool = False,
+                  deliveries=()) -> dict:
     """Group selected task IDs by module. Only the new output directory is writable."""
     if lang not in ("en", "zh") or not isinstance(tasks, dict) or not tasks:
         raise ValueError("Select tasks and use en or zh")
@@ -655,6 +664,14 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
             if paths_overlap(root, output):
                 raise ValueError("The index must be outside the record directories")
             _relative(root, output)  # Check volume compatibility before creating any files.
+    destinations = {}
+    for owner, directory in deliveries:
+        if owner not in tasks:
+            raise ValueError("Select the task for this delivery")
+        path = checked_path(Path(directory), exists=False)
+        if paths_overlap(path, output):
+            raise ValueError("The index must be outside the selected delivery directories")
+        destinations.setdefault(owner, []).append(path)
     selected = {}
     for owner, file in operator_records:
         path = Path(file)
@@ -677,7 +694,7 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
     for i, label in enumerate(sorted(grouped), 1):
         directory = f"M{i:03d}"
         (output / directory).mkdir()
-        nodes = [_task(task, directory + f"/T{j:03d}", output, findings)
+        nodes = [_task(task, directory + f"/T{j:03d}", output, findings, destinations.get(task.name, ()))
                  for j, task in enumerate(sorted(grouped[label]), 1)]
         for node in nodes:
             if node["task_id"] in selected:
@@ -688,7 +705,8 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
               "project": store.name, "modules": modules, "channels": handoffs,
               "findings": [{**item, "scope": "task"} for item in findings] +
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
-              "limits": ["local-records-only", "no-destination-readback", "no-authorization-decision",
+              "limits": ["local-records-only", "selected-destination-readback" if destinations else "no-destination-readback",
+                         "no-authorization-decision",
                          "matching-identifiers-only"]}
     review = bool(review or web or checker_notes or portable)
     if review:

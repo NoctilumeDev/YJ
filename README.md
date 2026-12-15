@@ -64,6 +64,8 @@ yanji --store demo-run/host reconcile --task demo --delivery demo-run/delivery -
 
 演示先用 SQLite 检查有问题的程序，再由脚本换上示例自带的修复版。验迹重新检查，通过后把文件导出到 `demo-run/delivery/artifact`。全程没有调用 AI 模型。最后一条命令把实际导出的文件与保存的记录进行核对。省略 `--delivery` 时，只核对任务内部的记录。想分步操作，可以看[开始使用](docs/zh-CN/getting-started.md)。
 
+想在同一页对照失败轮、修复轮和实际导出物，可以[生成带目标目录核对结果的卷宗](docs/zh-CN/review.md#导出的文件和验收时一样吗)。
+
 帮助和报告默认用中文，也可以指定 `--lang zh`。多数命令默认输出 JSON，加 `--human` 看报告，加 `--human --details` 看逐项结果。`explain` 默认显示已有报告，不重跑实验。
 
 想看带字段说明的 JSON，运行 `yanji records --input demo-run/delivery/receipt.json --lang zh`。[查看 JSON](docs/zh-CN/records.md) 时可以对照字段说明和原始内容。

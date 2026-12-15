@@ -164,6 +164,7 @@ class Snapshot:
         keys = ("id", "parent", "label", "kind", "task_id", "run_id", "goal", "source_verdict",
                 "received_verdict", "contract_sha256", "candidate_sha256", "execution_status",
                 "attempt_id", "published", "reviewed_candidate_sha256", "status", "readback",
+                "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
                 "coverage", "object_id", "module")
         return {**{k: node[k] for k in keys if k in node},
                 **({"task_event": self.events[node["id"]]} if node["id"] in self.events else {}),
