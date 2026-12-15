@@ -23,6 +23,14 @@ from .snapshot import Snapshot
 SCHEMA = "yanji-inbox/1"
 
 
+class RecordsChanging(ValueError):
+    """One scan crossed a writer's change. Keep the current edition and retry."""
+
+
+class EmptyStore(ValueError):
+    """There is an older edition, but no tasks remain at the selected location."""
+
+
 def _key(store):
     return sha256(os.fsencode(os.path.normcase(store))).hexdigest()
 
@@ -120,7 +128,7 @@ class Inbox:
             Snapshot(page, checksum)
             if (any(i["code"] == "DOSSIER_CHANGED" for i in index["findings"])
                     or self._inputs() != (tasks, before)):
-                raise ValueError("Records changed while building this edition")
+                raise RecordsChanging("Records changed while building this edition")
             if not checked_path(page_dir).is_relative_to(editions) or final.parent != editions:
                 raise ValueError("Unexpected staging path")
             page_dir.rename(final)
@@ -129,17 +137,29 @@ class Inbox:
         return dict(page=str(final / "index.html"), sha256=checksum, tasks=list(tasks),
                     findings=len(index["findings"]), generated_at=index["generated_at"])
 
-    def refresh(self):
+    def refresh(self, *, settle=False):
         tasks, before = self._inputs()
         if not tasks:
-            if self.last is not None:
-                raise ValueError("No tasks remain in the selected store")
+            if self.last is not None or (self.directory / "current.json").exists():
+                raise EmptyStore("No tasks remain in the selected store")
             return None
         if self.last == (tasks, before):
             return None
+        if settle:
+            # Avoid copying a whole store for each file written during one attempt.
+            sleep(0.25)
+            if self._inputs() != (tasks, before):
+                raise RecordsChanging("Pending task updates")
         # Serialize publishers in the output directory. Keep the task store read-only.
         with TaskStore(self.directory).locked("publish", timeout=0):
-            result = self._publish(tasks, before)
+            try:
+                result = self._publish(tasks, before)
+            except RecordsChanging:
+                raise
+            except ERRORS as exc:
+                if self._inputs() != (tasks, before):
+                    raise RecordsChanging("Records changed while building this edition") from exc
+                raise
         self.last = tasks, before
         return result
 
@@ -149,7 +169,7 @@ def follow(inbox, emit, interval):
     error = None
     while True:
         try:
-            change = inbox.refresh()
+            change = inbox.refresh(settle=True)
             if change is not None:
                 emit(change)
                 error = None
@@ -168,6 +188,12 @@ def run(args):
     def emit(row):
         if not args.human:
             print(json_values.dumps(row, compact=True), flush=True)
+        elif row.get("error") == "RecordsChanging":
+            print(say("记录正在更新。保留上一版，稍后自动重试。",
+                      "Records are changing. Keeping the last edition and retrying."), flush=True)
+        elif row.get("error") == "EmptyStore":
+            print(say("当前目录没有任务。入口仍指向上一版，请核对任务目录。",
+                      "No tasks here. The pointer still selects the last edition. Check the task store."), flush=True)
         elif "error" in row:
             print(say("本次未发布。请检查目录、权限和原件。", "No edition published. Check paths, permissions and originals."),
                   row["error"], flush=True)

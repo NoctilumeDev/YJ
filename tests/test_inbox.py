@@ -110,6 +110,27 @@ class EditionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 inbox.current(self.out)
 
+    def test_watch_retries_a_write_in_progress_and_keeps_the_previous_edition(self):
+        self.create()
+        initial = self.reader.refresh()
+        self.create("two")
+        before = self.reader._inputs()
+        with patch.object(inbox, "sleep"), patch.object(self.reader, "_inputs", side_effect=[before, ({}, [])]), \
+                patch.object(self.reader, "_publish") as publish, self.assertRaises(inbox.RecordsChanging):
+            self.reader.refresh(settle=True)
+        publish.assert_not_called()
+        self.assertEqual(inbox.current(self.out).sha256, initial["sha256"])
+        with patch.object(self.reader, "_inputs", side_effect=[before, ({}, [])]), \
+                patch.object(self.reader, "_publish", side_effect=ValueError), self.assertRaises(inbox.RecordsChanging):
+            self.reader.refresh()
+        self.assertEqual(self.reader.refresh()["tasks"], ["one", "two"])
+        last = inbox.head(self.out)
+        self.store.rename(self.root / "stored")
+        self.store.mkdir()
+        with self.assertRaises(inbox.EmptyStore):
+            inbox.Inbox(self.store, self.out).refresh()
+        self.assertEqual(inbox.head(self.out), last)
+
     def test_bilingual_publish_and_source_selection(self):
         self.create()
         for lang in ("zh", "en"):
