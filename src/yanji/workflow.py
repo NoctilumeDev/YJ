@@ -226,6 +226,11 @@ class Product:
                     except Exception as exc:
                         observations[check_id] = {"facts": {}, "fact_validity": {}, "execution_complete": False,
                                                   "error": f"{type(exc).__name__}: {exc}"}
+                    finally:
+                        # This clock belongs to the host receiving the result, including an error.
+                        if check_id in observations:
+                            observations[check_id]["host_captured_at"] = (
+                                datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
                 write_json(attempt / "observations.json", observations)
                 attempt_messages.observed(attempt, observations, questions)
                 frozen, received = attempt_messages.inputs(attempt, contract, request, observations)

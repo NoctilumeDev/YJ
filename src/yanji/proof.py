@@ -127,8 +127,17 @@ def build_evidence(plan: dict, request: dict, check_id: str, observation: dict) 
     spec = next((item for item in plan["observation_specs"] if item["id"] == _id("spec-", check_id)), None)
     if spec is None:
         raise ContractError("observation check is not declared in the frozen plan")
-    return {"schema_version": "0.1", "evidence_type": spec["evidence_type"], "source": "yanji-observer/1",
-        "captured_at": request["created_at"], "facts": projected,
+    source, captured = "yanji-observer/1", request["created_at"]
+    if "host_captured_at" in observation:
+        source, captured = "yanji-observer/2", observation["host_captured_at"]
+        try:
+            stamp = datetime.fromisoformat(captured.replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                raise ValueError("timezone missing")
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ContractError("host_captured_at needs an ISO-8601 timestamp and time zone") from exc
+    return {"schema_version": "0.1", "evidence_type": spec["evidence_type"], "source": source,
+        "captured_at": captured, "facts": projected,
         "metadata": {"veritrail_observation": {"schema_version": "0.1",
             "canonicalization_profile": "veritrail-json-c14n/1", "plan_digest": plan["seal"]["digest"],
             "observation_spec_digest": observation_spec_digest(spec), "request_seal_digest": sha256_json(request),

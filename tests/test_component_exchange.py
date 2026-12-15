@@ -132,6 +132,11 @@ class ComponentExchangeTests(unittest.TestCase):
         self.assertEqual([r["left"]["original"]["status"] for r in rows], ["different", "match"])
         self.assertEqual([r["left"]["adopted"] for r in rows], [None, "42"])
         for i, row in enumerate(rows):
+            values = s.previews[row["left"]["observation"]["file_id"]]["text"]
+            proof = s.previews[row["left"]["proof"]["file_id"]]["text"]
+            from yanji import json_values
+            self.assertEqual(json_values.loads(proof)["source"], "yanji-observer/2")
+            self.assertEqual(json_values.loads(proof)["captured_at"], json_values.loads(values)["sum"]["host_captured_at"])
             original = row["left"]["original"]
             ref = original["record"]
             value = s.record(row["node"], ref["file_id"], ref["sha256"])["text"]["items"]
