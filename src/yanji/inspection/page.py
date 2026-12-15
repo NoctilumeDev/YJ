@@ -15,7 +15,7 @@ from .bindings import ERRORS, field, NO_VALUE, show
 
 
 ASSETS = Path(__file__).with_name("web")
-SCRIPTS = ("shell", "files", "checks", "viewer")
+SCRIPTS = ("shell", "toolbar", "navigation", "history", "files", "checks", "viewer")
 TEXT = frozenset((".json", ".jsonl", ".txt", ".log", ".csv", ".md", ".out", ".sql", ".toml"))
 MAX_FILE = 128 * 1024
 MAX_TOTAL = 8 * 1024 * 1024
@@ -150,6 +150,7 @@ def render_snapshot(review, previews, lang, *, embedded=False, snapshot_sha256=N
     data = json_values.dumps(payload, compact=True, exact=True)
     data = data.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     css = _asset("style.css")
+    mark = b64encode((ASSETS / "yanji.png").read_bytes()).decode("ascii")
     boot = _asset("app.js") if embedded else "render();"
     js = '(() => {\n"use strict";\n' + "\n".join(_asset(n + ".js") for n in SCRIPTS) + "\n" + boot + "\n})();"
     language, title, fallback = (("zh-CN", "验迹", "如无法打开互动视图，请查阅文字卷宗。")
@@ -167,13 +168,14 @@ def render_snapshot(review, previews, lang, *, embedded=False, snapshot_sha256=N
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <title>{title}</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="data:image/png;base64,{mark}">
 <style>{css}</style>
 </head>
 <body{mode}>
 <!-- {_asset("LICENSE.lucide")} -->
 {_asset("symbols.svg")}
 <header id="header"></header>
+<aside id="explorer" hidden></aside>
 <main id="main" tabindex="-1"><p>{fallback_html}</p></main>
 <dialog id="overlay" aria-labelledby="dialog-title"></dialog>
 <div id="notice" role="status" aria-live="polite"></div>

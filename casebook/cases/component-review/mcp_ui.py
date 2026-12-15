@@ -57,11 +57,90 @@ def inspect(browser, html, width, fullscreen, pictures):
     require(find(".tabs .tab:visible").count() == 18, "all navigation links")
     if pictures:
         page.screenshot(path=pictures / f"open-{width}.png")
+    require(find(".back-action").is_disabled(), "no embedded history on entry")
+    host_history = page.evaluate("history.length")
+    find(".all-tabs").click()
+    find(".hide-tabs").click()
+    for key in ("dossier", "checker", "channels"):
+        find(f'.tab-option[data-sort="{key}"] input').click()
+    find('[data-filter="shown"]').click()
+    require(find(".tab-moves").count() == 0, "no move buttons")
+    source = find('.tab-option[data-sort="channels"] strong')
+    destination = find('.tab-option[data-sort="checker"] strong')
+    source.hover()
+    page.mouse.down()
+    box = destination.bounding_box()
+    page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2, steps=8)
+    page.mouse.up()
+    require(find(".tabs .tab").evaluate_all("rows=>rows.map(r=>r.dataset.tab)") ==
+            ["dossier", "channels", "checker"], "immediate order in sandbox")
+    require(find(".tabs .tab").count() == 3, "ephemeral toolbar when storage is unavailable")
+    if pictures:
+        page.screenshot(path=pictures / f"preferences-{width}.png")
+    page.keyboard.press("Escape")
+    find('[data-tab="channels"]').click(button="right")
+    find(".hide-tab").click()
+    require(find(".tabs .tab").count() == 2, "isolated tab removal")
+    find(".all-tabs").click()
+    require(find(".topic-entry").count() == 18, "independent full list")
+    require(not find('.tab-option[data-sort="channels"] input').is_checked(), "right-click unchecks")
+    find('.topic-entry[title="检查器"]').click()
+    find(".field-select").select_option("/facts/orders")
+    find('button[data-use^="attempt/stock/"]').first.click()
+    find(".back-action").click()
+    require(find(".field-select").input_value() == "/facts/orders", "local back preserves filter")
+    find(".back-action").click()
+    require(find(".back-action").is_disabled(), "stop at the start of the dossier")
+    require(page.evaluate("history.length") == host_history, "no host navigation")
+    find(".all-tabs").click()
+    find(".reset-tabs").click()
+    page.keyboard.press("Escape")
+    if width < 680:
+        find(".toggle-rail").click()
+    panel = "dialog " if width < 680 else "#explorer "
+    task = find(panel + '[data-run-group="task/confirm"]')
+    require(task.get_attribute("aria-expanded") == "false", "multi-run task collapsed")
+    require(find(panel + ".run-jump").count() == 3, "three single runs")
+    task.click()
+    require(find(panel + ".run-children .verdict").all_inner_texts() == ["FAIL", "PASS"], "two separate verdicts")
+    require(find("main").get_attribute("data-node") == "project" and page.evaluate("history.length")==host_history,
+            "opening the run group does not navigate")
+    task.click()
+    find(panel + ".runs-open").click()
+    require(find(".run-directory .enter").count() == 5, "run directory")
+    if width < 680:
+        find(".toggle-rail").click()
+    find(panel + '[data-run-folder="task/confirm"]').click()
+    require(find(".run-directory .verdict").all_inner_texts() == ["FAIL", "PASS"], "open folder by name")
+    require(find("#explorer .run-group-toggle").get_attribute("aria-expanded") == "false", "no inline disclosure")
+    if width < 680:
+        find(".toggle-rail").click()
+    require(find(panel + ".rail-heading button").count() == 2 and
+            not find(panel + ".rail-heading [aria-expanded]").count(), "headings only open directories")
+    require(find(panel + ".run-list").is_visible() and find(panel + ".branch-list").is_visible(),
+            "both sidebar lists remain visible")
+    find(panel + ".tree-open").click()
+    require(not find(".run-directory").count() and find("main").get_attribute("data-node") == "project",
+            "dossier heading opens project")
+    find(".back-action").click()
+    require(find(".run-directory .enter").count() == 2, "return to task list")
+    find(".back-action").click()
+    require(find(".run-directory .enter").count() == 5, "return to project list")
+    find(".back-action").click()
+    require(find(".back-action").is_disabled() and page.evaluate("history.length") == host_history,
+            "folder visits never leave the embedded dossier")
+    if width >= 680:
+        require(find(".run-list").is_visible() and find(".branch-list").is_visible() and
+                find(".divider.runs").is_visible(), "both directories and the divider survived navigation")
     find('[data-tab="checker"]').click()
     find('button[data-use^="attempt/stock/"]').first.click()
     node = find("main").get_attribute("data-node")
     require(node.startswith("attempt/stock/"), node)
     require(find(".run-result .verdict").inner_text() == "PASS", "original verdict")
+    require(find(".run-result .decision-link").inner_text() == "暂缓交付", "recorded hold")
+    require(find('.data-table[aria-label="/orders"] tbody tr').count() == 2, "two rows retained")
+    if pictures:
+        page.screenshot(path=pictures / f"checker-{width}.png")
     require(find('.trace[data-operand="/facts/orders"] .stage-value').all_text_contents() == ["1"] * 6, "adopted value")
     find('.source-part button[title$=" /orders"]').click()
     orders = json.loads(find(".selected-value").inner_text())
@@ -93,6 +172,7 @@ def inspect(browser, html, width, fullscreen, pictures):
     require(not errors and not requests, (errors, requests))
     page.close()
     return dict(width=width, fullscreen=fullscreen, records=len(orders), tabs=18,
+                back="local", customization="session",
                 lookup={k: ref[k] for k in ("node","file_id","sha256","pointer","snapshot_sha256")},
                 messages=[m["method"] for m in messages], errors=errors, requests=requests)
 

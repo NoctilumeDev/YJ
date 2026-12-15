@@ -1,216 +1,237 @@
+"use strict";
 // Each record stays attached to its own scope. No dynamic HTML or preview code is evaluated.
 function fileType(name) {
-  const suffix = str(name).split(".").at(-1).toLowerCase();
-  if(["sqlite","sqlite3","db","duckdb"].includes(suffix)) return "database";
-  if(["json","jsonl"].includes(suffix)) return "file-json";
-  if(["py","c","js","rs","sh"].includes(suffix)) return "file-code-2";
-  return "file-text";
+    const suffix = str(name).split(".").at(-1).toLowerCase();
+    if (["sqlite", "sqlite3", "db", "duckdb"].includes(suffix))
+        return "database";
+    if (["json", "jsonl"].includes(suffix))
+        return "file-json";
+    if (["py", "c", "js", "rs", "sh"].includes(suffix))
+        return "file-code-2";
+    return "file-text";
 }
 function fileLabel(r) {
-  if(r.side) return r.side==="plan"?t("交接清单","Handoff plan"):
-    (r.channel||"")+" · "+roleName(r.side);
-  const byRole={
-    draft:t("需求与草案","Request and draft"), confirmation:t("合同确认","Confirmation"),
-    check_permission:t("执行授权","Execution permission"),repair_permission:t("返工授权","Repair permission"),
-    delivery_decision:t("交付决定","Delivery decision")
-  };
-  const known={
-    "contract.json":t("本轮合同","Run contract"),"selection.json":t("工具选择","Tool selection"),
-    "request.json":t("请求","Request"),"receipt.json":t("收据","Receipt"),
-    "response.json":t("回复","Reply"), "observations.json":t("观察值","Observations"),
-    "acceptance/acceptance-report.json":t("M 原判","Original verdict"),
-    "acceptance/sealed-acceptance-plan.json":t("封存的验收规则","Sealed rules"),
-    "result.json":t("接收的结果","Received result"),"reconciliation.json":t("对账报告","Reconciliation"),
-    "received.json":t("交付端收到的裁决","Verdict at delivery"),"outcome.json":t("交付回执","Delivery receipt")
-  };
-  if (Object.hasOwn(byRole,r.role)) return byRole[r.role];
-  if (Object.hasOwn(known,r.name)) return known[r.name];
-  if (/^checks\/[^/]+\/response.json$/.test(r.name)) return t("检查器回复","Checker reply");
-  if (/^checks\/[^/]+\/observation.json$/.test(r.name)) return t("适配后的观察","Adapted observation");
-  if (/^checks\/[^/]+\/process\/process.json$/.test(r.name)) return t("执行进程","Process record");
-  return r.name.split("/").at(-1);
+    if (r.side)
+        return r.side === "plan" ? t("交接清单", "Handoff plan") :
+            (r.channel || "") + " · " + roleName(r.side);
+    const byRole = {
+        draft: t("需求与草案", "Request and draft"), confirmation: t("合同确认", "Confirmation"),
+        check_permission: t("执行授权", "Execution permission"), repair_permission: t("返工授权", "Repair permission"),
+        delivery_decision: t("交付决定", "Delivery decision")
+    };
+    const known = {
+        "contract.json": t("本轮合同", "Run contract"), "selection.json": t("工具选择", "Tool selection"),
+        "request.json": t("请求", "Request"), "receipt.json": t("收据", "Receipt"),
+        "response.json": t("回复", "Reply"), "observations.json": t("观察值", "Observations"),
+        "acceptance/acceptance-report.json": t("M 原判", "Original verdict"),
+        "acceptance/sealed-acceptance-plan.json": t("封存的验收规则", "Sealed rules"),
+        "result.json": t("接收的结果", "Received result"), "reconciliation.json": t("对账报告", "Reconciliation"),
+        "received.json": t("交付端收到的裁决", "Verdict at delivery"), "outcome.json": t("交付回执", "Delivery receipt")
+    };
+    if (r.role && Object.hasOwn(byRole, r.role))
+        return byRole[r.role];
+    if (Object.hasOwn(known, r.name))
+        return known[r.name];
+    if (/^checks\/[^/]+\/response.json$/.test(r.name))
+        return t("检查器回复", "Checker reply");
+    if (/^checks\/[^/]+\/observation.json$/.test(r.name))
+        return t("适配后的观察", "Adapted observation");
+    if (/^checks\/[^/]+\/process\/process.json$/.test(r.name))
+        return t("执行进程", "Process record");
+    return r.name.split("/").at(-1);
 }
-function fileLink(n,r,label="",cls="mini-file",pointer="") {
-  const title=label||fileLabel(r);
-  const b=btn(title,cls,()=>preview(n,r,pointer),icon(fileType(r.name),14),span("truncate",title));
-  b.title=r.name+(pointer?" #"+pointer:""); b.dataset.file=r.name;
-  return b;
+function fileLink(n, r, label = "", cls = "mini-file", pointer = "") {
+    const title = label || fileLabel(r);
+    const b = btn(title, cls, () => preview(n, r, pointer), icon(fileType(r.name), 14), span("truncate", title));
+    b.title = r.name + (pointer ? " #" + pointer : "");
+    b.dataset.file = r.name;
+    return b;
 }
-function fileRow(n,r,role="") {
-  const label=fileLabel(r);
-  const path=review.files[r.file];
-  const detail=label===r.name?path.path:r.name;
-  const btnRow=btn(label,"file-row",()=>preview(n,r),icon(fileType(r.name),17),
-    div("name",span("wrap",label),span("muted mono",detail)),
-    role?span("role",roleName(role)):null,code(short(path.sha256,9)),icon("chevron-right",13));
-  btnRow.dataset.file=r.name;
-  btnRow.title=path.path;
-  return btnRow;
+function fileRow(n, r, role = "") {
+    const label = fileLabel(r);
+    const path = review.files[r.file];
+    const detail = label === r.name ? path.path : r.name;
+    const btnRow = btn(label, "file-row", () => preview(n, r), icon(fileType(r.name), 17), div("name", span("wrap", label), span("muted mono", detail)), role ? span("role", roleName(role)) : null, code(short(path.sha256, 9)), icon("chevron-right", 13));
+    btnRow.dataset.file = r.name;
+    btnRow.title = path.path;
+    return btnRow;
 }
-function sectionFiles(n, records, component=state.tab, initial=8) {
-  const list=div("file-list");
-  let shown=0;
-  function more(size) {
-    for (const rec of records.slice(shown,shown+size))
-      list.append(fileRow(n,rec,component!=="dossier"?rec.roles[component]:""));
-    shown+=size;
-    if(records.length>shown){
-      const left=records.length-shown;
-      const label=t("再看 "+Math.min(50,left)+" 份，剩余 "+left,"Show "+Math.min(50,left)+" more of "+left);
-      const button=btn(label,"more-line",()=>{button.remove();more(50);},icon("chevron-down",14),label);
-      list.append(button);
+function sectionFiles(n, records, component = state.tab, initial = 8) {
+    const list = div("file-list");
+    let shown = 0;
+    function more(size) {
+        for (const rec of records.slice(shown, shown + size))
+            list.append(fileRow(n, rec, component !== "dossier" ? rec.roles[component] : ""));
+        shown += size;
+        if (records.length > shown) {
+            const left = records.length - shown;
+            const label = t("再看 " + Math.min(50, left) + " 份，剩余 " + left, "Show " + Math.min(50, left) + " more of " + left);
+            const button = btn(label, "more-line", () => { button.remove(); more(50); }, icon("chevron-down", 14), label);
+            list.append(button);
+        }
     }
-  }
-  more(initial);
-  return list;
+    more(initial);
+    return list;
 }
-function material(n, component=state.tab, open=false) {
-  const records=filesBy(n,component);
-  if(!records.length) return null;
-  const box=el("details","material");
-  box.open=open;
-  const summary=el("summary","",icon("chevron-right",15),icon("folder",16),
-    t("查阅原件","Inspect originals"),span("count",records.length));
-  box.append(summary);
-  let loaded=false;
-  function fill() {
-    if(loaded||!box.open) return;
-    loaded=true;
-    const groups=new Map();
-    if(component==="dossier"){
-      for (const section of review.sections) {
-        const refs=records.filter(r=>r.section===section.id);
-        if(refs.length) groups.set(section.id+"  "+section[lang],refs);
-      }
-    } else {
-      for (const key of ["input","basis","output","original","sent","received","available","handoff",
-                        "process","context","unverified","unmatched","declaration","snapshot"]) {
-        const refs=records.filter(r=>r.roles[component]===key);
-        if(refs.length) groups.set(roleName(key),refs);
-      }
+function material(n, component = state.tab, open = false) {
+    const records = filesBy(n, component);
+    if (!records.length)
+        return null;
+    const box = el("details", "material");
+    box.open = open;
+    const summary = el("summary", "", icon("chevron-right", 15), icon("folder", 16), t("查阅原件", "Inspect originals"), span("count", records.length));
+    box.append(summary);
+    let loaded = false;
+    function fill() {
+        if (loaded || !box.open)
+            return;
+        loaded = true;
+        const groups = new Map();
+        if (component === "dossier") {
+            for (const section of review.sections) {
+                const refs = records.filter(r => r.section === section.id);
+                if (refs.length)
+                    groups.set(section.id + "  " + section[lang], refs);
+            }
+        }
+        else {
+            for (const key of ["input", "basis", "output", "original", "sent", "received", "available", "handoff",
+                "process", "context", "unverified", "unmatched", "declaration", "snapshot"]) {
+                const refs = records.filter(r => r.roles[component] === key);
+                if (refs.length)
+                    groups.set(roleName(key), refs);
+            }
+        }
+        for (const [label, refs] of groups) {
+            box.append(el("h4", "", label, span("count", refs.length)), sectionFiles(n, refs, component));
+        }
     }
-    for (const [label,refs] of groups){
-      box.append(el("h4","",label,span("count",refs.length)),sectionFiles(n,refs,component));
-    }
-  }
-  box.addEventListener("toggle",fill);fill();
-  return box;
+    box.addEventListener("toggle", fill);
+    fill();
+    return box;
 }
 function fullValue(label, value) {
-  const line=div("full-value",span("subtle",label),code(value||unknown()));
-  if(value) line.append(tool("copy",t("复制","Copy")+" "+label,()=>copy(value)));
-  return line;
+    const line = div("full-value", span("subtle", label), code(value || unknown()));
+    if (value)
+        line.append(tool("copy", t("复制", "Copy") + " " + label, () => copy(value)));
+    return line;
 }
-function fileCitation(n,r,pointer) {
-  const c=n.checks.find(c=>r.check_id===c.check_id);
-  const target=review.files[r.file];
-  return citation(n,{check_id:r.check_id,checker_version:c?.version,transfer_id:r.transfer_id,
-    channel:r.channel,side:r.side,role:r.role,file:r.name,file_id:r.file,path:target.path,sha256:target.sha256,
-    pointer:pointer||r.pointer,field:r.field});
+function fileCitation(n, r, pointer) {
+    const c = n.checks.find(c => r.check_id === c.check_id);
+    const target = review.files[r.file];
+    return citation(n, { check_id: r.check_id, checker_version: c?.version, transfer_id: r.transfer_id,
+        channel: r.channel, side: r.side, role: r.role, file: r.name, file_id: r.file, path: target.path, sha256: target.sha256,
+        pointer: pointer || r.pointer, field: r.field });
 }
-function preview(n,r,pointer="") {
-  const p=previews[r.file], target=review.files[r.file];
-  const body=[div("scope-mini",icon(treeIcon[n.kind]),locationName(n)),
-              fullValue(t("路径","Path"),target.path),fullValue("SHA-256",target.sha256)];
-  if(n.run_id) body.push(fullValue(t("操作编号","Run ID"),n.run_id));
-  if(pointer||r.pointer||r.field) body.push(fullValue(t("字段","Field"),pointer||r.pointer||r.field));
-  if(r.check_id) body.push(meta(t("检查项","Check"),r.check_id));
-  const actions=div("flex",action(t("复制原件引用","Copy reference"),()=>copy(fileCitation(n,r,pointer)),"copy"));
-  if(embedded) body.push(hint(originalHint()));
-  else if(p.state!=="changed"&&p.state!=="unavailable"){
-    const raw=anchor(p.href,t("下载原件","Download original"),"action",true);
-    raw.prepend(icon("download",15));actions.append(raw);
-  }
-  body.push(actions);
-  if(r.attachments?.length){
-    body.push(groupHeading(t("本条附件","Attachments")),div("chips",r.attachments.map(a=>fileLink(n,a))));
-  }
-  if(p.state==="preview") {
-    const path=pointer||r.pointer||r.field;
-    if(path&&p.fields&&Object.hasOwn(p.fields,path)) {
-      body.push(groupHeading(t("定位到的值","Value at this path")),el("pre","source selected-value",p.fields[path]));
+function preview(n, r, pointer = "") {
+    const p = previews[r.file], target = review.files[r.file];
+    const path = pointer || r.pointer || r.field;
+    const actions = div("flex", action(t("复制原件引用", "Copy reference"), () => copy(fileCitation(n, r, pointer)), "copy"));
+    if (!embedded && p.state !== "changed" && p.state !== "unavailable") {
+        const raw = anchor(p.href, t("下载原件", "Download original"), "action", true);
+        raw.prepend(icon("download", 15));
+        actions.append(raw);
     }
-    if(p.arrays){
-      const list=div("array-counts");
-      for(const arr of p.arrays) list.append(div("array-row",code(arr.path||t("根列表","Root array")),
-        span("array-num",count(arr.size,"项","item"))));
-      body.push(groupHeading(p.more_arrays?t("前 8 个列表","First 8 arrays"):t("列表条目数","Array lengths")),list);
+    const body = [div("scope-mini", icon(treeIcon[n.kind]), locationName(n)), actions];
+    if (path)
+        body.push(fullValue(t("字段", "Field"), path));
+    const info = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), t("原件路径与 SHA-256", "Path and SHA-256")), fullValue(t("路径", "Path"), target.path), fullValue("SHA-256", target.sha256));
+    info.open = p.state !== "preview";
+    if (n.run_id)
+        info.append(fullValue(t("操作编号", "Run ID"), n.run_id));
+    if (r.check_id)
+        info.append(meta(t("检查项", "Check"), r.check_id));
+    if (embedded)
+        info.append(hint(originalHint()));
+    if (r.attachments?.length) {
+        body.push(groupHeading(t("本条附件", "Attachments")), div("chips", r.attachments.map(a => fileLink(n, a))));
     }
-    body.push(groupHeading(t("生成时的原文","Text at generation")),
-      hint(t("预览来自生成索引时的副本。可用上方摘要核对现在的文件。",
-             "This copy was taken when indexing. Use the hash above to check the file now.")));
-    const raw=el("pre","source",p.text);
-    raw.tabIndex=0;
-    body.push(raw);
-  } else if(p.state==="changed"||p.state==="unavailable") {
-    body.push(cue(t("原件待核实","Check this original"),p.state==="changed"?
-        t("生成预览时文件摘要发生变化。请直接复核原件。","The hash changed while building this preview. Check the original."):
-        t("无法可靠读取为完整文本。请按路径查原件。","Could not read the full text reliably. Follow the path to check it."),"warn"));
-  } else {
-    body.push(cue(p.state==="large"?t("未嵌入这份大文件","Large file omitted from preview"):
-        t("仅提供原件入口","Original link only"),
-        t("页面不执行附件。请用合适的只读工具核对原件。","The page never executes attachments. Inspect the original with a read-only tool.")));
-  }
-  const shared=Object.entries(review.files).filter(([id,f])=>f.sha256===target.sha256&&owners.has(id));
-  const others=shared.flatMap(([id])=>owners.get(id)).filter(v=>v.r!==r);
-  if(others.length){
-    const d=el("details","material",el("summary","",icon("chevron-right",14),
-      t("相同摘要的引用","References with this hash"),span("count",others.length)),
-      hint(t("内容相同仍可能属于不同事件。","Equal content can belong to different events.")));
-    const showRows=()=>{
-      if(!d.open) return;
-      d.removeEventListener("toggle",showRows);
-      d.append(div("plain-list",others.map(item=>btn(locationName(item.n),"jump",
-        ()=>preview(item.n,item.r),span("wrap",locationName(item.n)),span("subtle",item.r.name),icon("chevron-right",14)))));
-    };
-    d.addEventListener("toggle",showRows);body.push(d);
-  }
-  showDialog(fileLabel(r),body,"drawer");
+    if (p.state === "preview") {
+        if (path && p.fields && Object.hasOwn(p.fields, path)) {
+            body.push(groupHeading(t("定位到的值", "Value at this path")), el("pre", "source selected-value", p.fields[path]));
+        }
+        if (p.arrays) {
+            const list = div("array-counts");
+            for (const arr of p.arrays)
+                list.append(div("array-row", code(arr.path || t("根列表", "Root array")), span("array-num", count(arr.size, "项", "item"))));
+            body.push(groupHeading(p.more_arrays ? t("前 8 个列表", "First 8 arrays") : t("列表条目数", "Array lengths")), list);
+        }
+        const raw = el("pre", "source", p.text);
+        raw.tabIndex = 0;
+        const full = el("details", "meta-box", el("summary", "", icon("chevron-right", 14), r.name.endsWith(".json") ? t("完整 JSON", "Full JSON") : t("生成时的原文", "Text at generation")), hint(t("预览是生成索引时的副本。可用原件摘要核对现在的文件。", "Preview captured when indexing. Use the original hash to verify the file now.")), raw);
+        full.open = !(path && p.fields && Object.hasOwn(p.fields, path));
+        body.push(full);
+    }
+    else if (p.state === "changed" || p.state === "unavailable") {
+        body.push(cue(t("原件待核实", "Check this original"), p.state === "changed" ?
+            t("生成预览时文件摘要发生变化。请直接复核原件。", "The hash changed while building this preview. Check the original.") :
+            t("无法可靠读取为完整文本。请按路径查原件。", "Could not read the full text reliably. Follow the path to check it."), "warn"));
+    }
+    else {
+        body.push(cue(p.state === "large" ? t("未嵌入这份大文件", "Large file omitted from preview") :
+            t("仅提供原件入口", "Original link only"), t("页面不执行附件。请用合适的只读工具核对原件。", "The page never executes attachments. Inspect the original with a read-only tool.")));
+    }
+    body.push(info);
+    const shared = Object.entries(review.files).filter(([id, f]) => f.sha256 === target.sha256 && owners.has(id));
+    const others = shared.flatMap(([id]) => owners.get(id) ?? []).filter(v => v.r !== r);
+    if (others.length) {
+        const d = el("details", "material", el("summary", "", icon("chevron-right", 14), t("相同摘要的引用", "References with this hash"), span("count", others.length)), hint(t("内容相同仍可能属于不同事件。", "Equal content can belong to different events.")));
+        const showRows = () => {
+            if (!d.open)
+                return;
+            d.removeEventListener("toggle", showRows);
+            d.append(div("plain-list", others.map(item => btn(locationName(item.n), "jump", () => preview(item.n, item.r), span("wrap", locationName(item.n)), span("subtle", item.r.name), icon("chevron-right", 14)))));
+        };
+        d.addEventListener("toggle", showRows);
+        body.push(d);
+    }
+    showDialog(fileLabel(r), body, "drawer");
 }
-function originalSet(n,checkId=null) {
-  const files=n.records.filter(r=>r.roles.provider==="original"&&(checkId===null||r.check_id===checkId));
-  if(!files.length) return null;
-  return div("chips originals",files.map(r=>fileLink(n,r)));
+function originalSet(n, checkId = null) {
+    const files = n.records.filter(r => r.roles.provider === "original" && (checkId === null || r.check_id === checkId));
+    if (!files.length)
+        return null;
+    return div("chips originals", files.map(r => fileLink(n, r)));
 }
 function search() {
-  const input=el("input","search-input");
-  input.type="search"; input.autocomplete="off"; input.spellcheck=false;
-  input.placeholder=t("任务、字段、检查项、文件名或摘要","Task, path, check, file or hash");
-  input.setAttribute("aria-label",input.placeholder);
-  const result=div("search-results"), note=hint("");
-  const locate=div("scope-mini",icon("folder"),locationName(scope));
-  const tmp=[];
-  const norm=v=>str(v).toLowerCase();
-  function append(n,r,title,subtitle,values,open) {
-    tmp.push({n,r,title,subtitle,open,text:[title,subtitle,...values].map(norm).join(" ")});
-  }
-  for (const n of region) {
-    const key=locationName(n);
-    append(n,null,key,n.goal||n.run_id,[n.run_id,n.contract_sha256,n.candidate_sha256,n.source_verdict,
-      ...n.checks.flatMap(c=>[c.check_id,c.version,c.configuration])],()=>go(n));
-    for(const rule of n.rules){
-      append(n,null,rule.statement,key+" · "+rule.id,[rule.left.path,rule.right.path,rule.status,rule.id],
-        ()=>{go(n,"m");setTimeout(()=>focusRule(rule.id),50);});
+    const input = el("input", "search-input");
+    input.type = "search";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = t("任务、字段、检查项、文件名或摘要", "Task, path, check, file or hash");
+    input.setAttribute("aria-label", input.placeholder);
+    const result = div("search-results"), note = hint("");
+    const locate = div("scope-mini", icon("folder"), locationName(scope));
+    const tmp = [];
+    const norm = (v) => str(v).toLowerCase();
+    function append(n, r, title, subtitle, values, open) {
+        tmp.push({ n, r, title, subtitle, open, text: [title, subtitle, ...values].map(norm).join(" ") });
     }
-    for(const r of n.records) {
-      const ref=review.files[r.file];
-      append(n,r,fileLabel(r),key+" · "+r.name,[ref.sha256,r.channel,r.side,r.check_id,r.role,r.transfer_id],
-             ()=>preview(n,r));
+    for (const n of region) {
+        const key = locationName(n);
+        append(n, null, key, n.goal || n.run_id, [n.run_id, n.contract_sha256, n.candidate_sha256, n.source_verdict,
+            ...n.checks.flatMap(c => [c.check_id, c.version, c.configuration])], () => go(n));
+        for (const rule of n.rules) {
+            append(n, null, rule.statement, key + " · " + rule.id, [rule.left.path, rule.right.path, rule.status, rule.id], () => { go(n, "m"); setTimeout(() => focusRule(rule.id), 50); });
+        }
+        for (const r of n.records) {
+            const ref = review.files[r.file];
+            append(n, r, fileLabel(r), key + " · " + r.name, [ref.sha256, r.channel, r.side, r.check_id, r.role, r.transfer_id], () => preview(n, r));
+        }
     }
-  }
-  function filter() {
-    const parts=norm(input.value.trim()).split(/\s+/);
-    const rows=tmp.filter(row=>!parts[0]?!row.r&&row.title===locationName(row.n):parts.every(word=>row.text.includes(word)));
-    note.textContent=rows.length>60?t("找到 "+rows.length+" 条，显示前 60 条。","Showing the first 60 of "+rows.length+"."):
-      t("找到 "+rows.length+" 条","Found "+rows.length);
-    result.replaceChildren(...rows.slice(0,60).map(item=>btn(item.title,"search-hit",item.open,
-      icon(item.r?fileType(item.r.name):treeIcon[item.n.kind]),
-      div("",span("wrap",item.title),span("muted",item.subtitle)),icon("chevron-right",13))));
-    if(!rows.length)result.append(noData(t("当前范围内没有匹配记录","No match in this scope")));
-  }
-  input.addEventListener("input",filter);
-  input.addEventListener("keydown",e=>{if(e.key==="Enter") result.querySelector("button")?.click();});
-  filter();
-  showDialog(t("查找卷宗","Search dossier"),[locate,input,note,result],"wide");
-  input.focus();
+    function filter() {
+        const parts = norm(input.value.trim()).split(/\s+/);
+        const rows = tmp.filter(row => !parts[0] ? !row.r && row.title === locationName(row.n) : parts.every(word => row.text.includes(word)));
+        note.textContent = rows.length > 60 ? t("找到 " + rows.length + " 条，显示前 60 条。", "Showing the first 60 of " + rows.length + ".") :
+            t("找到 " + rows.length + " 条", "Found " + rows.length);
+        result.replaceChildren(...rows.slice(0, 60).map(item => btn(item.title, "search-hit", item.open, icon(item.r ? fileType(item.r.name) : treeIcon[item.n.kind]), div("", span("wrap", item.title), span("muted", item.subtitle)), icon("chevron-right", 13))));
+        if (!rows.length)
+            result.append(noData(t("当前范围内没有匹配记录", "No match in this scope")));
+    }
+    input.addEventListener("input", filter);
+    input.addEventListener("keydown", e => { if (e.key === "Enter")
+        result.querySelector("button")?.click(); });
+    filter();
+    showDialog(t("查找卷宗", "Search dossier"), [locate, input, note, result], "wide");
+    input.focus();
 }

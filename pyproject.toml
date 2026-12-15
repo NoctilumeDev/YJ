@@ -22,7 +22,7 @@ yanji-language = "yanji_language.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"yanji.inspection" = ["web/*.js", "web/*.css", "web/symbols.svg", "web/LICENSE.lucide"]
+"yanji.inspection" = ["web/*.js", "web/*.css", "web/symbols.svg", "web/LICENSE.lucide", "web/yanji.png"]
 testlab = ["*.c"]
 yanji = ["data/*/*.json", "data/*/broken/*", "data/*/fixed/*", "data/*/attacks/*", "data/controlled/candidate/*.py", "data/controlled/observer/*.py"]
 
