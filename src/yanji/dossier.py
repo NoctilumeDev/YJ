@@ -223,6 +223,9 @@ def _task(task, directory, output, findings, destinations=()):
         except _ERRORS:
             findings.append(_omitted(relative.as_posix(), task.name))
 
+    if node["runs"]:
+        from .inspection.history import indexed_order
+        node["event_order"] = indexed_order(output, node)
     for i, run in enumerate(node["runs"], 1):
         run["directory"] = directory + f"/R{i:03d}"
         (output / run["directory"]).mkdir()
@@ -580,10 +583,24 @@ def _pages(index, output, lang, review=False, web=False):
             if not task["runs"]:
                 for lines in (page, root):
                     lines.append("  - " + say("没有可列出的运行记录。", "No runs to show."))
-            for run in task["runs"]:
+            # Rnnn folders are stable directory addresses. Only the event chain gives a sequence.
+            ordered = task["runs"]
+            events = {entry["node"]: entry for entry in task.get("event_order") or ()}
+            def run_key(run):
+                return "/".join((run["kind"], task["task_id"], run["run_id"]))
+            if events:
+                ordered = sorted(ordered, key=lambda run: events[run_key(run)]["sequence"])
+            elif ordered:
+                for lines in (page, root):
+                    lines.append(say("无法核实事件顺序，以下按目录列出。",
+                                     "Event order is unconfirmed. Listed by folder."))
+            for run in ordered:
                 directory = run["directory"]
                 label = run["run_id"]
                 result = summary(run)
+                if events:
+                    number = events[run_key(run)]["sequence"]
+                    result = say(f"任务事件 #{number}", f"Task event #{number}") + " · " + result
                 for lines, start, indent in ((page, sub, ""), (root, "", "  ")):
                     lines.append(indent + "- " + link(label, directory + "/README.md", start) + " · " + result)
                 related = [f for f in task_issues if label in (f.get("agent_id"), f.get("delivery_id"),

@@ -5,7 +5,7 @@ from veritrail.canonical import sha256_json
 
 from ..agent_review import _parts
 from ..json_values import as_legacy
-from .bindings import ERRORS
+from .bindings import ERRORS, Originals
 
 
 def event_key(task, event):
@@ -23,7 +23,7 @@ def event_key(task, event):
 
 def event_order(task, names, read, children):
     """Order by a continuous event log only when it identifies every recorded action once."""
-    wanted = {(r["kind"], r["run_id"]): r["id"] for r in children}
+    wanted = {(r["kind"], r["run_id"]): "/".join((r["kind"], task, r["run_id"])) for r in children}
     if not wanted:
         return []
     result, seen, ids = [], set(), set()
@@ -49,3 +49,12 @@ def event_order(task, names, read, children):
     except ERRORS:
         return None
     return result if len(result) == len(children) else None
+
+
+def indexed_order(output, task):
+    """Use the same task events for the text, machine index and web reader."""
+    if task.get("changed_during_indexing"):
+        return None
+    files = Originals(output, task)
+    names = [name for name in files.refs if name.startswith("events/")]
+    return event_order(task["task_id"], names, files.read, task["runs"])

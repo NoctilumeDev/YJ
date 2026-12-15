@@ -6,7 +6,6 @@ from collections import defaultdict
 from ..exchange import ROUTES
 from .bindings import ERRORS, Originals, inspect_contract
 from .catalog import catalogue, route_catalogue
-from .history import event_order
 from .records import Inventory, attach_checker_notes, finding_record
 from .trace import reverse_index
 
@@ -136,8 +135,7 @@ def build_review(index, output, sections, checker_notes=()):
                 children.append(row)
                 _review_node(output, refs, task_files, row, run, changed)
             if children:
-                names = [name for name in task_files.refs if name.startswith("events/")]
-                order = None if changed else event_order(task, names, task_files.read, children)
+                order = entry["event_order"]
                 node["event_order"] = order
                 if order:
                     positions = {event["node"]: event["sequence"] for event in order}

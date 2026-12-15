@@ -177,6 +177,18 @@ class DossierTests(unittest.TestCase):
         self.assertEqual({item["code"] for item in result["findings"]}, {"DELIVERY_NOT_REQUESTED"})
         task = result["modules"][0]["tasks"][0]
         failed, fixed, agent, first, second = task["runs"]
+        finished = [e["data"]["delivery_id"] for f in sorted((self.host / "demo/events").glob("*.json"))
+                    if (e := read_json(f))["kind"] == "DELIVERY_FINISHED"]
+        exports = {x["run_id"]: x for x in (first, second)}
+        expected = [failed, agent, fixed, *(exports[key] for key in finished)]
+        self.assertEqual([step["node"].split("/")[-1] for step in task["event_order"]],
+                         [run["run_id"] for run in expected])
+        for directory in ("", task["directory"]):
+            text = (self.out / directory / "README.md").read_text(encoding="utf-8")
+            positions = [text.index("[" + run["run_id"] + "]") for run in expected]
+            self.assertEqual(positions, sorted(positions))
+            for step in task["event_order"]:
+                self.assertIn("Task event #" + str(step["sequence"]), text)
         self.assertEqual([failed["source_verdict"], fixed["source_verdict"]], ["FAIL", "PASS"])
         raw = {ref["name"] for ref in failed["sections"]["03-original-observations"]}
         self.assertIn("checks/domain/request.json", raw)

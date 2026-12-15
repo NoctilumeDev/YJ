@@ -134,6 +134,12 @@ class ComponentReview(unittest.TestCase):
 
         saved = load(self.review)
         history = saved.nodes["task/confirm"]["event_order"]
+        index = read(self.out / "index.json")
+        confirm = next(t for m in index["modules"] for t in m["tasks"] if t["task_id"] == "confirm")
+        self.assertEqual(confirm["event_order"], history)
+        text = (self.out / confirm["directory"] / "README.md").read_text(encoding="utf-8")
+        markers = [text.index("任务事件 #" + str(event["sequence"])) for event in history]
+        self.assertEqual(markers, sorted(markers))
         self.assertEqual([saved.nodes[e["node"]]["kind"] for e in history], ["attempt", "agent", "attempt"])
         for entry in history:
             row = saved.scope(entry["node"])["scope"]["task_event"]
