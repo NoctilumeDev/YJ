@@ -1025,6 +1025,17 @@ def inspect_counts(page, guide):
             values.nth(i).click()
             require(name in page.locator("#overlay[open]").text_content(), name)
             page.keyboard.press("Escape")
+        page.goto(entry.as_uri() + "#" + urlencode(dict(at=node["id"], view="contract")))
+        page.locator('main[data-component="contract"] .component-body .mini-file[data-file$="/readback.json"]').click()
+        require(json.loads(page.locator("dialog .selected-value").inner_text()) == expected, "contract evidence")
+        page.locator('dialog [title="Copy reference"], dialog [title="复制原件引用"]').click()
+        copied = page.evaluate("window.copied")
+        pointer = "/orders" if task == "stock" else "/notifications"
+        require(copied.get("pointer") == pointer and copied["run_id"] == node["run_id"], "contract pointer")
+        raw = (guide / copied["path"]).read_bytes()
+        require(sha256(raw).hexdigest() == copied["sha256"] and json.loads(raw)[pointer[1:]] == expected,
+                "contract field in original")
+        page.keyboard.press("Escape")
         results.append([task, number, width])
     return dict(counts=results)
 

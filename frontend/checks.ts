@@ -777,8 +777,12 @@ function componentContent(n: ScopeNode, tab: string) {
       const method=r.compare==="array_length"?t("按行数核对，重复行也计入","Count all rows, including repeats"):
         r.compare==="multiset"?t("忽略列表顺序，保留重复项","Ignore list order and keep repeats"):t("逐值核对","Exact comparison");
       const source=r.file+(r.row_key?" ["+r.row_key+" = "+r.fact+"]":"")+(r.pointer?" #"+r.pointer:"");
-      const record=findOwned(n,"checks/"+c.check_id+"/"+r.file);
-      panel.append(meta(r.fact,method),record?fileLink(n,record,source):code(source));
+      const name="checks/"+c.check_id+"/"+r.file;
+      const record=findOwned(n,name);
+      // A selector relative to a row is meaningful only after the host resolved a unique row.
+      const resolved=c.raw_checks?.find(x=>x.file===name&&x.fact===r.fact&&x.compare===r.compare);
+      const pointer=r.row_key?(resolved?.pointer??""):r.pointer;
+      panel.append(meta(r.fact,method),record?fileLink(n,record,source,"mini-file",pointer):code(source));
     }
   }
   if(n.coverage==="partial") panel.append(cue(t("部分要求或原判无法对应","Partial coverage"),
