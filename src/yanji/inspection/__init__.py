@@ -3,11 +3,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ..channels import describe_changes
 from ..exchange import ROUTES
-from .bindings import ERRORS, Originals, inspect_contract, show
+from .bindings import ERRORS, Originals, inspect_contract
 from .catalog import catalogue, ROUTE_COMPONENTS
-from .records import Inventory, attach_checker_notes
+from .records import Inventory, attach_checker_notes, finding_record
 from .trace import reverse_index
 
 
@@ -98,17 +97,7 @@ def _attach_findings(findings, nodes, report, by_dir):
                     if (owner, kind, issue.get(key)) in by_key:
                         target = by_key[owner, kind, issue[key]]
                         break
-        event = {k: issue[k] for k in ("code", "scope", "file", "task_id", "run_id", "check_id",
-                                        "transfer_id", "side", "field", "case_id", "zh", "en") if k in issue}
-        if issue.get("changes"):
-            event["changes"] = [{key: show(change[key]) if key in ("sent", "received") else change[key]
-                                 for key in ("field", "sent", "received") if key in change}
-                                for change in issue["changes"]]
-        for language in ("zh", "en"):
-            changes = describe_changes(issue, language)
-            if changes:
-                event[language] += " " + changes
-        target["findings"].append(event)
+        target["findings"].append(finding_record(issue))
 
 
 def build_review(index, output, sections, checker_notes=()):

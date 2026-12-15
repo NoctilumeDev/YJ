@@ -179,6 +179,70 @@ class ComponentReview(unittest.TestCase):
         reordered = load(review)
         self.assertEqual(reordered.scope(retry["id"])["scope"]["findings_here"], ["DIFFERENT"])
 
+        for case in ("intent", "author", "version", "direction", "zh", "en", "omitted"):
+            with self.subTest(case=case):
+                review = deepcopy(self.review)
+                stock, = self.attempts("stock", review)
+                retry, = self.attempts("retry", review)
+                draft = next(r for r in stock["records"] if "intent" in r)
+                note = next(r for r in review["nodes"][0]["records"] if "declaration" in r)
+                finding, = retry["findings"]
+                if case == "intent":
+                    draft["intent"] = "Two orders are fine."
+                elif case == "author":
+                    note["declaration"]["author"] = "Other author"
+                elif case == "version":
+                    note["matched"] = not note["matched"]
+                elif case == "direction":
+                    finding["changes"][0].update(sent="1", received="2")
+                elif case == "omitted":
+                    retry["findings"].clear()
+                    from yanji.inspection.trace import reverse_index
+                    review["reverse"] = reverse_index(review["nodes"])
+                else:
+                    finding[case] = "1 → 2"
+                with self.assertRaisesRegex(ValueError, "operator request|checker (declaration|note)|handoff differences"):
+                    load(review)
+
+    def test_operator_plan_and_attachments_remain_bound_to_their_own_endpoints(self):
+        from yanji import channels
+        from yanji.inspection.inbox import Inbox
+        stock, = self.attempts("stock")
+        identity = {k: stock[k] for k in ("task_id", "object_id", "contract_sha256", "run_id")}
+        identity["version"] = stock["candidate_sha256"]
+        slot = channels.transfer("notice", "original", delivery_id=stock["run_id"])
+        plan = channels.plan(**identity, transfers=[slot])
+        journal = self.home / "operator-journal"
+        channels.record(journal, plan)
+        raw = b'{"count":10000000000000001}'
+        digest = sha256(raw).hexdigest()
+        for side in ("sent", "available"):
+            record = channels.endpoint(side, **identity, route=slot, plan_sha256=plan["sha256"],
+                                       payload={"label": "count"}, evidence=[dict(path="copy.json", sha256=digest)])
+            channels.record(journal, record, attachments={"copy.json": raw})
+        edition = Inbox(self.base, self.home / "operator-inbox", channels=journal, pins=[plan["sha256"]]).refresh()
+        saved = Snapshot(Path(edition["page"]), edition["sha256"])
+        node = stock["id"]
+        endpoints = [r for r in saved.nodes[node]["records"] if r.get("attachments")]
+        self.assertEqual({r["side"] for r in endpoints}, {"sent", "available"})
+        self.assertEqual(len({r["attachments"][0]["file"] for r in endpoints}), 2)
+        for endpoint in endpoints:
+            row = saved._record_summary(endpoint, "channels")
+            child, = row["attachments"]
+            self.assertTrue(child["linked"])
+            self.assertEqual(child["sha256"], digest)
+            data = saved.record(node, child["file_id"], digest, pointer="/count")
+            self.assertEqual(data["attachment_of"], [endpoint["file"]])
+            self.assertEqual(data["text"]["items"], "10000000000000001")
+            with self.assertRaisesRegex(ValueError, "record binding"):
+                saved.record("task/stock", child["file_id"], digest)
+        endpoints[0]["attachments"][0]["name"] = "other.json"
+        path = self.home / "swapped-attachment.html"
+        data = page.render_snapshot(saved.review, saved.previews, "zh")
+        path.write_bytes(data)
+        with self.assertRaisesRegex(ValueError, "attachment name"):
+            Snapshot(path, sha256(data).hexdigest())
+
     def test_source_error_survives_agreement(self):
         run, = self.attempts("stock")
         self.assertEqual((run["source_verdict"], run["findings"]), ("PASS", []))

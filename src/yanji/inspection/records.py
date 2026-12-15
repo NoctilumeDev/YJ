@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import re
 
+from ..channels import describe_changes
 from ..exchange import ROUTES
 from .catalog import ROUTE_COMPONENTS
-from .bindings import endpoint_values, obj, text
+from .bindings import digest, endpoint_values, obj, show, text
 
 
 def check_id(name, ref):
@@ -140,6 +141,29 @@ class Inventory:
                         item["reason"] = data["reason"]
 
 
+def finding_record(issue):
+    event = {k: issue[k] for k in ("code", "scope", "file", "task_id", "run_id", "check_id",
+                                    "transfer_id", "side", "field", "case_id", "zh", "en") if k in issue}
+    if issue.get("changes"):
+        event["changes"] = [{key: show(change[key]) if key in ("sent", "received") else change[key]
+                             for key in ("field", "sent", "received") if key in change}
+                            for change in issue["changes"]]
+    for language in ("zh", "en"):
+        changes = describe_changes(issue, language)
+        if changes:
+            event[language] += " " + changes
+    return event
+
+
+def validate_note(note):
+    keys = {"schema_version", "version_kind", "version_sha256", "declared_by", "author", "statement"}
+    if (not isinstance(note, dict) or set(note) != keys or note["schema_version"] != "yanji-checker-note/1"
+            or note["version_kind"] not in ("pack", "builtin_bundle")
+            or not digest(note["version_sha256"])
+            or not all(text(note[k]) and note[k].strip() and len(note[k]) <= limit
+                       for k, limit in (("author", 256), ("declared_by", 256), ("statement", 4096)))):
+        raise ValueError("Invalid declaration")
+
 
 def attach_checker_notes(review, inventory, output, paths):
     """A named declaration about a build is neither identity proof nor a claim about any run."""
@@ -149,7 +173,7 @@ def attach_checker_notes(review, inventory, output, paths):
     from ..artifacts import checked_path, _name
     from ..dossier import _relative
     from .. import json_values
-    from .bindings import ERRORS, digest
+    from .bindings import ERRORS
 
     root = review["nodes"][0]
     known = {(v["kind"], v["sha256"]) for v in review["reverse"]["versions"]}
@@ -175,13 +199,7 @@ def attach_checker_notes(review, inventory, output, paths):
         item["matched"] = False
         try:
             note = json_values.loads(raw)
-            keys = {"schema_version", "version_kind", "version_sha256", "declared_by", "author", "statement"}
-            if (not isinstance(note, dict) or set(note) != keys or note["schema_version"] != "yanji-checker-note/1"
-                    or note["version_kind"] not in ("pack", "builtin_bundle")
-                    or not digest(note["version_sha256"])
-                    or not all(text(note[k]) and note[k].strip() and len(note[k]) <= limit
-                               for k, limit in (("author", 256), ("declared_by", 256), ("statement", 4096)))):
-                raise ValueError("Invalid declaration")
+            validate_note(note)
             item["declaration"] = note
             item["matched"] = (note["version_kind"], note["version_sha256"]) in known
         except ERRORS:

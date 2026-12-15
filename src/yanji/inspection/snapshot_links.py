@@ -1,94 +1,53 @@
 """Reconcile the saved reader's joins with each writer's own, node-local records."""
 from __future__ import annotations
 
-from collections import Counter
-
 from .. import exchange, json_values
 from ..proof import _id
 from ..raw_bindings import compare, validate
 from .bindings import field, show, text, NO_VALUE, source_rows
-from .records import roles
+from .records import roles, validate_note
+from .snapshot_channels import check_handoffs
 from .snapshot_projection import check_projection
 
 
-_SLOT = ("transfer_id", "channel", "check_id", "case_id", "call_id", "delivery_id")
-_SIDES = ("sent", "received", "available")
+def _note(node, ref, original, known):
+    if (ref.get("origin") != "checker_note" or node["kind"] != "project"
+            or ref["roles"] != roles(node["kind"], ref["section"], ref)):
+        raise ValueError("checker note role")
+    note = ref.get("declaration")
+    if original is not None:
+        try:
+            saved = json_values.loads(original)
+            validate_note(saved)
+        except (ValueError, RecursionError):
+            saved = None
+        if show(saved) != show(note):
+            raise ValueError("checker declaration")
+    if note is not None:
+        validate_note(note)
+    linked = note is not None and (note["version_kind"], note["version_sha256"]) in known
+    if ref["matched"] is not linked:
+        raise ValueError("checker note version")
 
 
-def _slot(row):
-    return tuple(row.get(k) for k in _SLOT)
-
-
-def _check_endpoint(node, ref, text):
-    side = ref["side"]
-    is_plan = side == "plan"
-    if (ref["roles"] != roles(node["kind"], ref["section"], ref)
-            or ref.get("pointer") != ("/data/transfers" if is_plan else "/data/payload")
-            or ref["contract_sha256"] != node["contract_sha256"]):
-        raise ValueError("handoff role")
-    if not is_plan and (ref["sender"], ref["recipient"]) != exchange.ROUTES[ref["channel"]]:
-        raise ValueError("handoff parties")
-    if text is None:
-        return None  # The index still has coordinates, but there is no saved original to reread.
-    outer = json_values.loads(text)
-    event = "channel_host_plan" if is_plan else "channel_" + side
-    if outer["schema_version"] == exchange.PROTOCOL:
-        outer = json_values.as_legacy(outer)
-    exchange.validate(outer, event=event)
-    if (any(outer[k] != node[k] for k in ("task_id", "run_id", "object_id", "contract_sha256"))
-            or outer["version"] != node["candidate_sha256"] or outer["source"] != ref["source"]):
-        raise ValueError("handoff run")
-    data = outer["data"]
-    if is_plan:
-        if outer["sha256"] != ref["plan_sha256"]:
-            raise ValueError("handoff plan")
-        return data["transfers"]
-    if data["plan_sha256"] != ref["plan_sha256"] or _slot(data) != _slot(ref):
-        raise ValueError("handoff slot")
-    if "values" in ref:
-        if ref["channel"] != "checker_findings":
-            raise ValueError("handoff values")
-        paths = {op["path"] for rule in node["rules"] for op in (rule["left"], rule["right"])
-                 if op.get("check_id") == ref.get("check_id")}
-        message = data["payload"]["message"]
-        if ref["values"] != {p: show(field(message["data"], p)) for p in paths}:
-            raise ValueError("handoff values")
-
-
-def _handoffs(node, previews, pins):
-    # A plan can occur in many rows. Two independent records in one slot must stay two.
-    plans, expected, actual = {}, Counter(), Counter()
-    for ref in node["records"]:
-        if ref.get("origin") != "channels" or ref.get("matched") is False:
-            continue
-        file_id = ref["file"]
-        transfers = _check_endpoint(node, ref, previews[file_id].get("text"))
-        if ref["side"] == "plan":
-            plans[file_id] = (ref["plan_sha256"], transfers is not None)
-            for slot in transfers or ():
-                expected[ref["plan_sha256"], _slot(slot), "plan", file_id] += 1
-        else:
-            expected[ref["plan_sha256"], _slot(ref), ref["side"], file_id] += 1
-    seen = set()
-    for row in node["handoffs"]:
-        sha = row["plan_sha256"]
-        slot = _slot(row)
-        recipient = exchange.ROUTES[row["channel"]][1]
-        if ((sha, slot) in seen or row["pinned"] is not (sha in pins)
-                or row["recipient_side"] != ("available" if recipient == "operator" else "received")
-                or not any(row[k] for k in (*_SIDES, "plan"))):
-            raise ValueError("handoff row")
-        seen.add((sha, slot))
-        for file_id in row["plan"]:
-            if file_id not in plans or plans[file_id][0] != sha:
-                raise ValueError("handoff plan reference")
-            if plans[file_id][1]:
-                actual[sha, slot, "plan", file_id] += 1
-        for side in _SIDES:
-            for file_id in row[side]:
-                actual[sha, slot, side, file_id] += 1
-    if expected != actual:
-        raise ValueError("handoff references")
+def _request(node, ref, original):
+    role = ref.get("role")
+    draft = role == "draft"
+    if (ref.get("origin") != "operator" or role not in ("draft", "confirmation")
+            or node["kind"] not in ("task", "attempt") or ref.get("matched") is False
+            or ref["roles"] != roles(node["kind"], ref["section"], ref)
+            or ref.get("pointer") != ("/data/intent" if draft else "/data/decision")):
+        raise ValueError("operator request role")
+    if original is None:
+        return
+    data = exchange.validate(json_values.legacy_object(original), event=role)
+    if (ref.get("intent") != (text(data["data"].get("intent")) if draft else None)
+            or ref["draft_sha256"] != (data["sha256"] if draft else data["reply_to"])
+            or ref["contract_sha256"] != data["contract_sha256"] or node["task_id"] != data["task_id"]
+            or (node["kind"] == "attempt" and (data["object_id"] != node["object_id"]
+                or data["contract_sha256"] != node["contract_sha256"]
+                or data["version"] not in (None, node["candidate_sha256"])))):
+        raise ValueError("operator request")
 
 
 def _decision(node, ref, previews, nodes):
@@ -245,10 +204,18 @@ def check_links(nodes, previews, files, pins):
     """A new HTML digest alone cannot establish who wrote a value or authorized an export."""
     pins = set(pins)
     check_projection(nodes, previews, files)
+    known = {(c["version_kind"], c["version"]) for n in nodes.values() for c in n["checks"] if c.get("version")}
+    verified = set()
     for node in nodes.values():
-        _handoffs(node, previews, pins)
+        check_handoffs(node, previews, pins, files, verified)
         _sources(node, previews, files)
         _operands(node, previews, files)
         for ref in node["records"]:
+            original = previews[ref["file"]].get("text")
+            if "declaration" in ref or ref.get("origin") == "checker_note":
+                _note(node, ref, original, known)
+            if "intent" in ref or ref.get("role") in ("draft", "confirmation"):
+                _request(node, ref, original)
             if "decision" in ref or (ref.get("role") == "delivery_decision" and ref.get("matched") is not False):
                 _decision(node, ref, previews, nodes)
+    return verified

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import uuid
 
@@ -237,7 +238,9 @@ def _files(directory, message):
     for item in message["evidence"]:
         # Attachments are local to a single writer and event.
         name = item["path"]
-        if "/" in name or name == "record.json" or name.endswith((" ", ".")) or Path(name).is_reserved():
+        reserved = os.path.isreserved(name) if hasattr(os.path, "isreserved") else (
+            os.name == "nt" and Path(name).is_reserved())
+        if "/" in name or name.casefold() == "record.json" or name.endswith((" ", ".")) or reserved:
             raise ValueError("Use a plain attachment filename")
         yield checked_path(directory / name, exists=False), item["sha256"]
 

@@ -67,7 +67,9 @@ def _stamp(path, *, task=False):
         for child in sorted(entries, key=lambda item: item.name):
             if task and child.name not in _TASK_FILES and child.name not in _FOLDERS:
                 continue
-            s = child.stat(follow_symlinks=False)
+            # On Windows, directory enumeration may return stale write times and
+            # zero identities immediately after the writer closed a new record.
+            s = os.stat(child.path, follow_symlinks=False) if os.name == "nt" else child.stat(follow_symlinks=False)
             if stat.S_ISLNK(s.st_mode) or getattr(s, "st_file_attributes", 0) & 0x400:
                 raise ValueError("Linked records are not accepted")
             yield child.path, s.st_ino, s.st_mode, s.st_mtime_ns, s.st_ctime_ns, s.st_size, s.st_nlink

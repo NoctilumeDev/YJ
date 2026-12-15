@@ -137,7 +137,7 @@ class Snapshot:
             raise ValueError("project")
         self.nodes = _check_tree(self.review)
         self.previews = _previews(self.review, data["previews"])
-        check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()))
+        self.attachments = check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()))
         self.components = {c["id"]: c for c in self.review["components"]}
         self.children = {key: [] for key in self.nodes}
         for node in self.nodes.values():
@@ -172,6 +172,11 @@ class Snapshot:
                 row[key] = preview[key]
         if "fields" in preview:
             row["field_pointers"] = list(preview["fields"])
+        if r.get("attachments"):
+            row["attachments"] = [
+                dict(name=a["name"], file_id=a["file"], sha256=self.review["files"][a["file"]]["sha256"],
+                     preview=self.previews[a["file"]]["state"], linked=(fid, a["file"]) in self.attachments)
+                for a in r["attachments"]]
         return row
 
     def _rule_view(self, attempt, rule_id):
@@ -265,10 +270,14 @@ class Snapshot:
         self._check_citation(snapshot_sha256, review_sha256)
         n = self.nodes[node]
         info = self.review["files"][file_id]
-        if sha256 != info["sha256"] or not any(r["file"] == file_id for r in n["records"]):
+        parents = [r["file"] for r in n["records"] if (r["file"], file_id) in self.attachments
+                   and any(a["file"] == file_id for a in r.get("attachments", ()))]
+        if sha256 != info["sha256"] or not (parents or any(r["file"] == file_id for r in n["records"])):
             raise ValueError("record binding")
         preview = self.previews[file_id]
         result = dict(node=node, file_id=file_id, sha256=sha256, path=info["path"], state=preview["state"])
+        if parents:
+            result["attachment_of"] = parents
         if "source_mode" in info:
             result["source_mode"] = info["source_mode"]
         if preview["state"] != "preview":
