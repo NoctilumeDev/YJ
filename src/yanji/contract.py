@@ -71,7 +71,7 @@ def _operand(value: Any, check_ids: set[str], label: str) -> str:
 
 
 def validate_command_shape(adapter: dict) -> None:
-    """Legacy commands retain their four fields. The fifth opts in to a specific protocol."""
+    """Source checks require a reply bound to this specific public request."""
     fields = {"kind", "pack", "argv", "timeout_seconds"}
     if not isinstance(adapter, dict) or adapter.get("kind") != "command":
         raise ContractError("external observer requires a command adapter")
@@ -79,6 +79,13 @@ def validate_command_shape(adapter: dict) -> None:
         if adapter["protocol"] != PROTOCOL:
             raise ContractError("Unsupported checker protocol")
         fields.add("protocol")
+        if "raw_bindings" in adapter:
+            from .raw_bindings import validate
+            try:
+                validate(adapter["raw_bindings"])
+            except ValueError as exc:
+                raise ContractError(str(exc)) from exc
+            fields.add("raw_bindings")
     _object(adapter, fields, "command adapter")
 
 

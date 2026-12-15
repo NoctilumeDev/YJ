@@ -39,13 +39,15 @@ if message['event'] == 'assignment':
 else:
     assert message['event'] == 'check_request'
     value = (candidate / 'answer.txt').read_bytes()
-    raw = Path('readback.txt')
+    raw = Path('readback.json' if mode == 'optimistic' else 'readback.txt')
     raw.write_bytes(value)
     digest = hashlib.sha256(value).hexdigest()
     data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': int(value)},
                 fact_validity={'present': True, 'answer': True}, execution_complete=True,
                 raw_evidence=[raw.name])
     proof = [] if mode == 'no_digest' else [{'path': raw.name, 'sha256': digest}]
+    if mode == 'optimistic':
+        data["facts"]["answer"] = 42
     reply = exchange.reply(message, 'observation', data, evidence=proof)
     if mode == 'digest':
         raw.write_bytes(b'99')
@@ -101,6 +103,51 @@ class ComponentExchangeTests(unittest.TestCase):
         if checker:
             spec.update(kind="command", pack=str(self.pack))
         return spec
+
+    def test_retained_readback_and_reply_disagree_then_agree(self):
+        from yanji.dossier import build_dossier
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("optimistic", checker=True)
+        self.contract["checks"][0]["adapter"] = spec
+        self.product.create("control", self.contract, self.workspace)
+        control = self.product.verify("control")
+        self.assertEqual((control["m_verdict"], control["delivery_eligible"]), ("PASS", True))
+        spec["raw_bindings"] = [dict(fact="answer", file="readback.json", pointer="", compare="exact")]
+        self.product.create("case", self.contract, self.workspace)
+        denied = self.product.verify("case")
+        self.assertEqual((denied["m_verdict"], denied["delivery_eligible"]), ("PENDING", False))
+        self.assertFalse(self.product.status("case")["delivery_eligible"])
+        (self.workspace / "answer.txt").write_bytes(b"42")
+        accepted = self.product.verify("case")
+        self.assertEqual((accepted["m_verdict"], accepted["delivery_eligible"]), ("PASS", True))
+        self.assertEqual(reconcile(self.root / "store", "case")["findings"], [])
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"case": "m", "control": "m"}, web=True, portable=True)
+        page = out / "index.html"
+        s = Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+        item = s.scope("task/control", rule_id="value")["attempts"]["items"][0]
+        self.assertIsNone(item["left"]["original"])
+        rows = s.scope("task/case", rule_id="value", snapshot_sha256=s.sha256)["attempts"]["items"]
+        self.assertEqual([r["verdict"] for r in rows], ["PENDING", "PASS"])
+        self.assertEqual([r["left"]["original"]["status"] for r in rows], ["different", "match"])
+        self.assertEqual([r["left"]["adopted"] for r in rows], [None, "42"])
+        for i, row in enumerate(rows):
+            original = row["left"]["original"]
+            ref = original["record"]
+            value = s.record(row["node"], ref["file_id"], ref["sha256"])["text"]["items"]
+            self.assertEqual(original["fact_json"], ["40", "42"][i])
+            self.assertEqual(value, original["fact_json"])
+            self.assertEqual(row["left"]["reported"], "42")
+        with self.assertRaises(ValueError):
+            s.scope("task/case", rule_id="value", snapshot_sha256="a" * 64)
+        self.assertEqual(s.scope("task/case", rule_id="missing")["attempts"]["items"][0]["state"], "absent")
+        from yanji.inspection import page as web
+        original = s.nodes[rows[0]["node"]]["checks"][0]["raw_checks"][0]
+        original["status"] = "match"
+        # A new external digest must not conceal a contradiction with the saved observation.
+        page.write_bytes(web.render(out, s.review, "en"))
+        with self.assertRaisesRegex(ValueError, "Host source check"):
+            Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
 
     def test_candidate_to_check_and_read_only_review(self):
         self.product.create("task", self.contract, self.workspace)

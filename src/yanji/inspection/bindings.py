@@ -19,11 +19,11 @@ from ..contract import is_operand, validate_contract
 from ..method import compiled_obligations
 from ..processes import expand_argv
 from ..proof import _id, make_plan
+from ..raw_bindings import ABSENT as NO_VALUE, field, valid_pointer
 
 
 ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError, VeriTrailError)
 SOURCE = "acceptance/acceptance-report.json"
-NO_VALUE = object()
 
 
 def text(value):
@@ -40,29 +40,6 @@ def obj(value):
 
 def rows(value):
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
-
-
-def valid_pointer(pointer):
-    return (isinstance(pointer, str) and (not pointer or pointer.startswith("/"))
-            and not re.search(r"~(?:[^01]|$)", pointer))
-
-
-def field(value, pointer):
-    """Resolve an RFC 6901 pointer without coalescing null, false, 0 or absence."""
-    if not valid_pointer(pointer):
-        return NO_VALUE
-    if not pointer:
-        return value
-    for token in pointer[1:].split("/"):
-        key = token.replace("~1", "/").replace("~0", "~")
-        if isinstance(value, dict) and key in value:
-            value = value[key]
-        elif (isinstance(value, list) and re.fullmatch(r"0|[1-9][0-9]*", key)
-              and len(key) <= len(str(len(value))) and int(key) < len(value)):
-            value = value[int(key)]
-        else:
-            return NO_VALUE
-    return value
 
 
 def show(value):
@@ -330,6 +307,28 @@ def _reply_state(files, cid, adapter, reply, request, object_id):
     return "unverified"
 
 
+def source_rows(bindings, observation, cid, file_digest):
+    """Describe only the declared sources. Never use an attachment path for file I/O."""
+    entries = rows(observation.get("raw_checks"))
+    result = []
+    for i, item in enumerate(bindings):
+        name = f"checks/{cid}/" + item["file"]
+        row = entries[i] if len(entries) == len(bindings) else {}
+        pointer = row.get("pointer")
+        status = row.get("status")
+        linked = (all(row.get(k) == item[k] for k in ("fact", "file", "compare"))
+                  and isinstance(status, str) and status in {
+                      "match", "different", "missing_file", "missing_row", "duplicate_row", "invalid_rows",
+                      "missing_field", "missing_fact", "expected_arrays", "unreadable"}
+                  and (pointer is None or valid_pointer(pointer))
+                  and (status == "missing_file" or
+                       (digest(row.get("sha256")) and row["sha256"] == file_digest(name))))
+        result.append(dict(fact=item["fact"], file=name, compare=item["compare"],
+                           status=status if linked else "unverified", pointer=pointer if linked else None,
+                           host_pointer=f"/{cid}/raw_checks/{i}" if linked else None))
+    return result
+
+
 def _collect(files, check, selection, request, source, receipt, object_id):
     cid = check["id"]
     base = "checks/" + cid + "/"
@@ -353,6 +352,8 @@ def _collect(files, check, selection, request, source, receipt, object_id):
                   type(observation.get("execution_complete")) is bool else None,
                   provenance={"checker_author": None, "candidate_author": None, "independent_custody": None,
                               "positive_control": None, "negative_control": None})
+    if adapter.get("raw_bindings") and request:
+        record["raw_checks"] = source_rows(adapter["raw_bindings"], observation, cid, files.sha)
     return record, ({} if reply_state == "unverified" else reply, observation, proof)
 
 

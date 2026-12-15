@@ -191,6 +191,9 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         declared_validity = {name: validity.get(name) is True for name in facts}
         result.update(facts=facts, fact_validity=declared_validity, raw_evidence=raw,
                       execution_complete=response["execution_complete"] and all(declared_validity.values()))
+        if "raw_bindings" in frozen["spec"]:
+            from .raw_bindings import assess
+            result.update(assess(output, frozen["spec"]["raw_bindings"], raw, response))
         if any(type(value) is not bool for value in validity.values()) or set(validity) - set(facts):
             result["execution_complete"] = False
             result["error"] = "invalid fact_validity entry"

@@ -53,6 +53,11 @@ def _fields(review):
         checks = {c["check_id"]: c for c in node["checks"]}
         report = local.get("acceptance/acceptance-report.json")
         for check in checks.values():
+            for row in check.get("raw_checks", ()):
+                if row["file"] in local and row["pointer"] is not None:
+                    pointers[local[row["file"]]].add(row["pointer"])
+                if "observations.json" in local and row["host_pointer"]:
+                    pointers[local["observations.json"]].add(row["host_pointer"])
             for item in check.get("evidence_rules", []):
                 if report and item["pointer"]:
                     pointers[report].add(item["pointer"])

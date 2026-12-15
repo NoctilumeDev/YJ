@@ -158,11 +158,63 @@ class Snapshot:
             row["field_pointers"] = list(preview["fields"])
         return row
 
-    def scope(self, node="project", component="dossier", offset=0):
+    def _rule_view(self, attempt, rule_id):
+        """Keep check, original, reply and adopted value in one attempt-scoped handoff."""
+        entry = dict(node=attempt["id"], verdict=attempt.get("source_verdict"),
+                     contract_sha256=attempt.get("contract_sha256"), candidate_sha256=attempt.get("candidate_sha256"))
+        matches = [r for r in attempt["rules"] if r["id"] == rule_id]
+        if len(matches) != 1:
+            return dict(entry, state="absent" if not matches else "ambiguous")
+        rule = matches[0]
+        local = {r["name"]: r["file"] for r in attempt["records"] if not r.get("origin")}
+
+        def link(name, pointer):
+            fid = local.get(name)
+            if not fid:
+                return None
+            return dict(file_id=fid, sha256=self.review["files"][fid]["sha256"],
+                        state=self.previews[fid]["state"], pointer=pointer)
+
+        def side(op):
+            if "check_id" not in op:
+                return op
+            cid, path = op["check_id"], op["path"]
+            check, = (c for c in attempt["checks"] if c["check_id"] == cid)
+            prefix = {"linked": "/data", "local_only": ""}.get(check["reply"])
+            item = dict(op, version=check["version"], reply=link(f"checks/{cid}/response.json", prefix + path)
+                        if prefix is not None else None, observation=link("observations.json", "/" + cid + path),
+                        proof=link(check["evidence"], path), original=None)
+            fact = path.split("/")[2].replace("~1", "/").replace("~0", "~")
+            for row in check.get("raw_checks", ()):
+                if row["fact"] != fact:
+                    continue
+                ref = link(row["file"], row["pointer"])
+                value = None
+                if ref and row["pointer"] is not None:
+                    value = self.previews[ref["file_id"]].get("fields", {}).get(row["pointer"])
+                item["original"] = dict(row, record=ref, fact_json=value,
+                                        host=link("observations.json", row["host_pointer"]))
+            return item
+
+        return dict(entry, state="listed", rule_id=rule_id, statement=rule["statement"],
+                    operator=rule["operator"], status=rule["status"],
+                    report=link("acceptance/acceptance-report.json", rule["pointer"]),
+                    left=side(rule["left"]), right=side(rule["right"]))
+
+    def scope(self, node="project", component="dossier", offset=0, rule_id="", snapshot_sha256=""):
         """List direct children and node-local evidence. Never default to the last run."""
+        if snapshot_sha256 and snapshot_sha256 != self.sha256:
+            raise ValueError("wrong snapshot")
         current = self.nodes[node]
         topic = self.components[component]
         children = self.children[node]
+        if rule_id:
+            if current["kind"] not in {"task", "attempt"} or component != "dossier":
+                raise ValueError("Select a task or attempt in the dossier")
+            attempts = [current] if current["kind"] == "attempt" else [n for n in children if n["kind"] == "attempt"]
+            window = _portion(attempts, offset, 4)
+            window["items"] = [self._rule_view(n, rule_id) for n in window["items"]]
+            return dict(scope=self._summary(current), rule_id=rule_id, attempts=window, limits=self.review["limits"])
         records = [r for r in current["records"] if component == "dossier" or component in r["roles"]]
         # Keep one cursor. Only materialize summaries on the requested page.
         groups = (("child", children), ("check", current["checks"]), ("rule", current["rules"]),

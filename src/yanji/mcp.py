@@ -92,13 +92,16 @@ def server(snapshot: Snapshot, lang: str, *, inbox=None):
     @app.tool(title=say("查阅卷宗", "Inspect dossier"), annotations=readonly, structured_output=False,
               description=say("从 project 开始。列出直接子节点、本节点的检查、原判和选定组件的原件引用。"
                               "用 id 逐级查询，按 next_offset 翻页。side 区分收发端。absent 是原文中未找到的位置，"
-                              "long_fields 里的值要读原文。没有记录时保留未知。",
+                              "long_fields 里的值要读原文。查同一要求的历轮原件、回复和采用值时，用 task/任务编号 或具体轮次，"
+                              "保留默认 component 并传合同里的 rule_id。引用中有 snapshot_sha256 时一并传入。",
                               "Start at project. List direct children, local checks, original verdicts and references "
                               "for the component. Use exact node IDs and next_offset. Check side for each endpoint. "
                               "absent lists paths missing from saved text. Read long_fields in the original. "
-                              "Missing records remain unknown."))
-    def inspect_scope(node: str = "project", component: str = "dossier", offset: int = 0) -> str:
-        return respond(snapshot.scope, node, component, offset)
+                              "For each attempt's original, reply and adopted value, use task/ID or an attempt node, "
+                              "the default component and the contract rule_id. Supply snapshot_sha256 when cited."))
+    def inspect_scope(node: str = "project", component: str = "dossier", offset: int = 0,
+                      rule_id: str = "", snapshot_sha256: str = "") -> str:
+        return respond(snapshot.scope, node, component, offset, rule_id, snapshot_sha256)
 
     @app.tool(title=say("核对卷宗原文", "Check saved record"), annotations=readonly, structured_output=False,
               description=say("按节点、file_id 和原件完整 SHA-256 读取生成时的文本。可指定 JSON Pointer。"

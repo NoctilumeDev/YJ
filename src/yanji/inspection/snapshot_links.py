@@ -5,7 +5,8 @@ from collections import Counter
 
 from .. import exchange, json_values
 from ..proof import _id
-from .bindings import field, show, text, NO_VALUE
+from ..raw_bindings import compare, validate
+from .bindings import field, show, text, NO_VALUE, source_rows
 from .records import roles
 
 
@@ -176,11 +177,71 @@ def _operands(node, previews, files):
                     raise ValueError("operand link")
 
 
+def _sources(node, previews, files):
+    """Re-read the host result and, when present, both original inputs inside this snapshot."""
+    if node["kind"] != "attempt":
+        return
+    local = {r["name"]: r["file"] for r in node["records"] if not r.get("origin")}
+    cache = {}
+
+    def read(name):
+        if name not in local or previews[local[name]]["state"] != "preview":
+            return NO_VALUE
+        if name not in cache:
+            try:
+                cache[name] = json_values.loads(previews[local[name]]["text"])
+            except (ValueError, RecursionError):
+                cache[name] = NO_VALUE
+        return cache[name]
+
+    def digest(name):
+        return files[local[name]]["sha256"] if name in local else None
+
+    contract = read("contract.json")
+    if not isinstance(contract, dict) or not isinstance(contract.get("checks"), list):
+        return
+    checks = {c["check_id"]: c for c in node["checks"]}
+    declared = {c.get("id") for c in contract["checks"] if isinstance(c, dict)
+                and isinstance(c.get("adapter"), dict) and c["adapter"].get("raw_bindings")}
+    if any("raw_checks" in c and cid not in declared for cid, c in checks.items()):
+        raise ValueError("Undeclared source check")
+    if not declared:
+        return
+    observations = read("observations.json")
+    for check in contract["checks"]:
+        if not isinstance(check, dict) or not isinstance(check.get("adapter"), dict):
+            continue
+        bindings = check["adapter"].get("raw_bindings")
+        cid = check.get("id")
+        if cid not in checks or not bindings or not isinstance(observations, dict):
+            continue
+        validate(bindings)
+        item = observations.get(cid)
+        expected = source_rows(bindings, item if isinstance(item, dict) else {}, cid, digest)
+        if checks[cid].get("raw_checks") != expected:
+            raise ValueError("Host source check")
+        reply = read(f"checks/{cid}/response.json")
+        if not isinstance(reply, dict) or not isinstance(reply.get("data"), dict):
+            continue
+        facts = reply.get("data", {}).get("facts", {})
+        if not isinstance(facts, dict):
+            continue
+        for row, spec in zip(expected, bindings):
+            if row["status"] in {"unverified", "missing_file", "unreadable"}:
+                continue
+            value = read(row["file"])
+            if value is not NO_VALUE:
+                actual = compare(spec, value, facts.get(spec["fact"], NO_VALUE))
+                if actual != (row["status"], row["pointer"]):
+                    raise ValueError("Source field differs from the saved host check")
+
+
 def check_links(nodes, previews, files, pins):
     """A new HTML digest alone cannot establish who wrote a value or authorized an export."""
     pins = set(pins)
     for node in nodes.values():
         _handoffs(node, previews, pins)
+        _sources(node, previews, files)
         _operands(node, previews, files)
         for ref in node["records"]:
             if "decision" in ref or (ref.get("role") == "delivery_decision" and ref.get("matched") is not False):
