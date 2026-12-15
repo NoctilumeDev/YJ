@@ -172,7 +172,7 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         files = artifacts.tree_identity(output)["files"]  # Reject any symlink in retained raw output.
         if process["status"] != "COMPLETED":
             raise ValueError("observer execution " + process["status"])
-        response = processes.read_json_object(response_path)
+        response, original = processes.read_response_values(response_path)
         if journal:
             journal.capture("received", output.name, response)
         if message is not None:
@@ -193,7 +193,7 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
                       execution_complete=response["execution_complete"] and all(declared_validity.values()))
         if "raw_bindings" in frozen["spec"]:
             from .raw_bindings import assess
-            result.update(assess(output, frozen["spec"]["raw_bindings"], raw, response))
+            result.update(assess(output, frozen["spec"]["raw_bindings"], raw, original["data"]))
         if any(type(value) is not bool for value in validity.values()) or set(validity) - set(facts):
             result["execution_complete"] = False
             result["error"] = "invalid fact_validity entry"

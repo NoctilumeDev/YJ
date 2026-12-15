@@ -17,7 +17,10 @@ import subprocess
 import sys
 import time
 
-from .json_values import legacy_object
+from veritrail.jsonio import read_stable_bytes
+
+from . import json_values
+from .artifacts import checked_path
 
 
 def base_python() -> str:
@@ -69,12 +72,21 @@ def write_json(path: Path, value: object) -> None:
 
 
 def read_json_object(path: Path) -> dict:
+    return read_response_values(path)[0]
+
+
+def read_response_values(path: Path) -> tuple[dict, dict]:
+    """Read once. Keep exact values beside the checked v1 view for source comparisons."""
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
         raise ValueError("response must be an ordinary JSON file of at most 4 MiB")
     if getattr(path.lstat(), "st_file_attributes", 0) & 0x400:
         raise ValueError("response cannot be a reparse point")
 
-    return legacy_object(path.read_bytes())
+    raw = read_stable_bytes(checked_path(path), label="response", max_bytes=4 * 1024 * 1024)
+    exact = json_values.loads(raw)
+    if not isinstance(exact, dict):
+        raise ValueError("Expected a JSON object")
+    return json_values.as_legacy(exact), exact
 
 
 def _stream_record(path: Path) -> dict:

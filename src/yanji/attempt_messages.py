@@ -65,8 +65,10 @@ def _check_reply(directory, question, observation, adapter):
     """Compare the retained checker reply with the facts actually sent to M."""
     from .agents import verify_command_input
     from .artifacts import tree_identity
+    from .processes import read_response_values
     verify_command_input(directory, question)
-    reply = exchange.load(directory / "response.json", event="observation", parent=question)
+    response, original = read_response_values(directory / "response.json")
+    reply = exchange.validate(response, event="observation", parent=question)
     data = reply["data"]
     files = tree_identity(directory)["files"]
     claimed = {item["path"]: item["sha256"] for item in reply["evidence"]}
@@ -78,7 +80,7 @@ def _check_reply(directory, question, observation, adapter):
     expected = {k: data[k] for k in ("facts", "fact_validity", "execution_complete")}
     if "raw_bindings" in adapter:
         from .raw_bindings import assess
-        expected.update(assess(directory, adapter["raw_bindings"], raw, data))
+        expected.update(assess(directory, adapter["raw_bindings"], raw, original["data"]))
     for key, value in expected.items():
         if key not in observation or sha256_json(value) != sha256_json(observation[key]):
             raise ValueError("The tool response differs from the retained observation")

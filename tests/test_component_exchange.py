@@ -39,12 +39,16 @@ if message['event'] == 'assignment':
 else:
     assert message['event'] == 'check_request'
     value = (candidate / 'answer.txt').read_bytes()
-    raw = Path('readback.json' if mode in ('optimistic', 'count') else 'readback.txt')
+    raw = Path('readback.json' if mode in ('optimistic', 'count', 'money') else 'readback.txt')
     raw.write_bytes(json.dumps([None] * int(value)).encode() if mode == 'count' else value)
     digest = hashlib.sha256(raw.read_bytes()).hexdigest()
-    data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': int(value)},
+    answer = {'cent': 42, 'amount': 0.1} if mode == 'money' else int(value)
+    data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': answer},
                 fact_validity={'present': True, 'answer': True}, execution_complete=True,
                 raw_evidence=[raw.name])
+    if mode == 'money':
+        data['facts']['lines'] = [0.1, 1, 0.1]
+        data['fact_validity']['lines'] = True
     proof = [] if mode == 'no_digest' else [{'path': raw.name, 'sha256': digest}]
     if mode == 'optimistic':
         data["facts"]["answer"] = 42
@@ -153,6 +157,34 @@ class ComponentExchangeTests(unittest.TestCase):
         page.write_bytes(web.render(out, s.review, "en"))
         with self.assertRaisesRegex(ValueError, "Host source check"):
             Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+
+    def test_decimal_siblings_survive_source_check_replay_and_delivery(self):
+        from yanji.dossier import build_dossier
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("money", checker=True)
+        spec["raw_bindings"] = [
+            dict(fact="answer", file="readback.json", pointer="/payment", compare="exact"),
+            dict(fact="lines", file="readback.json", pointer="/lines", compare="multiset")]
+        self.contract["checks"][0]["adapter"] = spec
+        self.contract["obligations"][1]["left"]["path"] = "/facts/answer/cent"
+        self.product.create("money", self.contract, self.workspace)
+        for token, verdict in (("0.10000000000000001", "PENDING"), ("0.10", "PASS")):
+            (self.workspace / "answer.txt").write_text(
+                '{"payment":{"cent":42,"amount":' + token + '},"lines":[1,0.10,1e-1]}', encoding="utf-8")
+            result = self.product.verify("money")
+            self.assertEqual(result["m_verdict"], verdict)
+            self.assertEqual(self.product.status("money")["delivery_eligible"], verdict == "PASS")
+        self.product.deliver("money", self.root / "export")
+        self.assertEqual(reconcile(self.root / "store", "money", [self.root / "export"])["findings"], [])
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"money": "m"}, web=True, portable=True)
+        page = out / "index.html"
+        saved = Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+        attempts = saved.scope("task/money", rule_id="value")["attempts"]["items"]
+        self.assertEqual([a["left"]["original"]["status"] for a in attempts], ["different", "match"])
+        for item in attempts:
+            checks = saved.nodes[item["node"]]["checks"][0]["raw_checks"]
+            self.assertEqual(checks[1]["status"], "match")
 
     def test_repinned_review_must_still_describe_its_own_records(self):
         from copy import deepcopy
