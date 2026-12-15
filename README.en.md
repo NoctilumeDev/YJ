@@ -1,14 +1,37 @@
 # Yanji
 
-Yanji checks an agent’s work against the requirements you agree on. See what passed, what failed, and what the evidence leaves open.
+[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/test/#en9) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
 
-[The checker sent 41 and Yanji received 42. Trace the handoff and find the originals.](docs/en/channels.md) · [Casebook and 82 exercises](casebook/README.en.md) · [Open Yanji and trace a checker version](docs/en/review.md) · [Use Yanji in Codex](docs/en/codex.md)
+**An agent says the fix works. You can both open the same run and check what you asked for, what the program did, what the checker reported and which files reached the destination.**
 
-**How did unequal decimals pass a check?** [Find the first loss of precision](casebook/cases/decimal-ingress/README.en.md), then [follow two adjacent integers into JavaScript](casebook/cases/integer-handoff/README.en.md).
+Yanji keeps the records of each attempt in a dossier. Pick a task and run on the left, then follow the evidence across the components at the top. While other agents work on the code, you and the lead agent can investigate together. Copy a rule reference to share the exact records behind a result.
 
-[简体中文](README.md) · [Get started](docs/en/getting-started.md) · [Read a report](docs/en/reporting.md) · [Check delivery records](docs/en/reconcile.md) · [Inspect JSON](docs/en/records.md) · [Exchange JSON](docs/en/messages.md) · [Command guide](docs/en/product.md)
+[![The inventory task shows two rows in the SQLite readback and a reported count of one. The count was excluded and the verdict was PENDING.](docs/assets/orders-en.png)](docs/en/evidence.md)
 
-[**Open the interactive diagram**](https://noctilumedev.github.io/test/#en1) · [Go to the full map](https://noctilumedev.github.io/test/#en9) · [All nine screenshots](#nine-screenshots) · [中文交互版](https://noctilumedev.github.io/test/#zh1)
+## One order or two rows?
+
+The same order was submitted twice. The checker reported one order. The contract counts rows, and the readback contains two. Yanji kept the reply, excluded the unsupported count and returned **PENDING**. The hold on delivery is a separate, simulated decision.
+
+From the repository root, run the following with Python 3.10 or later. Choose a new output directory.
+
+```console
+python -m pip install .
+python -I scripts/try_dossier.py --output runs/orders --lang en --bind-rows --portable
+```
+
+Open `runs/orders/guide/index.html` and select **stock → Run 1 → Checker**. Click the original, the reply and the value used by M to open the records behind each one. The example uses local SQLite. The page works offline.
+
+| Your question | Where to look |
+| --- | --- |
+| How did the same reply earn a PASS? | [Compare two contracts using one checker](docs/en/evidence.md). |
+| Where did a 2 become a 1? | Open both [handoff records](docs/en/channels.md) for `retry` and locate the discrepancy. |
+| Which other tasks used this checker? | [Trace a version](docs/en/review.md) to distinguish registration, execution and use in a verdict. |
+| How can a lead agent see new tasks? | [Automatic collection and read-only MCP](docs/en/codex.md). |
+| Which version did I receive? | [Compare the exported files with the receipt](docs/en/reconcile.md). |
+
+## Follow the evidence
+
+[Interactive walkthrough](https://noctilumedev.github.io/test/#en1) · [Full map](https://noctilumedev.github.io/test/#en9) · [Nine screenshots](#nine-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
 
 [![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/test/#en9)
 
@@ -28,7 +51,7 @@ Two fault tests show why the distinction matters. In one, [a program failed its 
 
 **Two people try to book the last ticket. Should the check pass if neither gets it?** In the [ticket example](docs/en/language.md), turn your choice into a requirement and see how many tickets were actually reserved. The tool recognizes only listed phrases. Providers still need to supply and protect independent tool and sandbox records. [Review all three changes](docs/en/checklist.md)
 
-## Try it
+## From a failed check to a local export
 
 Run these commands from the repository with Python 3.10 or later. Use a new output directory.
 
@@ -63,11 +86,11 @@ To investigate duplicate credits separately, run `yanji --lang en --human method
 
 ## What you can rely on
 
-Yanji 0.4 is a command-line tool. Before exporting files locally, it checks the current files and re-evaluates saved evidence. Your production release system still controls deployment. Keep the task records, check tools, and release credentials protected. A process with the same file permissions could change them. The built-in examples use reviewed programs. Operators choose external commands. Yanji does not sandbox untrusted code.
+Before exporting, Yanji rechecks the verdict and current files. Reconciliation reports differences. You decide what to release and your deployment system carries it out. Run trusted checkers, isolate candidate code as appropriate and protect originals and release credentials separately.
 
-File hashes can reveal changes. They cannot establish that a check is valid or that the requirements cover every use. The compiler experiment records the GCC driver it uses without separately verifying every internal tool. Yanji itself uses the Python standard library. Some experiments need GCC or Linux.
+Local checks use the Python standard library. The offline viewer has no third-party runtime dependencies. Codex integration uses the optional MCP package. Some experiments need GCC or Linux.
 
-The [reporting proposal](docs/SEMANTICS_REVIEW_v2.0_REWRITE.en.md) describes the design and its limits. We have not measured how much review time Yanji saves.
+[Read a report](docs/en/reporting.md) · [Inspect JSON](docs/en/records.md) · [Exchange messages](docs/en/messages.md) · [Lost decimal precision](casebook/cases/decimal-ingress/README.en.md) · [Large integers in JavaScript](casebook/cases/integer-handoff/README.en.md) · [Reporting proposal](docs/SEMANTICS_REVIEW_v2.0_REWRITE.en.md)
 
 <details>
 <summary>Project layout, upstream code, and developer commands</summary>

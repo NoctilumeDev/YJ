@@ -1,14 +1,37 @@
 # 验迹
 
-验迹按你和 Agent 约定的要求检查程序。你可以直接看到哪些要求做到了、哪些没做到、还有哪些暂时判断不了。
+[English](README.en.md) · [打开卷宗](docs/zh-CN/review.md) · [接入 Codex](docs/zh-CN/codex.md) · [架构图](https://noctilumedev.github.io/test/#zh9) · [使用手册](docs/zh-CN/product.md) · [贡献与接手](CONTRIBUTING.zh-CN.md)
 
-[检查器发出 41，验迹却收到了 42，怎么查？看交接记录和卷宗](docs/zh-CN/channels.md) · [错题本与 82 道练习](casebook/README.md) · [打开验迹，查卷宗和检查器版本](docs/zh-CN/review.md) · [在 Codex 里查卷宗](docs/zh-CN/codex.md)
+**Agent 说修好了。你和它可以打开同一轮记录，看当时的要求、程序实际做了什么、检查器怎么回答，最后交付了哪些文件。**
 
-**两个小数不同，为什么还能通过验收？** [沿原始回复查到丢失精度的位置](casebook/cases/decimal-ingress/README.md)，再看[两个相邻整数传到 JavaScript 后发生了什么](casebook/cases/integer-handoff/README.md)。
+验迹把每次验收保存为一份可追查的卷宗。左边按任务和轮次找原件，顶部切换组件。子 Agent 继续写代码时，主 Agent 可以跟你一起查证。复制某一项的引用，双方就能指向同一份记录。
 
-[English](README.en.md) · [开始使用](docs/zh-CN/getting-started.md) · [怎么看报告](docs/zh-CN/reporting.md) · [核对交付记录](docs/zh-CN/reconcile.md) · [查看 JSON](docs/zh-CN/records.md) · [收发 JSON 消息](docs/zh-CN/messages.md) · [使用说明](docs/zh-CN/product.md)
+[![库存任务的 SQLite 读回记录有两行，检查器回复 1。验迹未采用这个数，原判为 PENDING。](docs/assets/orders-zh.png)](docs/zh-CN/evidence.md)
 
-[**打开交互版**](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh9) · [逐页看九张截图](#九张分步图) · [English](https://noctilumedev.github.io/test/#en1)
+## 一单，还是两行？
+
+同一订单提交了两次。检查器只回复 1。合同要求按行计数，原件里却有两行。验迹保留了这条回复，撤下了无法核实的数字，判为 **PENDING**。图中的「暂缓交付」是另行记录的模拟决定。
+
+在仓库根目录用 Python 3.10 或更高版本运行。输出目录须为新目录。
+
+```console
+python -m pip install .
+python -I scripts/try_dossier.py --output runs/orders --lang zh --bind-rows --portable
+```
+
+打开 `runs/orders/guide/index.html`，选 **stock → 第 1 轮 → 检查器**。点原件、回复、采用值，分别查看三个位置。网页可离线阅读，示例在本机运行 SQLite。
+
+| 你想查什么 | 从这里开始 |
+| --- | --- |
+| 为什么同样的回复曾经得到 PASS？ | [用同一个检查器比较两份合同](docs/zh-CN/evidence.md) |
+| 发出 2、收到 1，差异出现在哪一步？ | 在 `retry` 打开[信道两端](docs/zh-CN/channels.md)，先确定差异发生在哪次交接。 |
+| 这个检查器还参与了哪些任务？ | [按版本反查](docs/zh-CN/review.md)，分开看登记、实际运行和裁决引用。 |
+| 怎么让主 Agent 看到新任务？ | [自动收录与只读 MCP](docs/zh-CN/codex.md) |
+| 最终拿到的是哪一版？ | [核对交付目录与验收回执](docs/zh-CN/reconcile.md) |
+
+## 看懂整条信息链
+
+[打开交互版](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh9) · [九张分步图](#九张分步图) · [错题本与 82 道练习](casebook/README.md)
 
 [![人可以直接听 Agent 汇报、看验收和对账报告，也能绕过它们查原件。](docs/architecture/yanji-zh-CN.png)](https://noctilumedev.github.io/test/#zh9)
 
@@ -28,7 +51,7 @@
 
 **两个人同时订最后一张票，两个人都没订到，算通过吗？** 在[票务示例](docs/zh-CN/language.md)里，你可以把自己的选择写进要求，再看实际订了几张。工具只识别事先列出的说法。厂商仍需提供并保护工具调用和沙箱运行的独立记录。[查看三项验收清单](docs/zh-CN/checklist.md)
 
-## 先跑一次
+## 从失败到交付
 
 需要 Python 3.10 或更高版本。在仓库目录里执行下面的命令。请给演示指定一个新目录。
 
@@ -63,11 +86,11 @@ yanji --store demo-run/host reconcile --task demo --delivery demo-run/delivery -
 
 ## 看结果时要注意什么
 
-验迹 0.4 在命令行运行。导出前，它会核对当前文件，用保存的证据重新计算验收结果。验迹只控制本地导出。发布到生产环境仍由你的发布系统管理。运行工具的人需要保护任务记录、检查工具和发布凭据。拥有相同文件权限的进程可能改写这些内容。内置实验使用已审阅的程序，外部命令由操作者指定。验迹没有隔离恶意代码的沙箱。
+导出前，验迹重新计算裁决并核对当前文件。对账负责指出差异。人决定是否发布，发布系统执行部署。请只运行可信检查器，在合适的环境里隔离待测程序，并单独保护原件和发布凭据。
 
-文件哈希可以帮助发现改动。检查方法是否可靠、要求是否写全，还得分别确认。编译器实验记录了 GCC 驱动程序的身份，没有单独核对它调用的每个内部工具。验迹本身只用 Python 标准库，部分实验还需要 GCC 或 Linux。
+本地验收使用 Python 标准库，网页没有第三方运行时依赖。Codex 接口另装 MCP，个别实验需要 GCC 或 Linux。
 
-[报告规范 2.0 重写稿](docs/SEMANTICS_REVIEW_v2.0_REWRITE.md)说明了设计和使用限制。我们还没测过验迹能帮人节省多少审查时间。
+[读报告](docs/zh-CN/reporting.md) · [读 JSON](docs/zh-CN/records.md) · [交换消息](docs/zh-CN/messages.md) · [两个小数为何被判相等](casebook/cases/decimal-ingress/README.md) · [大整数传入 JavaScript](casebook/cases/integer-handoff/README.md) · [报告规范](docs/SEMANTICS_REVIEW_v2.0_REWRITE.md)
 
 <details>
 <summary>开发者参考 · 目录、上游来源和单项实验命令</summary>

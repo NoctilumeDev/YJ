@@ -1,4 +1,4 @@
-# 验迹 0.4 使用手册
+# 验迹 0.5 使用手册
 
 [打开中文手册](zh-CN/product.md) · [English](en/product.md)
 

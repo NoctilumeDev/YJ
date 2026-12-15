@@ -62,6 +62,7 @@ In [experiment E04](../../results/language-review/2026-12-12/README.md), each fi
 - In an `acceptance_report`, `verdict` gives the decision on file at Yanji. In a `delivery_input`, `m_verdict` gives the decision the delivery system recorded receiving. Keep both if they differ. The discrepancy alone cannot explain what happened.
 - In a `reconciliation` report, `result.findings` lists problems and `result.limits` describes what remains unknown. Finding no differences cannot grant a pass or authorize delivery.
 - `coverage.complete` can be `true` even if a check failed. Each requirement has a definite result.
+- For `yanji-observer/2`, `captured_at` comes from `host_captured_at` for that check in `observations.json`. The host reads its clock when it receives a result or records an error. Look in the original business records for the time of the event.
 - For `yanji-observer/1`, `captured_at` copies the request’s creation time. To find the actual observation time, check the underlying records.
 - `sequence` orders events within one task. You cannot use it to order events across systems.
 - A passing diagnosis can leave the bug in place. The example only establishes what happened in that experiment.

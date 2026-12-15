@@ -4,6 +4,12 @@
 
 One checker can count orders and messages. If you discover that it counts messages incorrectly, find the runs linked to that version. Then check which decisions actually used the message count. Distinguish registrations, decisions about orders and runs with missing evidence.
 
+## Take the originals with you
+
+Use `dossier --web --portable` to copy the referenced originals alongside the viewer. Move the entire output folder. The original records stay in place. The page displays digest-checked previews. Open the copies separately for files without previews.
+
+Copies can include checker source, arguments and business data. Adding `--include-checker-source` also puts eligible checker source in the page previews available to readers and MCP. Review the whole folder before sharing. See [automatic collection](codex.md) for new runs in the same store.
+
 ## Start with one order
 
 Install this checkout, then run the example from the repository root. Choose a new folder. This runs the included programs and SQLite locally. A script handles the repair. Both hold decisions are simulated. No real payments, outgoing notifications or exports occur.

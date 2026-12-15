@@ -43,4 +43,12 @@ python -I casebook/cases/component-review/mcp_probe.py order-review panel.html
 python -I casebook/cases/component-review/mcp_ui.py panel.html
 ```
 
-The SDK starts the installed server, locates the stock run through the tools, reads the orders and checks nine invalid requests. A local test host then renders that resource at three widths, checks the opt-in button and copied reference and switches languages and themes. Neither step calls a model. Whether a specific Codex client shows the button in a given conversation requires a separate check.
+The SDK starts the installed server, locates the stock run through the tools, reads the orders and checks 11 invalid requests. A local test host then renders that resource at three widths, checks the opt-in button and copied reference and switches languages and themes. Neither step calls a model. Whether a specific Codex client shows the button in a given conversation requires a separate check.
+
+Run the [row count control](../../../docs/en/evidence.md) as well. Add `--bind-rows --portable` to `try_dossier.py` and `--bind-rows` to `read_orders.py`, `mcp_probe.py` and `browser.py`. The stock original still contains two rows and the reply still says 1. The verdict changes to PENDING.
+
+## How much did one lookup cost?
+
+In a small local trial we asked fresh Codex CLI sessions the same four questions about string matches. Before running them, we fixed the expected answers, the order AB, BA, BA, AB and the tool to use. A local comparison tool returned three complete JSON documents in A. In B, `inspect_scope` returned one requirement from the same run. Each session called one tool once. All eight answers matched the original, reported and adopted values, rule status, verdict, run, pointer and digest prefix.
+
+The tool replies totalled 30,643 UTF-8 bytes in A and 11,773 in B. Mean time from launch through exit was 21.24 and 17.0 seconds respectively. Uncached input across the sessions differed much less, 32,422 versus 31,933 tokens. The [eight measurements](lookup-pilot.json) describe these lookups only. They do not measure human reading time or how often a repair has to be redone.
