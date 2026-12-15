@@ -12,7 +12,9 @@ Yanji keeps the records of each attempt in a dossier. Pick a task and run on the
 
 The same order was submitted twice. The checker reported one order. The contract counts rows, and the readback contains two. Yanji kept the reply, excluded the unsupported count and returned **PENDING**. The hold on delivery is a separate, simulated decision.
 
-From the repository root, run the following with Python 3.10 or later. Choose a new output directory.
+**Open the example** by downloading `yanji-0.5.0-offline.zip` from [Releases](https://github.com/NoctilumeDev/test/releases). Extract the entire folder and open `en/index.html`. [Follow the three layers of checks to an actual export](docs/en/handoff.md).
+
+**Run it yourself** from the repository root with Python 3.10 or later. Choose a new output directory.
 
 ```console
 python -m pip install .

@@ -12,6 +12,8 @@ Copies can include checker source, arguments and business data. Adding `--includ
 
 The copy preserves file contents. For copied originals, expand **Path and SHA-256** or read `source_mode` to see the original permission bits that the host reported, in octal. The copy is for reading. Yanji does not apply the source execution bits to it. On Windows these bits do not describe the full access control list.
 
+Two runs can each hold a copy of the same contract. New indexes retain the original location within the task store in `store_key`, so the two copies remain distinct even if their hashes match. When it reads a snapshot, MCP also compares the available receipt inventories and delivery IDs with the referenced originals. Differences recorded at collection remain visible. See [Follow a task to the files that reached the destination](handoff.md).
+
 ## Start with one order
 
 Install this checkout, then run the example from the repository root. Choose a new folder. This runs the included programs and SQLite locally. A script handles the repair. Both hold decisions are simulated. No real payments, outgoing notifications or exports occur.
