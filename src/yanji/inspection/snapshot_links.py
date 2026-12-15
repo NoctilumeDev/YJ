@@ -8,6 +8,7 @@ from ..proof import _id
 from ..raw_bindings import compare, validate
 from .bindings import field, show, text, NO_VALUE, source_rows
 from .records import roles
+from .snapshot_projection import check_projection
 
 
 _SLOT = ("transfer_id", "channel", "check_id", "case_id", "call_id", "delivery_id")
@@ -218,7 +219,7 @@ def _sources(node, previews, files):
         validate(bindings)
         item = observations.get(cid)
         expected = source_rows(bindings, item if isinstance(item, dict) else {}, cid, digest)
-        if checks[cid].get("raw_checks") != expected:
+        if show(checks[cid].get("raw_checks")) != show(expected):
             raise ValueError("Host source check")
         reply = read(f"checks/{cid}/response.json")
         if not isinstance(reply, dict) or not isinstance(reply.get("data"), dict):
@@ -243,6 +244,7 @@ def _sources(node, previews, files):
 def check_links(nodes, previews, files, pins):
     """A new HTML digest alone cannot establish who wrote a value or authorized an export."""
     pins = set(pins)
+    check_projection(nodes, previews, files)
     for node in nodes.values():
         _handoffs(node, previews, pins)
         _sources(node, previews, files)

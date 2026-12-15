@@ -63,6 +63,12 @@ def _check_tree(review):
     if show(trace.reverse_index(review["nodes"])) != show(review["reverse"]):
         raise ValueError("checker index")
     for node in nodes.values():
+        checks = {c["check_id"] for c in node["checks"]}
+        if len(checks) != len(node["checks"]) or any(
+            op["check_id"] not in checks for rule in node["rules"]
+            for op in (rule["left"], rule["right"]) if "check_id" in op
+        ):
+            raise ValueError("checker reference")
         for ref in node["records"]:
             if ref["file"] not in review["files"] or not set(ref["roles"]).issubset(components):
                 raise ValueError("record ID")

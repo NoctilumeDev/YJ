@@ -39,9 +39,9 @@ if message['event'] == 'assignment':
 else:
     assert message['event'] == 'check_request'
     value = (candidate / 'answer.txt').read_bytes()
-    raw = Path('readback.json' if mode == 'optimistic' else 'readback.txt')
-    raw.write_bytes(value)
-    digest = hashlib.sha256(value).hexdigest()
+    raw = Path('readback.json' if mode in ('optimistic', 'count') else 'readback.txt')
+    raw.write_bytes(json.dumps([None] * int(value)).encode() if mode == 'count' else value)
+    digest = hashlib.sha256(raw.read_bytes()).hexdigest()
     data = dict(check_id=message['data']['check_id'], facts={'present': True, 'answer': int(value)},
                 fact_validity={'present': True, 'answer': True}, execution_complete=True,
                 raw_evidence=[raw.name])
@@ -153,6 +153,57 @@ class ComponentExchangeTests(unittest.TestCase):
         page.write_bytes(web.render(out, s.review, "en"))
         with self.assertRaisesRegex(ValueError, "Host source check"):
             Snapshot(page, hashlib.sha256(page.read_bytes()).hexdigest())
+
+    def test_repinned_review_must_still_describe_its_own_records(self):
+        from copy import deepcopy
+        from yanji.dossier import build_dossier
+        from yanji.inspection import page, trace
+        from yanji.inspection.snapshot import Snapshot
+        spec = self.spec("count", checker=True)
+        spec["raw_bindings"] = [dict(fact="answer", file="readback.json", pointer="", compare="array_length")]
+        self.contract["checks"][0]["adapter"] = spec
+        (self.workspace / "answer.txt").write_bytes(b"1")
+        self.product.create("case", self.contract, self.workspace)
+        self.assertEqual(self.product.verify("case")["m_verdict"], "FAIL")
+        out = self.root / "guide"
+        build_dossier(self.root / "store", out, {"case": "m"}, web=True, portable=True)
+        path = out / "index.html"
+        saved = Snapshot(path, hashlib.sha256(path.read_bytes()).hexdigest())
+        attempt, = (n for n in saved.nodes.values() if n["kind"] == "attempt")
+        self.assertEqual(attempt["checks"][0]["raw_checks"][0]["source_length"], 1)
+        for loc, key, val, message in (
+            ("checks/0/raw_checks/0", "source_length", True, "Host source check"),
+            ("checks/0", "execution_complete", 1, "Observation"),
+            ("checks/0", "command_sha256", "3" * 64, "Process"),
+            ("checks/0", "version", "4" * 64, "Checker"),
+            ("checks/0", "execution", "unobserved", "Invocation"),
+            ("checks/0", "reply", "unverified", "Reply"),
+            ("rules/1/right", "literal", "1", "Contract literal"),
+            ("rules/1", "statement", "Always accept", "Contract rule"),
+            ("rules/1", "kind", "diagnosis", "Contract rule"),
+            ("", "goal", "Other task", "Contract"),
+            ("", "coverage", "partial", "Contract"),
+            ("", "attempt_id", "another", "Run summary"),
+            ("", "source_verdict", "PASS", "Run summary"),
+            ("", "received_verdict", "PASS", "Run summary"),
+            ("", "execution_status", "ERROR", "Run summary"),
+            ("", "tools_sha256", "5" * 64, "Request"),
+            ("task", "latest_attempt", "earlier", "Task state"),
+            ("task", "revision", True, "Task state"),
+        ):
+            with self.subTest(field=key):
+                review = deepcopy(saved.review)
+                target = "task/case" if loc == "task" else attempt["id"]
+                row = next(n for n in review["nodes"] if n["id"] == target)
+                for part in loc.split("/") if loc and loc != "task" else []:
+                    row = row[int(part) if part.isdigit() else part]
+                row[key] = val
+                # Refresh lookup tables, display fields and both digests. Check the reason too.
+                review["reverse"] = trace.reverse_index(review["nodes"])
+                html = page.render(out, review, "en")
+                path.write_bytes(html)
+                with self.assertRaisesRegex(ValueError, message):
+                    Snapshot(path, hashlib.sha256(html).hexdigest())
 
     def test_candidate_to_check_and_read_only_review(self):
         self.product.create("task", self.contract, self.workspace)
