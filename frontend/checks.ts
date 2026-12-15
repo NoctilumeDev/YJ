@@ -251,6 +251,44 @@ function matrix(raw: string|undefined, size: number, name: string) {
   return div("table-wrap",table,size>6?hint(t("仅显示前 6 行","First 6 rows only")):null);
 }
 
+function ledgerTable(n:ScopeNode,c:ToolCheck) {
+  const snapshots=c.ledger_snapshots;
+  if(!snapshots||c.adapter!=="builtin"||c.domain!=="ledger"||n.kind!=="attempt")return null;
+  const cases=[
+    ["normal",t("正常转账","Single transfer")],
+    ["concurrent",t("并发转账","Concurrent transfers")],
+    ["lost_ack",t("回执丢失重试","Retry after lost acknowledgement")],
+    ["rollback",t("失败回滚","Rollback")]
+  ];
+  const heading=el("tr","",...[t("场景","Scenario"),"payer","merchant"].map(label=>el("th","",label)));
+  const body=el("tbody");
+  for(const [scenario,label] of cases){
+    const name=snapshots[scenario];
+    const rec=name==="checks/"+c.check_id+"/"+scenario+"/snapshot.json"?findOwned(n,name):undefined;
+    const row=el("tr","",el("th","",rec?fileLink(n,rec,label):label));
+    row.dataset.scenario=scenario;
+    for(const account of ["payer","merchant"]){
+      const cell=el("td");
+      for(const phase of ["before","after"]){
+        if(phase==="after") cell.append(span("subtle","→"));
+        const ptr="/"+phase+"/accounts/"+account;
+        const value=rec&&previews[rec.file]?.fields?.[ptr];
+        if(rec&&value!==undefined){
+          const button=btn(label+" · "+ptr+" · "+value,"ledger-value",()=>preview(n,rec,ptr),value);
+          button.dataset.file=rec.name;
+          cell.append(button);
+        }else cell.append(span("muted",unknown()));
+      }
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  const table=el("table","data-table ledger",el("thead","",heading),body);
+  const title=t("转账快照 · 开始 → 结束","Transfer snapshots · Before → after");
+  table.setAttribute("aria-label",title);
+  return div("readback",div("raw-title",title),div("table-wrap",table));
+}
+
 function readbacks(n: ScopeNode,c: ToolCheck,files: HTMLDivElement) {
   const groups=div("raw-groups");
   for(const row of c.raw) {
@@ -411,13 +449,15 @@ function checkerMeta(n: ScopeNode,c: ToolCheck) {
   intro.dataset.check=c.check_id;
   if(n.checks.length>1) intro.append(el("h2","",c.check_id));
   const fields=comparedFields(n,c);
+  const ledger=ledgerTable(n,c);
+  if(ledger)intro.append(ledger);
   if(fields.childElementCount)intro.append(fields);
   if(n.kind==="attempt" && c.adapter==="command" && !c.raw_checks?.length && c.raw.length && fields.childElementCount)
     intro.append(hint(t("这轮没有指定自动核对的原件字段。可用下方原件复查回复。",
       "No original field was selected for automatic comparison. Check the reply against the records below.")));
   if(sources.childElementCount)intro.append(sources);
   if(files.childElementCount)intro.append(files);
-  if(c.raw.length===0&&n.kind==="attempt") intro.append(hint(t("未见单列的原始附件。","No separately listed attachments.")));
+  if(!ledger&&c.raw.length===0&&n.kind==="attempt") intro.append(hint(t("未见单列的原始附件。","No separately listed attachments.")));
   const by=div("byline",authorship(c.version_kind,c.version));
   if(c.version)by.append(action(t("全工程反查此版本","Trace version across project"),
     ()=>go(project,"checker",c.version),"git-branch","text-action"));
@@ -749,6 +789,8 @@ function componentContent(n: ScopeNode, tab: string) {
   if(tab==="provider"&&n.kind==="attempt"){
     for(const c of n.checks){
       const extras=div("chips primary-sources"),sources=readbacks(n,c,extras);
+      const ledger=ledgerTable(n,c);
+      if(ledger)panel.append(ledger);
       if(!sources.childElementCount&&!extras.childElementCount)continue;
       if(n.checks.length>1)panel.append(el("h3","",c.check_id));
       if(sources.childElementCount)panel.append(sources);

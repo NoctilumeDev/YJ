@@ -46,7 +46,7 @@ def _fields(review):
         local = {r["name"]: r["file"] for r in node["records"] if not r.get("origin")}
         # Link both saved endpoints of a difference. The transfer name alone may recur in another plan.
         reported = {r["name"]: r for r in node["records"] if r.get("origin") == "channels"}
-        for issue in node["findings"]:
+        for issue in node.get("findings", ()):
             if issue["code"] != "DIFFERENT" or issue.get("scope") != "channels" or not issue.get("original"):
                 continue
             for name in (issue["original"], issue["file"]):
@@ -56,7 +56,7 @@ def _fields(review):
                         pointers[record["file"]].add(record["pointer"] + change["field"])
         for ref in node["records"]:
             if (ref["name"] == "reconciliation.json" and not ref.get("origin") and ref.get("pointer")
-                    and node["kind"] == "delivery" and "actual_sha256" in node):
+                    and node.get("kind") == "delivery" and "actual_sha256" in node):
                 for key in ("readback", "destination", "actual_sha256", "receipt_sha256", "actual_receipt_sha256"):
                     pointers[ref["file"]].add(ref["pointer"] + "/" + key)
             for key in ("field", "pointer"):
@@ -67,6 +67,11 @@ def _fields(review):
         checks = {c["check_id"]: c for c in node["checks"]}
         report = local.get("acceptance/acceptance-report.json")
         for check in checks.values():
+            if check.get("adapter") == "builtin" and check.get("domain") == "ledger":
+                for name in check.get("ledger_snapshots", {}).values():
+                    if name in local:
+                        pointers[local[name]].update(
+                            f"/{phase}/accounts/{key}" for phase in ("before", "after") for key in ("payer", "merchant"))
             for row in check.get("raw_checks", ()):
                 if row["file"] in local and row["pointer"] is not None:
                     pointers[local[row["file"]]].add(row["pointer"])

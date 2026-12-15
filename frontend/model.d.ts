@@ -83,6 +83,8 @@ interface ToolIdentity {
 }
 interface ToolCheck extends ToolIdentity {
   adapter: string;
+  domain?: string | null;
+  ledger_snapshots?: Record<string,string|null>;
   version?: string;
   version_kind: string;
   frozen?: string;

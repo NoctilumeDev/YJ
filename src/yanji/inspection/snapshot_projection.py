@@ -6,7 +6,7 @@ from ..contract import is_operand
 from ..method import compiled_obligations
 from ..proof import _id
 from .bindings import (ERRORS, NO_VALUE, SOURCE, _evidence_rules, _reply_state, contract_at, field,
-                       launch, obj, rows, rule_source, selection_for, show, text, unique)
+                       launch, ledger_snapshots, obj, rows, rule_source, selection_for, show, text, unique)
 from .history import event_key, event_order
 
 
@@ -190,6 +190,10 @@ def _contract(node, saved):
     for check, spec in zip(node["checks"], contract["checks"]):
         cid = spec["id"]
         _expect(check, "Checker", check_id=cid, adapter=spec["adapter"]["kind"], domain=spec["adapter"].get("domain"))
+        if "ledger_snapshots" in check:
+            if not attempt or check["adapter"] != "builtin" or check["domain"] != "ledger":
+                raise ValueError("Ledger observer")
+            _expect(check, "Ledger snapshots", ledger_snapshots=ledger_snapshots(saved, cid))
         if "source_requirements" in check:
             _expect(check, "Original comparison", source_requirements=spec["adapter"].get("raw_bindings", []))
         if saved.available(selection):

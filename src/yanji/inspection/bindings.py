@@ -336,6 +336,15 @@ def source_rows(bindings, observation, cid, file_digest):
     return result
 
 
+def ledger_snapshots(files, check_id):
+    """Only the built-in ledger observer defines these scenario folders and fields."""
+    snapshots = {}
+    for case in ("normal", "concurrent", "lost_ack", "rollback"):
+        name = f"checks/{check_id}/{case}/snapshot.json"
+        snapshots[case] = name if files.sha(name) else None
+    return snapshots
+
+
 def _collect(files, check, selection, request, source, receipt, object_id):
     cid = check["id"]
     base = "checks/" + cid + "/"
@@ -445,6 +454,8 @@ def inspect_contract(node, files, task_files, *, changed=False):
             files, check, chosen, request, source, receipt, contract["id"])
         record["archive"], record["frozen"] = pack_status(chosen, check["id"], task_files, files)
         if attempt:
+            if record["adapter"] == "builtin" and record["domain"] == "ledger":
+                record["ledger_snapshots"] = ledger_snapshots(files, record["check_id"])
             record["evidence_rules"] = list(_evidence_rules(check["id"], results, request))
             if any(r["status"] is None for r in record["evidence_rules"]):
                 node["coverage"] = "partial"

@@ -757,6 +757,12 @@ dialog.catalogue{width:min(760px,calc(100vw - 26px));height:min(704px,calc(100dv
 .data-table th{font-size:12px;color:var(--dim);background:var(--surface)}
 .data-table td{border-top:1px solid var(--line)}
 .table-wrap .hint{padding:2px 9px}
+.ledger th,.ledger td{padding:5px 8px}
+.ledger tbody th{font:inherit;background:transparent;border-top:1px solid var(--line)}
+.ledger .mini-file{font:13px/1.35 var(--font);border:0;background:none;max-width:100%;padding:4px}
+.ledger .mini-file .truncate{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.ledger .ledger-value{font:inherit;padding:4px;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.ledger .ledger-value:hover{text-decoration:underline}
 .primary-sources{padding:10px 0;gap:4px 16px}
 .primary-sources:empty{display:none}
 .primary-sources .mini-file{font-size:13px;gap:8px;padding-inline:4px}

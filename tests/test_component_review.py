@@ -500,6 +500,21 @@ class ComponentReview(unittest.TestCase):
         self.assertEqual(checked["readback"], "MATCH")
         self.assertEqual(checked["actual_sha256"], second["candidate_sha256"])
         self.assertEqual(checked["actual_receipt_sha256"], sha256((destination / "receipt.json").read_bytes()).hexdigest())
+        for attempt, amounts in ((first, ("750", "250")), (second, ("875", "125"))):
+            run = saved.nodes[attempt["id"]]
+            snapshots = run["checks"][0]["ledger_snapshots"]
+            ref, = [r for r in run["records"] if r["name"] == snapshots["concurrent"]]
+            fields = saved.previews[ref["file"]]["fields"]
+            self.assertEqual(tuple(fields["/after/accounts/" + k] for k in ("payer", "merchant")), amounts)
+        other = deepcopy(saved.review)
+        first_row = next(n for n in other["nodes"] if n["id"] == first["id"])
+        labels = first_row["checks"][0]["ledger_snapshots"]
+        labels["concurrent"], labels["normal"] = labels["normal"], labels["concurrent"]
+        drifted = root / "repinned-ledger.html"
+        data = page.render_snapshot(other, saved.previews, "en")
+        drifted.write_bytes(data)
+        with self.assertRaisesRegex(ValueError, "Ledger snapshots"):
+            Snapshot(drifted, sha256(data).hexdigest())
         self.assertEqual(original, signature([root / "host", destination]))
         unlinked, missed = observe("unrelated", root / "other-export")
         self.assertEqual(missed["readback"], "NOT_REQUESTED")
