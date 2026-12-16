@@ -18,6 +18,7 @@ from veritrail.acceptance_reporting import create_acceptance_bundle_from_importe
 from veritrail.canonical import canonical_json_bytes, sha256_json
 from veritrail.evidence import import_evidence_document
 
+from .artifacts import staging_path
 from .contract import ContractError, contract_digest, is_operand, validate_contract
 from .method import compiled_obligations, report as method_report
 
@@ -181,7 +182,7 @@ def evaluate(contract: dict, request: dict, observations: dict, output: Path | R
         target = (output if isinstance(output, ReportTarget)
                   else ReportTarget(Path(output), _id("attempt-", request["attempt_id"])))
         decision = create_acceptance_bundle_from_imported(plan=plan, imported_evidence=imported,
-            output=target.directory, acceptance_id=target.acceptance_id, execution_status=execution_status)
+            output=staging_path(target.directory), acceptance_id=target.acceptance_id, execution_status=execution_status)
     rule_results = {row["id"]: row for row in decision["rule_results"]}
     ledger = []
     obligations = contract["obligations"] + compiled_obligations(contract, request)
