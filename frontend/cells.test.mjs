@@ -10,6 +10,47 @@ const files=readFileSync(new URL("../src/yanji/inspection/web/files.js",import.m
 const format=runInNewContext(files+"\nreadableJSON");
 const raw='[[10000000000000000,10000000000000001],[1.0,1.0000000000000001],[null,"null"],[true,"true"],[-0,0]]';
 
+function comparisonRows(check, paths, language) {
+  const element=(className,...children)=>({className,children:children.filter(x=>x!=null),dataset:{},
+    append(...items){this.children.push(...items.filter(x=>x!=null));}});
+  const render=runInNewContext(source+"\ncomparedFields",{
+    t:(zh,en)=>language==="zh"?zh:en,unknown:()=>"UNKNOWN",previews:{},
+    div:element,span:element,code:text=>element("code",text),icon:()=>element("icon"),
+    btn:(_title,cls,_click,...children)=>element(cls,...children),
+    tool:(_icon,label)=>element("tool",label),findOwned:()=>undefined,issues:()=>[],
+    count:(value,_zh,en)=>value+" "+en,focusRule:()=>{},
+  });
+  const rules=paths.map((path,i)=>({id:"rule-"+i,statement:path,pointer:"/rule_results/"+i,
+    left:{check_id:"retry",path,reported:"1",observed:"1",adopted:"1",binding:"linked",validity:true},
+    right:{literal:"1"}}));
+  return render({kind:"attempt",rules,records:[],handoffs:[]},check).children;
+}
+function gaps(row) {
+  return row.children.filter(x=>x.className==="warning source-gap").map(x=>x.children.join(""));
+}
+for(const language of ["zh","en"]) {
+  test("partial original comparisons stay field-specific in "+language,()=>{
+    const binding={fact:"notifications",file:"readback.json",pointer:"/notifications",compare:"array_length"};
+    const check={check_id:"retry",adapter:"command",reply:"linked",source_requirements:[binding],
+      raw_checks:[{...binding,status:"match",source_length:1}]};
+    const before=JSON.stringify(check);
+    const rows=comparisonRows(check,["/facts/orders","/facts/notifications"],language);
+    assert.deepEqual(gaps(rows[0]),[language==="zh"?"本字段未指定原件自动核对。":"No automatic original comparison for this field."]);
+    assert.deepEqual(gaps(rows[1]),[]);
+    assert.equal(JSON.stringify(check),before);
+  });
+  test("undeclared, missing-record and unknown requirements remain distinct in "+language,()=>{
+    const check={check_id:"retry",adapter:"command",reply:"linked"};
+    const states=[[],[{fact:"orders"}],undefined];
+    const expected=language==="zh"?["本字段未指定原件自动核对。","未见本字段的原件核对记录。","原件核对要求待核实。"]:
+      ["No automatic original comparison for this field.","No original-comparison record for this field.","Original-comparison requirements are unverified."];
+    states.forEach((source_requirements,i)=>{
+      const [row]=comparisonRows({...check,source_requirements},["/facts/orders"],language);
+      assert.deepEqual(gaps(row),[expected[i]]);
+    });
+  });
+}
+
 test("raw cells retain the distinctions the source text supports",()=>{
   const result=read(raw,5);
   if(!JSON.parse("1",(_k,_v,ctx)=>ctx?.source)) {

@@ -56,6 +56,13 @@ function sourceState(status:string,method:string) {
     unreadable:t("无法读取指定原件","Original unreadable")
   } as Dictionary)[status] || t("原件对应关系待核实","Original link unverified");
 }
+function sourceGap(c:ToolCheck,path:string) {
+  const fact=path.split("/")[2]?.replace(/~1/g,"/").replace(/~0/g,"~");
+  if(!c.source_requirements)return t("原件核对要求待核实。","Original-comparison requirements are unverified.");
+  return c.source_requirements.some(r=>r.fact===fact)?
+    t("未见本字段的原件核对记录。","No original-comparison record for this field."):
+    t("本字段未指定原件自动核对。","No automatic original comparison for this field.");
+}
 function fieldCount(value?:string|null) {
   if(!value || value[0]!=="[")return "";
   // Read only the length. Render the original token even for numbers JavaScript cannot represent.
@@ -379,6 +386,8 @@ function comparedFields(n: ScopeNode,c: ToolCheck) {
       div("reading",span("subtle",t("验迹采用","Used by M")+(raw?fieldCount(op.adopted):"")),adopted));
     if(!raw)row.append(div("field-actions",ref,tool("copy",t("复制本项引用","Copy rule reference"),
       ()=>copy(ruleCitation(n,rule,op,c)))));
+    if(!raw && n.kind==="attempt" && c.adapter==="command")
+      row.append(span("warning source-gap",sourceGap(c,path)));
     // A response file and a handoff record have different authors. Show
     // both endpoints when investigating findings, without inferring a verdict.
     const endpoints=endpointRecords(n,c.check_id);
@@ -452,9 +461,6 @@ function checkerMeta(n: ScopeNode,c: ToolCheck) {
   const ledger=ledgerTable(n,c);
   if(ledger)intro.append(ledger);
   if(fields.childElementCount)intro.append(fields);
-  if(n.kind==="attempt" && c.adapter==="command" && !c.raw_checks?.length && c.raw.length && fields.childElementCount)
-    intro.append(hint(t("这轮没有指定自动核对的原件字段。可用下方原件复查回复。",
-      "No original field was selected for automatic comparison. Check the reply against the records below.")));
   if(sources.childElementCount)intro.append(sources);
   if(files.childElementCount)intro.append(files);
   if(!ledger&&c.raw.length===0&&n.kind==="attempt") intro.append(hint(t("未见单列的原始附件。","No separately listed attachments.")));

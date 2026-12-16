@@ -60,6 +60,14 @@ function sourceState(status, method) {
         unreadable: t("无法读取指定原件", "Original unreadable")
     }[status] || t("原件对应关系待核实", "Original link unverified");
 }
+function sourceGap(c, path) {
+    const fact = path.split("/")[2]?.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (!c.source_requirements)
+        return t("原件核对要求待核实。", "Original-comparison requirements are unverified.");
+    return c.source_requirements.some(r => r.fact === fact) ?
+        t("未见本字段的原件核对记录。", "No original-comparison record for this field.") :
+        t("本字段未指定原件自动核对。", "No automatic original comparison for this field.");
+}
 function fieldCount(value) {
     if (!value || value[0] !== "[")
         return "";
@@ -405,6 +413,8 @@ function comparedFields(n, c) {
                 t("检查器回复文件", "Reply file") : t("观察值", "Observed")) + (raw ? fieldCount(left) : "")), sent), div("reading", span("subtle", t("验迹采用", "Used by M") + (raw ? fieldCount(op.adopted) : "")), adopted));
             if (!raw)
                 row.append(div("field-actions", ref, tool("copy", t("复制本项引用", "Copy rule reference"), () => copy(ruleCitation(n, rule, op, c)))));
+            if (!raw && n.kind === "attempt" && c.adapter === "command")
+                row.append(span("warning source-gap", sourceGap(c, path)));
             // A response file and a handoff record have different authors. Show
             // both endpoints when investigating findings, without inferring a verdict.
             const endpoints = endpointRecords(n, c.check_id);
@@ -477,8 +487,6 @@ function checkerMeta(n, c) {
         intro.append(ledger);
     if (fields.childElementCount)
         intro.append(fields);
-    if (n.kind === "attempt" && c.adapter === "command" && !c.raw_checks?.length && c.raw.length && fields.childElementCount)
-        intro.append(hint(t("这轮没有指定自动核对的原件字段。可用下方原件复查回复。", "No original field was selected for automatic comparison. Check the reply against the records below.")));
     if (sources.childElementCount)
         intro.append(sources);
     if (files.childElementCount)
