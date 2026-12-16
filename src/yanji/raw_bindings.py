@@ -63,6 +63,38 @@ def validate(bindings):
             raise ValueError("Use exact, multiset or array_length for a raw binding")
 
 
+def describe(path, bindings, results=None, *, prefix=""):
+    """Describe one operand. None means planning, an empty result list means no observation."""
+    parts = path.split("/", 3)
+    fact = parts[2].replace("~1", "/").replace("~0", "~")
+    view = dict(fact=fact, scope="parent_fact" if len(parts) == 4 else "fact", status="unverified")
+    if bindings is None:  # Older snapshots need not carry the declarations.
+        return view
+    specs = [item for item in bindings if item["fact"] == fact]
+    if not specs:
+        return dict(view, status="unbound")
+    if len(specs) != 1:
+        return view
+    spec, = specs
+    view.update(spec)
+    if results is None:
+        return dict(view, status="declared")
+    rows = [row for row in results if row["fact"] == fact]
+    if len(rows) != 1:
+        return view
+    row, = rows
+    if row["file"] != prefix + spec["file"] or row["compare"] != spec["compare"]:
+        return view
+    # Keep the contract pointer even if the host could not resolve a keyed row.
+    actual = row.get("pointer")
+    if actual is not None and "row_key" not in spec and actual != spec["pointer"]:
+        return view
+    view.update(status=row["status"], resolved_pointer=actual)
+    if "source_length" in row:
+        view["source_length"] = row["source_length"]
+    return view
+
+
 def _token(value):
     return json_values.dumps(value, compact=True, sort_keys=True, exact=True)
 
