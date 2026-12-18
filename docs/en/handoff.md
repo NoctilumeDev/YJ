@@ -6,7 +6,7 @@ Select a run, then a component at the top. To trace an affected version across t
 
 ## Three things to check first
 
-Download the offline example from [Releases](https://github.com/NoctilumeDev/test/releases). Extract the whole archive and open `en/index.html` inside the version folder. No installation is required. The two language folders contain separate runs. To share an exact reference, switch languages within the same page before copying it.
+Download the offline example from [Releases](https://github.com/NoctilumeDev/YJ/releases). Extract the whole archive and open `en/index.html` inside the version folder. No installation is required. The two language folders contain separate runs. To share an exact reference, switch languages within the same page before copying it.
 
 1. **stock, Run 1**. Open `readback.json #/orders` from the contract. Two rows share an order ID. The second column gives the submission attempt. The contract counts rows. The checker replied 1, and Yanji excluded that count. Find the PENDING verdict and the separate hold decision.
 2. **retry, Run 1**. Open Channels. The sending side recorded 2, the receiving side recorded 1. The checker reply file agrees with the receiving side. Reading that file alone would miss the change.

@@ -1,6 +1,6 @@
 # Yanji
 
-[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/test/#en9) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
+[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/YJ/#en9) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
 
 **An agent says the fix works. You can both open the same run and check what you asked for, what the program did, what the checker reported and which files reached the destination.**
 
@@ -12,7 +12,7 @@ Yanji keeps the records of each attempt in a dossier. Pick a task and run on the
 
 The same order was submitted twice. The checker reported one order. The contract counts rows, and the readback contains two. Yanji kept the reply, excluded the unsupported count and returned **PENDING**. The hold on delivery is a separate, simulated decision.
 
-**Open the example** by downloading `yanji-0.5.1-offline.zip` from [Releases](https://github.com/NoctilumeDev/test/releases). Extract the whole archive and open `yanji-0.5.1/en/index.html`. [Follow the three layers of checks to an actual export](docs/en/handoff.md).
+**Open the example** by downloading `yanji-0.5.1-offline.zip` from [Releases](https://github.com/NoctilumeDev/YJ/releases). Extract the whole archive and open `yanji-0.5.1/en/index.html`. [Follow the three layers of checks to an actual export](docs/en/handoff.md).
 
 **Run it yourself** from the repository root with Python 3.10 or later. Choose a new output directory.
 
@@ -33,9 +33,9 @@ Open `runs/orders/guide/index.html` and select **stock → Run 1 → Checker**. 
 
 ## Follow the evidence
 
-[Interactive walkthrough](https://noctilumedev.github.io/test/#en1) · [Full map](https://noctilumedev.github.io/test/#en9) · [Nine screenshots](#nine-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
+[Interactive walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Full map](https://noctilumedev.github.io/YJ/#en9) · [Nine screenshots](#nine-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
 
-[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/test/#en9)
+[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/YJ/#en9)
 
 [Full-size image](docs/architecture/yanji-en.png) · [Scalable diagram](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html). The 39 checks and the refund policy are examples.
 
@@ -135,38 +135,38 @@ For earlier work, see the [experiment archive](docs/en/examples/history.md), the
 
 Select a picture to see it full size, or open the corresponding step in the interactive diagram.
 
-### [1 · AI](https://noctilumedev.github.io/test/#en1)  What can an AI tell you on its own?
+### [1 · AI](https://noctilumedev.github.io/YJ/#en1)  What can an AI tell you on its own?
 
 [![AI · What can an AI tell you on its own?](docs/architecture/en/01.png)](docs/architecture/en/01.png)
 
-### [2 · Harness](https://noctilumedev.github.io/test/#en2)  Who allowed the tool call?
+### [2 · Harness](https://noctilumedev.github.io/YJ/#en2)  Who allowed the tool call?
 
 [![Harness · Who allowed the tool call?](docs/architecture/en/02.png)](docs/architecture/en/02.png)
 
-### [3 · Agent](https://noctilumedev.github.io/test/#en3)  How the AI and harness work together
+### [3 · Agent](https://noctilumedev.github.io/YJ/#en3)  How the AI and harness work together
 
 [![Agent · How the AI and harness work together](docs/architecture/en/03.png)](docs/architecture/en/03.png)
 
-### [4 · Cloud sandbox](https://noctilumedev.github.io/test/#en4)  What actually ran and what changed?
+### [4 · Cloud sandbox](https://noctilumedev.github.io/YJ/#en4)  What actually ran and what changed?
 
 [![Cloud sandbox · What actually ran and what changed?](docs/architecture/en/04.png)](docs/architecture/en/04.png)
 
-### [5 · Evidence and checks](https://noctilumedev.github.io/test/#en5)  Which checks passed and which never ran?
+### [5 · Evidence and checks](https://noctilumedev.github.io/YJ/#en5)  Which checks passed and which never ran?
 
 [![Evidence and checks · Which checks passed and which never ran?](docs/architecture/en/05.png)](docs/architecture/en/05.png)
 
-### [6 · Delivery](https://noctilumedev.github.io/test/#en6)  Did you get the version Yanji checked?
+### [6 · Delivery](https://noctilumedev.github.io/YJ/#en6)  Did you get the version Yanji checked?
 
 [![Delivery · Did you get the version Yanji checked?](docs/architecture/en/06.png)](docs/architecture/en/06.png)
 
-### [7 · Reconciliation](https://noctilumedev.github.io/test/#en7)  What if the two verdicts disagree?
+### [7 · Reconciliation](https://noctilumedev.github.io/YJ/#en7)  What if the two verdicts disagree?
 
 [![Reconciliation · What if the two verdicts disagree?](docs/architecture/en/07.png)](docs/architecture/en/07.png)
 
-### [8 · Two-way language](https://noctilumedev.github.io/test/#en8)  Review the rules and understand the results
+### [8 · Two-way language](https://noctilumedev.github.io/YJ/#en8)  Review the rules and understand the results
 
 [![Two-way language · Review the rules and understand the results](docs/architecture/en/08.png)](docs/architecture/en/08.png)
 
-### [9 · Full map](https://noctilumedev.github.io/test/#en9)  Inspect the evidence, read the reports and hear the agent’s account
+### [9 · Full map](https://noctilumedev.github.io/YJ/#en9)  Inspect the evidence, read the reports and hear the agent’s account
 
 [![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/09.png)](docs/architecture/en/09.png)
