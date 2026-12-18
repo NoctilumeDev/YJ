@@ -1,0 +1,301 @@
+[
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/plain-language/test/docs/SEMANTICS_REVIEW.md",
+    "destination": "plain-language/docs/SEMANTICS_REVIEW.md",
+    "base_commit": "b24fcd85148013e5b6502a550f92b5698a064567",
+    "branch": "refs/heads/feat/plain-language-20261210",
+    "status": "??",
+    "sha256": "5c0f50afb98de404ad2f3e90995d8e534bc0eed3ba19412a92e0170cc40cbc00",
+    "bytes": 23546
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/plain-language/test/docs/SEMANTICS_REVIEW_v2.0.md",
+    "destination": "plain-language/docs/SEMANTICS_REVIEW_v2.0.md",
+    "base_commit": "b24fcd85148013e5b6502a550f92b5698a064567",
+    "branch": "refs/heads/feat/plain-language-20261210",
+    "status": "??",
+    "sha256": "c8f557284b48331f33cac54d5cef2d262c5694e62f67ace978e48c75114a68ee",
+    "bytes": 28757
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-dossier-1215/test/design-qa.md",
+    "destination": "yanji-dossier-1215/design-qa.md",
+    "base_commit": "e310d458d051b648244ae4ace0aa117f86caa412",
+    "branch": "refs/heads/codex/dossier-review-points-1215",
+    "status": "??",
+    "sha256": "2c01db5c3ba133e69e064cf9c55f7cc1b87161808e0cc511e95558346992c903",
+    "bytes": 9729
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/visualizations/2026/12/04/01a23ff2-30be-7160-8be1-b7b4c23724c5/yanji-review-plan/01-directory.jpg",
+    "destination": "frontend-plan/01-directory.jpg",
+    "base_commit": "3f70f3384a7d79a33a36aafe8bad24173fe34916",
+    "status": "outside-git",
+    "sha256": "e3207c476ff94e75511635577e1effa709d09d882e04cf2f659c2993dfffec4a",
+    "bytes": 52229
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/visualizations/2026/12/04/01a23ff2-30be-7160-8be1-b7b4c23724c5/yanji-review-plan/02-run.jpg",
+    "destination": "frontend-plan/02-run.jpg",
+    "base_commit": "3f70f3384a7d79a33a36aafe8bad24173fe34916",
+    "status": "outside-git",
+    "sha256": "ab5efe306e3ecc622205e4e4ca1e21a3db31596b912c0d3b302bee34191b5df0",
+    "bytes": 57616
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/visualizations/2026/12/04/01a23ff2-30be-7160-8be1-b7b4c23724c5/yanji-review-plan/03-checker.jpg",
+    "destination": "frontend-plan/03-checker.jpg",
+    "base_commit": "3f70f3384a7d79a33a36aafe8bad24173fe34916",
+    "status": "outside-git",
+    "sha256": "730288e2f5eed3c3dceea8c304c6ec1676a562b39632ec468bb33bdd85a8a7ad",
+    "bytes": 66013
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/visualizations/2026/12/04/01a23ff2-30be-7160-8be1-b7b4c23724c5/yanji-review-plan/04-original.jpg",
+    "destination": "frontend-plan/04-original.jpg",
+    "base_commit": "3f70f3384a7d79a33a36aafe8bad24173fe34916",
+    "status": "outside-git",
+    "sha256": "aac81bd3ff7cea8512f9ff1e7e0a3e468ac341247608052a00f41c7c8994053a",
+    "bytes": 56313
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/visualizations/2026/12/04/01a23ff2-30be-7160-8be1-b7b4c23724c5/yanji-review-plan/方案.md",
+    "destination": "frontend-plan/方案.md",
+    "base_commit": "3f70f3384a7d79a33a36aafe8bad24173fe34916",
+    "status": "outside-git",
+    "sha256": "61afaa04ab9728fb29947d07b66c8410794768ebd5bec880bd12e1288c14b8d2",
+    "bytes": 8002
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/anomaly_review.py",
+    "destination": "backend-review-9135d36/anomaly_review.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "74fdc994b7254422c6da546b84139f15e900f8d14db2af4b2e72d9007b514dd1",
+    "bytes": 3861
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/audit_manifest.py",
+    "destination": "backend-review-9135d36/audit_manifest.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "a06bba77da963b8f21653c681e00a32940ae93cef07925c9c2ab3e893a30a6fb",
+    "bytes": 3902
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/authorization_three.py",
+    "destination": "backend-review-9135d36/authorization_three.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "f77ceb9de0a184f9356e97ca0243129ae15aa7e340f650ef3a353cb412b46308",
+    "bytes": 5824
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/backend-handoff.md",
+    "destination": "backend-review-9135d36/backend-handoff.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "9569b0c7ed189b4e1fbf77eaf96b02b1b4e01f809aba84defa056e8a1ef3d4c3",
+    "bytes": 3969
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/bundle_review.py",
+    "destination": "backend-review-9135d36/bundle_review.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "a15dabc694f5e1cbf78d75cf28d72d3f6f32d1b4eb0e2dc781b6731991c9b86e",
+    "bytes": 2748
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/execution_record_pair.py",
+    "destination": "backend-review-9135d36/execution_record_pair.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "ca85d6a34957cf37c3fb953bc1f495ce65d98192b355f808b5cfa5b8d60349e4",
+    "bytes": 4197
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/frontend-readback.md",
+    "destination": "backend-review-9135d36/frontend-readback.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "4dce5f3da0853a46611edf404e4e112ee4f4a3fb0efe619fd8619193ccf63a4b",
+    "bytes": 1271
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/installed_paths.py",
+    "destination": "backend-review-9135d36/installed_paths.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "beda5197b230b17515b97aa77b950db7a229dc55dfd623c8e9ea2b72e721aa5e",
+    "bytes": 1082
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/installed_paths2.py",
+    "destination": "backend-review-9135d36/installed_paths2.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "b0e5933cb241b2b48649c1839276fe7ae2b387449428ccb1fbc6baf9080c032d",
+    "bytes": 1097
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/installed_paths3.py",
+    "destination": "backend-review-9135d36/installed_paths3.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "834d5419f945570f477fd0ed7acbace5b8be33752903970afe40ca2edbb93f48",
+    "bytes": 1097
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/linux-final.sh",
+    "destination": "backend-review-9135d36/linux-final.sh",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "8057b635e4930c0cadd10401f14494ec71e2172a6abd19abb57927e4d35086e0",
+    "bytes": 305
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/linux-product-final.sh",
+    "destination": "backend-review-9135d36/linux-product-final.sh",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "d6be6f06d7645267ba5cf95f3bc382598ed35b5330afa1b99df5d68bbb988ef2",
+    "bytes": 1038
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/linux-suite-final.sh",
+    "destination": "backend-review-9135d36/linux-suite-final.sh",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "bd1dd539ad10754110f4c2102cdf5c16f3de92205a88ee43223c0afae833ef78",
+    "bytes": 234
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/package.py",
+    "destination": "backend-review-9135d36/package.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "043af797e8c657c6bfd159eeec809aa2603a933afd64529b84ecdc5a4cc3791c",
+    "bytes": 386
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/package_readback.py",
+    "destination": "backend-review-9135d36/package_readback.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "4471435d4bef56ba0f81379947ff24b7adf1df9335040856d2cd248d76e3e308",
+    "bytes": 1422
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/preview_fields.py",
+    "destination": "backend-review-9135d36/preview_fields.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "fbe57eb1e94379eae167419aed61f0771fd94ca4838d0c08328a7eb4a7880aa3",
+    "bytes": 897
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/probe.py",
+    "destination": "backend-review-9135d36/probe.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "82d03dfae5f2bb58ef4074a79923d3eed1ac03f00b70205ae53f5197487c8932",
+    "bytes": 3510
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/probe_paths.py",
+    "destination": "backend-review-9135d36/probe_paths.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "9427897851e82722378f9e13d453fd070c6bba2dc8ae12282bebe240cc17f40f",
+    "bytes": 665
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/signals.py",
+    "destination": "backend-review-9135d36/signals.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "f8e375b706a38d745632ed96db4244e6cd852c7f655588bbb0730acc807f8840",
+    "bytes": 4149
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/signals_chain.py",
+    "destination": "backend-review-9135d36/signals_chain.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "9205feb95ce5dc5479bcc86e28647d380d0bcc952b195e4669900ee5b845cb4b",
+    "bytes": 4518
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/typed_saved_readback.py",
+    "destination": "backend-review-9135d36/typed_saved_readback.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "19c8f575023ed01f332c70161680231b3221eaca5f0052c46528f6c29f295b68",
+    "bytes": 1687
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/verify_linux_source.sh",
+    "destination": "backend-review-9135d36/verify_linux_source.sh",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "8084f079c0506e4f7d277650f4532c9bc15f394c6d186e6cc41d0ec76a5f5e9f",
+    "bytes": 303
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/walk.py",
+    "destination": "backend-review-9135d36/walk.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "81d7d8bda6e2880c4b183ab23380434a875d9f2e276451417378667b160eed4e",
+    "bytes": 8912
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/whole.py",
+    "destination": "backend-review-9135d36/whole.py",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "26de5911ff1ca22ca068d9ed942de582fe167565ab08545e16de24956866cf49",
+    "bytes": 3086
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/交付索引.md",
+    "destination": "backend-review-9135d36/交付索引.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "46363992ba149d945767d2df692c7de4b494c4a1c685334aee6c1d3f4930eb22",
+    "bytes": 1449
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/后端交付.md",
+    "destination": "backend-review-9135d36/后端交付.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "f02692cd9aa29caaee9180967573164bd64d281077dd11e8afd9a1b1614b325a",
+    "bytes": 5120
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/独立交付复核.md",
+    "destination": "backend-review-9135d36/独立交付复核.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "3ee7ae3467b0338e2f9d0e983c08cad4236cdbfac88bcaacc02f68412621372a",
+    "bytes": 5358
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/组件覆盖核对.md",
+    "destination": "backend-review-9135d36/组件覆盖核对.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "147f8135438e326e9db1445b06eae75909b813d340c766297370927d7ed00f0c",
+    "bytes": 30133
+  },
+  {
+    "path": "C:/Users/lenovo/.codex/worktrees/yanji-3l/receipts/验收进度.md",
+    "destination": "backend-review-9135d36/验收进度.md",
+    "base_commit": "9135d361fc90cff092aecb8ab44e8e3acdf2bd73",
+    "status": "outside-git",
+    "sha256": "5652fb58a9b99ba3c40c3831462839638490d0c750136604167291bffb572a08",
+    "bytes": 5123
+  }
+]
