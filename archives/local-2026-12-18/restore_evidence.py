@@ -3,7 +3,7 @@
 Usage: python restore_evidence.py RELEASE_DIRECTORY [--output NEW_DIRECTORY]
 No third-party dependencies. Refuses path traversal or overwriting different files.
 """
-import argparse, hashlib, json, os, pathlib, zipfile
+import argparse, gzip, hashlib, json, os, pathlib, zipfile
 
 def native(path):
     absolute = os.path.abspath(str(path))
@@ -16,7 +16,11 @@ def safe_member(value):
     return path
 
 def verify(directory, output=None, manifest_name='evidence-manifest.json'):
-    manifest = json.loads((directory / manifest_name).read_text(encoding='utf-8'))
+    path = directory / manifest_name
+    if not path.exists() and path.with_name(path.name + '.gz').exists():
+        path = path.with_name(path.name + '.gz')
+    raw = gzip.decompress(path.read_bytes()) if path.suffix == '.gz' else path.read_bytes()
+    manifest = json.loads(raw)
     archives, checked = {}, {}
     try:
         for row in manifest['files']:
