@@ -12,9 +12,11 @@ import threading
 import time
 import uuid
 
+from veritrail.atomic_publish import (WINDOWS_RENAME_ATTEMPTS, WINDOWS_RENAME_RETRY_SECONDS,
+                                     WINDOWS_RETRYABLE_RENAME_ERRORS)
 from veritrail.canonical import canonical_json_bytes, sha256_json
 from yanji import json_values
-from yanji.artifacts import checked_path, paths_overlap, tree_identity
+from yanji.artifacts import checked_path, paths_overlap, staging_path, tree_identity
 
 
 class StoreError(ValueError):
@@ -34,7 +36,7 @@ def read_json(path: Path):
 def write_json(path: Path, value, *, replace: bool = False) -> None:
     path = checked_path(path, exists=False)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.parent / (".pending-" + uuid.uuid4().hex)
+    temporary = staging_path(path.parent / (".pending-" + uuid.uuid4().hex))
     raw = canonical_json_bytes(value) + b"\n"
     try:
         with temporary.open("xb") as stream:
@@ -42,8 +44,18 @@ def write_json(path: Path, value, *, replace: bool = False) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         if replace:
-            checked_path(path, exists=False)
-            os.replace(temporary, path)
+            # A Windows reader may briefly hold the old projection open. Retry
+            # only the atomic swap, never the state commit or the whole attempt.
+            for attempt in range(WINDOWS_RENAME_ATTEMPTS):
+                checked_path(path, exists=False)
+                try:
+                    os.replace(temporary, path)
+                    break
+                except OSError as exc:
+                    if (os.name != "nt" or attempt + 1 == WINDOWS_RENAME_ATTEMPTS
+                            or getattr(exc, "winerror", None) not in WINDOWS_RETRYABLE_RENAME_ERRORS):
+                        raise
+                    time.sleep(WINDOWS_RENAME_RETRY_SECONDS)
         else:
             # Unlike POSIX rename, creating this hard link fails if the target
             # already exists. Remove only our temporary file name.

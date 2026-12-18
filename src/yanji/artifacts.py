@@ -15,27 +15,49 @@ class ArtifactError(ValueError):
     pass
 
 
+def staging_path(path: Path) -> Path:
+    """Allow temporary children beyond MAX_PATH without changing stored coordinates."""
+    if os.name != "nt":
+        return path
+    absolute = os.path.abspath(path)
+    if absolute.startswith(("\\\\?\\", "\\\\.\\")):
+        return Path(absolute)
+    if absolute.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + absolute[2:])
+    return Path("\\\\?\\" + absolute)
+
+
 def checked_path(path: Path, *, exists: bool = True) -> Path:
     """Reject links in the path, then resolve aliases to the same location."""
     absolute = Path(os.path.abspath(os.fspath(path)))
     for part in reversed((absolute, *absolute.parents)):
         try:
-            item = part.lstat()
+            item = staging_path(part).lstat()
         except FileNotFoundError:
             continue
         if stat.S_ISLNK(item.st_mode) or getattr(item, "st_file_attributes", 0) & 0x400:
             raise ArtifactError(f"Symlink/reparse paths are not accepted: {part}")
-    if exists and not absolute.exists():
+    native = staging_path(absolute)
+    if exists and not native.exists():
         raise ArtifactError(f"Path does not exist: {absolute}")
     # Check the supplied spelling before resolve can hide a symlink or reparse
     # point. Windows also gives a directory a short 8.3 alias; resolve then
     # unifies aliases/case, including existing parents of a future destination.
-    return absolute.resolve(strict=exists)
+    resolved = native.resolve(strict=exists)
+    if os.name == "nt":
+        name = str(resolved)
+        if name.startswith("\\\\?\\UNC\\"):
+            name = "\\\\" + name[8:]
+        elif name.startswith("\\\\?\\"):
+            name = name[4:]
+        return Path(name) if len(name) < 248 else resolved
+    return resolved
 
 
 def paths_overlap(first: Path, second: Path) -> bool:
     first, second = checked_path(first, exists=False), checked_path(second, exists=False)
     try:
+        first, second = staging_path(first), staging_path(second)
         common = os.path.normcase(os.path.commonpath((str(first), str(second))))
     except ValueError:
         return False
@@ -84,12 +106,13 @@ def _scan(source: Path) -> tuple[dict, list[str], dict[str, int]]:
         raise ArtifactError(f"Candidate must be a directory: {root}")
     _name(root.name)
     files, modes, directories, names = {}, {}, [], set()
+    native = staging_path(root)
 
     def visit(directory: Path) -> None:
         for child in sorted(directory.iterdir(), key=lambda entry: entry.name):
             _name(child.name)
             checked_path(child)
-            relative = child.relative_to(root).as_posix()
+            relative = child.relative_to(native).as_posix()
             collision_key = unicodedata.normalize("NFC", relative).casefold()
             if collision_key in names:
                 raise ArtifactError(f"Case/normalization-colliding candidate path: {relative}")
@@ -103,7 +126,7 @@ def _scan(source: Path) -> tuple[dict, list[str], dict[str, int]]:
             else:
                 raise ArtifactError(f"Special files are not accepted: {child}")
 
-    visit(root)
+    visit(native)
     files, modes, directories = dict(sorted(files.items())), dict(sorted(modes.items())), sorted(directories)
     identity = sha256_json({"schema_version": 1, "files": files, "directories": directories, "modes": modes})
     return {"sha256": identity, "files": files, "root": str(root)}, directories, modes
@@ -132,7 +155,7 @@ def snapshot_tree(source: Path, destination: Path) -> dict:
     before, directories, modes = _scan(source)
     destination.parent.mkdir(parents=True, exist_ok=True)
     checked_path(destination.parent)
-    staging = destination.parent / (".snapshot-incomplete-" + uuid.uuid4().hex)
+    staging = staging_path(destination.parent / (".snapshot-incomplete-" + uuid.uuid4().hex))
     staging.mkdir()
     for directory in directories:
         (staging / directory).mkdir(parents=True, exist_ok=True)
