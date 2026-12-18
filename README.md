@@ -1,6 +1,6 @@
 # 验迹
 
-[English](README.en.md) · [打开卷宗](docs/zh-CN/review.md) · [接入 Codex](docs/zh-CN/codex.md) · [架构图](https://noctilumedev.github.io/test/#zh9) · [使用手册](docs/zh-CN/product.md) · [贡献与接手](CONTRIBUTING.zh-CN.md)
+[English](README.en.md) · [打开卷宗](docs/zh-CN/review.md) · [接入 Codex](docs/zh-CN/codex.md) · [架构图](https://noctilumedev.github.io/YJ/#zh9) · [使用手册](docs/zh-CN/product.md) · [贡献与接手](CONTRIBUTING.zh-CN.md)
 
 **Agent 说修好了。你和它可以打开同一轮记录，看当时的要求、程序实际做了什么、检查器怎么回答，最后交付了哪些文件。**
 
@@ -12,7 +12,7 @@
 
 同一订单提交了两次。检查器只回复 1。合同要求按行计数，原件里却有两行。验迹保留了这条回复，撤下了无法核实的数字，判为 **PENDING**。图中的「暂缓交付」是另行记录的模拟决定。
 
-**直接查看**。从[发布页](https://github.com/NoctilumeDev/test/releases)下载 `yanji-0.5.1-offline.zip`，完整解压后打开 `yanji-0.5.1/zh-CN/index.html`。[沿三层检查走到实际导出](docs/zh-CN/handoff.md)。
+**直接查看**。从[发布页](https://github.com/NoctilumeDev/YJ/releases)下载 `yanji-0.5.1-offline.zip`，完整解压后打开 `yanji-0.5.1/zh-CN/index.html`。[沿三层检查走到实际导出](docs/zh-CN/handoff.md)。
 
 **自己运行**。在仓库根目录用 Python 3.10 或更高版本运行。输出目录须为新目录。
 
@@ -33,9 +33,9 @@ python -I scripts/try_dossier.py --output runs/orders --lang zh --bind-rows --po
 
 ## 看懂整条信息链
 
-[打开交互版](https://noctilumedev.github.io/test/#zh1) · [直接看总图](https://noctilumedev.github.io/test/#zh9) · [九张分步图](#九张分步图) · [错题本与 82 道练习](casebook/README.md)
+[打开交互版](https://noctilumedev.github.io/YJ/#zh1) · [直接看总图](https://noctilumedev.github.io/YJ/#zh9) · [九张分步图](#九张分步图) · [错题本与 82 道练习](casebook/README.md)
 
-[![人可以直接听 Agent 汇报、看验收和对账报告，也能绕过它们查原件。](docs/architecture/yanji-zh-CN.png)](https://noctilumedev.github.io/test/#zh9)
+[![人可以直接听 Agent 汇报、看验收和对账报告，也能绕过它们查原件。](docs/architecture/yanji-zh-CN.png)](https://noctilumedev.github.io/YJ/#zh9)
 
 [高清原图](docs/architecture/yanji-zh-CN.png) · [可放大的矢量图](docs/architecture/yanji-zh-CN.svg) · [离线网页](docs/architecture/yanji-architecture.html)。图里的 39 项检查和退款规则是例子。
 
@@ -135,38 +135,38 @@ Linux 上安装 GCC 后，使用 `.venv/bin/python`。运行 `.venv/bin/python -
 
 点图片看高清原图，点每页标题进入对应的交互页面。
 
-### [1 · AI](https://noctilumedev.github.io/test/#zh1)  AI 说做完了，怎么核实？
+### [1 · AI](https://noctilumedev.github.io/YJ/#zh1)  AI 说做完了，怎么核实？
 
 [![AI · AI 说做完了，怎么核实？](docs/architecture/zh-CN/01.png)](docs/architecture/zh-CN/01.png)
 
-### [2 · Harness](https://noctilumedev.github.io/test/#zh2)  谁允许 AI 调工具？
+### [2 · Harness](https://noctilumedev.github.io/YJ/#zh2)  谁允许 AI 调工具？
 
 [![Harness · 谁允许 AI 调工具？](docs/architecture/zh-CN/02.png)](docs/architecture/zh-CN/02.png)
 
-### [3 · Agent](https://noctilumedev.github.io/test/#zh3)  AI 和 Harness 怎么配合？
+### [3 · Agent](https://noctilumedev.github.io/YJ/#zh3)  AI 和 Harness 怎么配合？
 
 [![Agent · AI 和 Harness 怎么配合？](docs/architecture/zh-CN/03.png)](docs/architecture/zh-CN/03.png)
 
-### [4 · 云端沙箱](https://noctilumedev.github.io/test/#zh4)  实际运行了什么，改了什么？
+### [4 · 云端沙箱](https://noctilumedev.github.io/YJ/#zh4)  实际运行了什么，改了什么？
 
 [![云端沙箱 · 实际运行了什么，改了什么？](docs/architecture/zh-CN/04.png)](docs/architecture/zh-CN/04.png)
 
-### [5 · 证据与验收](https://noctilumedev.github.io/test/#zh5)  哪些检查通过了，哪些还没做？
+### [5 · 证据与验收](https://noctilumedev.github.io/YJ/#zh5)  哪些检查通过了，哪些还没做？
 
 [![证据与验收 · 哪些检查通过了，哪些还没做？](docs/architecture/zh-CN/05.png)](docs/architecture/zh-CN/05.png)
 
-### [6 · 实际交付](https://noctilumedev.github.io/test/#zh6)  交付的是验过的版本吗？
+### [6 · 实际交付](https://noctilumedev.github.io/YJ/#zh6)  交付的是验过的版本吗？
 
 [![实际交付 · 交付的是验过的版本吗？](docs/architecture/zh-CN/06.png)](docs/architecture/zh-CN/06.png)
 
-### [7 · 全局对账](https://noctilumedev.github.io/test/#zh7)  两边的验收结果对不上怎么办？
+### [7 · 全局对账](https://noctilumedev.github.io/YJ/#zh7)  两边的验收结果对不上怎么办？
 
 [![全局对账 · 两边的验收结果对不上怎么办？](docs/architecture/zh-CN/07.png)](docs/architecture/zh-CN/07.png)
 
-### [8 · 双向语言](https://noctilumedev.github.io/test/#zh8)  怎样说清要求、看懂结果？
+### [8 · 双向语言](https://noctilumedev.github.io/YJ/#zh8)  怎样说清要求、看懂结果？
 
 [![双向语言 · 怎样说清要求、看懂结果？](docs/architecture/zh-CN/08.png)](docs/architecture/zh-CN/08.png)
 
-### [9 · 总图](https://noctilumedev.github.io/test/#zh9)  看报告、听解释、查原件
+### [9 · 总图](https://noctilumedev.github.io/YJ/#zh9)  看报告、听解释、查原件
 
 [![总图 · 看报告、听解释、查原件](docs/architecture/zh-CN/09.png)](docs/architecture/zh-CN/09.png)
