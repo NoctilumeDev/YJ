@@ -15,8 +15,8 @@ def safe_member(value):
         raise ValueError('Unsafe archive member: ' + value)
     return path
 
-def verify(directory, output=None):
-    manifest = json.loads((directory / 'evidence-manifest.json').read_text(encoding='utf-8'))
+def verify(directory, output=None, manifest_name='evidence-manifest.json'):
+    manifest = json.loads((directory / manifest_name).read_text(encoding='utf-8'))
     archives, checked = {}, {}
     try:
         for row in manifest['files']:
@@ -56,5 +56,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=pathlib.Path)
     parser.add_argument('--output', type=pathlib.Path)
+    parser.add_argument('--manifest', default='evidence-manifest.json')
     args = parser.parse_args()
-    print(json.dumps(verify(args.directory, args.output)))
+    print(json.dumps(verify(args.directory, args.output, args.manifest)))

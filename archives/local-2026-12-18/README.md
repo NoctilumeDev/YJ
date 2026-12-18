@@ -9,3 +9,7 @@
 这是材料保存分支，不是新的产品验收或正式版本。构建缓存、可重建虚拟环境和私人配置不纳入公开证据包；被排除的材料不会据此删除。
 
 后端候选提交 `9135d361fc90cff092aecb8ab44e8e3acdf2bd73` 已在 PR #10，前端候选提交 `3f70f3384a7d79a33a36aafe8bad24173fe34916` 已在 PR #11。两者仍为候选，不在此归档中合并。
+
+补充保存仓库外独立实验的脚本和文档，原位置见 [supplement-source-manifest.json](supplement-source-manifest.json)。Release 补充附件有独立清单与摘要。相同内容可能共用一个 ZIP 成员；`original_member` 保留各副本原来的相对位置。
+
+下载全部附件后，可运行 `python restore_evidence.py 下载目录` 核验主清单；加 `--manifest supplement-evidence-manifest.json` 核验补充清单。加 `--output 新目录` 可恢复相对目录树。源码中的本机路径是历史坐标，复现实验时需按当前环境调整。
