@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2220" height="1400" viewBox="0 0 2220 1400" lang="zh-CN" font-family="'Segoe UI','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc"><title id="title">验迹总体架构</title><desc id="desc">从内向外看，AI 与 Harness 组成 Agent。工具在云端沙箱运行。验迹按合同接收证据，验收结果与对账差异各自直达用户。人可听 Agent 解释、核对原始记录，再决定是否接受或要求修正。</desc><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="2708" height="1500" viewBox="0 0 2708 1500" lang="zh-CN" font-family="'Segoe UI','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc"><title id="title">验迹总体架构</title><desc id="desc">从 AI、Harness 和 Agent 读到验收、交付和对账。云沙箱和工具调用仍需厂商独立留证。每次交接都可设信道，核对发出和收到的内容。人可向右查阅卷宗，按工程、模块、任务和轮次定位原件。人可以直接听 Agent 汇报、看两份基础报告或查原件，无需卷宗或编译器。对账只读，怎么处理由人决定。</desc><defs>
+<marker id="handoff-arrow" markerWidth="18" markerHeight="18" viewBox="0 0 18 18" refX="17.5" refY="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L18 9L0 17L3.5 9Z" fill="#942738"/></marker>
+<marker id="dossier-arrow" markerWidth="18" markerHeight="18" viewBox="0 0 18 18" refX="17.5" refY="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L18 9L0 17L3.5 9Z" fill="#135C46"/></marker>
 <marker id="arr102E3A" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#102E3A"/></marker>
 <marker id="arr1264A1" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#1264A1"/></marker>
 <marker id="arr007865" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#007865"/></marker>
@@ -8,13 +10,13 @@
 <marker id="arr994909" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#994909"/></marker>
 <marker id="arr274752" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#274752"/></marker>
 <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#123E48"/><stop offset="1" stop-color="#0C2736"/></linearGradient><linearGradient id="sky" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="#E8F4FF"/><stop offset="1" stop-color="#D7EAFB"/></linearGradient></defs>
-<rect x="0" y="0" width="2220" height="1400" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.5" />
+<rect x="0" y="0" width="2708" height="1500" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.5" />
 <g id="heading" data-stage="0" class="layer ">
 <circle cx="65" cy="64" r="26" fill="#0C303C" stroke="none" stroke-width="2"/>
 <circle cx="65" cy="64" r="17" fill="none" stroke="#75DBC2" stroke-width="2.6"/>
 <circle cx="65" cy="64" r="7" fill="#fff" stroke="none" stroke-width="2"/>
 <text x="108" y="80" text-anchor="start" font-size="45" font-weight="750" fill="#102E3A" letter-spacing="-0.6">验迹总体架构</text>
-<text x="2176" y="73" text-anchor="end" font-size="19" font-weight="650" fill="#466474" letter-spacing="1.2">系 统 地 图    /    验 迹</text>
+<text x="2664" y="73" text-anchor="end" font-size="19" font-weight="650" fill="#466474" letter-spacing="1.2">10    /    设 计 总 图</text>
 </g>
 <g id="human" data-stage="1" class="layer ">
 <rect x="1845" y="107" width="335" height="1132" rx="31" fill="url(#deep)" stroke="none" stroke-width="1.5" />
@@ -28,7 +30,7 @@
 <path d="M1876 810 H2148" fill="none" stroke="#466876" stroke-width="1.5"  />
 <path d="M1876 1002 H2148" fill="none" stroke="#466876" stroke-width="1.5"  />
 </g>
-<g id="draft-for-review" data-stage="8" class="layer ">
+<g id="draft-for-review" data-stage="9" class="layer ">
 <rect x="38" y="107" width="1452" height="117" rx="20" fill="#F1F3FE" stroke="#7583BC" stroke-width="2" stroke-dasharray="8 6"/>
 <text x="75" y="156" text-anchor="start" font-size="28" font-weight="735" fill="#505C9D" letter-spacing="0">向下语言编译</text>
 <text x="75" y="196" text-anchor="start" font-size="19" font-weight="600" fill="#505C9D" letter-spacing="0">自动起草未实现</text>
@@ -53,7 +55,7 @@
 <g id="sandbox" data-stage="4" class="layer ">
 <circle cx="358" cy="541" r="279" fill="url(#sky)" stroke="#65A5DA" stroke-width="2.5"/>
 <text x="358" y="318" text-anchor="middle" font-size="32" font-weight="730" fill="#1264A1" letter-spacing="0">云端沙箱</text>
-<text x="358" y="351" text-anchor="middle" font-size="20" font-weight="500" fill="#1264A1" letter-spacing="0">云平台提供隔离与执行记录</text>
+<text x="358" y="351" text-anchor="middle" font-size="20" font-weight="500" fill="#1264A1" letter-spacing="0">隔离和记录仍需云平台提供</text>
 </g>
 <g id="agent" data-stage="3" class="layer ">
 <circle cx="358" cy="577" r="210" fill="#E2F4EC" stroke="#53A889" stroke-width="2.5"/>
@@ -63,7 +65,7 @@
 <g id="harness" data-stage="2" class="layer ">
 <circle cx="358" cy="607" r="148" fill="#FFF" stroke="#31977D" stroke-width="2"/>
 <text x="358" y="505" text-anchor="middle" font-size="30" font-weight="720" fill="#007865" letter-spacing="0">Harness</text>
-<text x="358" y="534" text-anchor="middle" font-size="19" font-weight="520" fill="#007865" letter-spacing="0">厂商记录工具调用</text>
+<text x="358" y="534" text-anchor="middle" font-size="19" font-weight="520" fill="#007865" letter-spacing="0">工具记录需厂商提供</text>
 </g>
 <g id="ai" data-stage="1" class="layer ">
 <circle cx="358" cy="640" r="90" fill="url(#deep)" stroke="none" stroke-width="2"/>
@@ -77,8 +79,12 @@
 <path d="M4 7C4 1 26 1 26 7S4 13 4 7ZM4 7v16c0 6 22 6 22 0V7M4 15c0 6 22 6 22 0" fill="none" stroke="#52647D" stroke-width="2.1"  />
 </g>
 <text x="670" y="262" text-anchor="start" font-size="22" font-weight="700" fill="#102E3A" letter-spacing="0">业务记录与专业检查</text>
-<text x="670" y="290" text-anchor="start" font-size="17.5" font-weight="500" fill="#466474" letter-spacing="0">数据库、平台回执、检查结果</text>
-<path d="M937 270 H1035 V324" fill="none" stroke="#52647D" stroke-width="3"  marker-end="url(#arr52647D)"/>
+<text x="670" y="290" text-anchor="start" font-size="17.5" font-weight="500" fill="#466474" letter-spacing="0">数据库、回执、检查器的结果</text>
+<g id="example-channel">
+<path d="M937 270 H1022 Q1035 270 1035 283 V324" fill="none" stroke="#942738" stroke-width="3.75" marker-end="url(#handoff-arrow)"/>
+<circle cx="937" cy="270" r="6" fill="#FFFFFF" stroke="#942738" stroke-width="3"/>
+<text x="988" y="253" text-anchor="middle" font-size="21" font-weight="700" fill="#942738">信道</text>
+</g>
 <path d="M586 380 H974" fill="none" stroke="#1264A1" stroke-width="3.3"  marker-end="url(#arr1264A1)"/>
 <circle cx="586" cy="380" r="6" fill="#1264A1" stroke="#FFFFFF" stroke-width="2"/>
 <text x="794" y="363" text-anchor="middle" font-size="24" font-weight="700" fill="#1264A1" letter-spacing="0">沙箱记录</text>
@@ -171,11 +177,11 @@
 <g transform="translate(79 1050) scale(1.23)">
 <path d="M5 12h20v15H5zM9 12V8a6 6 0 0 1 12 0v4M15 18v3" fill="none" stroke="#625291" stroke-width="2.1"  />
 </g>
-<text x="135" y="1079" text-anchor="start" font-size="25" font-weight="740" fill="#625291" letter-spacing="0">受保护的原始记录</text>
+<text x="135" y="1079" text-anchor="start" font-size="25" font-weight="740" fill="#625291" letter-spacing="0">各方的原始记录</text>
 <text x="447" y="1062" text-anchor="start" font-size="21" font-weight="550" fill="#102E3A" letter-spacing="0">证据、两端的裁决和回执分别保存。部署方需隔离权限，防止 Agent 改写。</text>
 <text x="447" y="1095" text-anchor="start" font-size="19" font-weight="450" fill="#466474" letter-spacing="0">同一版本每次交付都单独记录。人可以核对两端的裁决，再查实际交付的文件。</text>
 <path d="M1374 1070 H1845" fill="none" stroke="#625291" stroke-width="3.4"  marker-end="url(#arr625291)"/>
-<text x="1605" y="1051" text-anchor="middle" font-size="22" font-weight="675" fill="#625291" letter-spacing="0">直接查原始记录</text>
+<text x="1605" y="1051" text-anchor="middle" font-size="22" font-weight="675" fill="#625291" letter-spacing="0">绕过卷宗，直接查原件</text>
 <circle cx="1845" cy="1070" r="6.4" fill="#FFFFFF" stroke="#625291" stroke-width="3.3"/>
 <g transform="translate(1872 1052) scale(1.02)">
 <path d="M1 15Q14-6 29 15Q14 36 1 15ZM19 15a4 4 0 1 1 -8 0a4 4 0 1 1 8 0" fill="none" stroke="#ADE3D7" stroke-width="2.1"  />
@@ -183,7 +189,7 @@
 <text x="1918" y="1070" text-anchor="start" font-size="23" font-weight="670" fill="#FFFFFF" letter-spacing="0">查原件，复核对账</text>
 <text x="1918" y="1102" text-anchor="start" font-size="18" font-weight="480" fill="#CBE6E5" letter-spacing="0">可以请其他人或 AI 复查</text>
 </g>
-<g id="independent-reports" data-stage="8" class="layer ">
+<g id="independent-reports" data-stage="9" class="layer ">
 <circle cx="1845" cy="818" r="6.4" fill="#FFFFFF" stroke="#994909" stroke-width="3.3"/>
 <g transform="translate(1872 800) scale(1.02)">
 <path d="M3 4H27v18H12l-6 5v-5H3zM9 11h12M9 16h7" fill="none" stroke="#ADE3D7" stroke-width="2.1"  />
@@ -212,7 +218,7 @@
 <text x="2012" y="951" text-anchor="middle" font-size="21" font-weight="660" fill="#FFFFFF" letter-spacing="0">是否接受由你决定</text>
 <text x="2012" y="984" text-anchor="middle" font-size="18.5" font-weight="500" fill="#CEEBE7" letter-spacing="0">人的决定不改写原验收结果</text>
 </g>
-<g id="extra-explanation" data-stage="8" class="layer ">
+<g id="extra-explanation" data-stage="9" class="layer ">
 <rect x="1468" y="294" width="302" height="258" rx="20" fill="#F1F3FE" stroke="#7583BC" stroke-width="2" stroke-dasharray="8 6"/>
 <path d="M1406 227 V355 H1468" fill="none" stroke="#52647D" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arr52647D)"/>
 <circle cx="1406" cy="227" r="5" fill="#52647D" stroke="none" stroke-width="2"/>
@@ -236,14 +242,79 @@
 <text x="2008" y="539" text-anchor="middle" font-size="19" font-weight="625" fill="#CBE6E5" letter-spacing="0">两份基础报告仍直接可读</text>
 </g>
 </g>
-<g id="shared-language" data-stage="8" class="layer ">
-<rect x="38" y="1272" width="2142" height="98" rx="19" fill="#E7F3F0" stroke="none" stroke-width="1.5" />
-<g transform="translate(72 1300) scale(1.25)">
-<path d="M4 5h22v22H4zM9 11h12M9 16h12M9 21h5" fill="none" stroke="#007865" stroke-width="2.1"  />
+<g id="dossier" data-stage="8" class="layer">
+<rect x="2268" y="107" width="400" height="1132" rx="31" fill="#EDF7F1" stroke="#AECFC0" stroke-width="2"/>
+<g id="open-dossier">
+<path d="M2180 347 H2268" stroke="#135C46" stroke-width="3.8" fill="none" marker-end="url(#dossier-arrow)"/>
+<circle cx="2180" cy="347" r="6.4" fill="#FFFFFF" stroke="#135C46" stroke-width="3.2"/>
+<text x="2224" y="329" text-anchor="middle" font-size="21" font-weight="700" fill="#135C46">查阅</text>
 </g>
-<text x="134" y="1315" text-anchor="start" font-size="25" font-weight="720" fill="#007865" letter-spacing="0">全系统共用一套 JSON 规范</text>
-<text x="134" y="1348" text-anchor="start" font-size="19" font-weight="560" fill="#274752" letter-spacing="0">统一阅读格式，原始文件不改写</text>
-<text x="628" y="1314" text-anchor="start" font-size="22" font-weight="570" fill="#102E3A" letter-spacing="0">合同、授权、主张、观察、裁决、实际动作分开记录。所有模块按同一套任务、对象、版本和轮次编号对齐。</text>
-<text x="628" y="1349" text-anchor="start" font-size="20" font-weight="500" fill="#274752" letter-spacing="0">本机仍缺独立的授权记录和厂商日志，无法确认每次操作是否获准。中英文报告用同一份事实。</text>
+<path d="M2305 143 v23 q0 6 6 6 h24 M2305 153 h30" fill="none" stroke="#135C46" stroke-width="3"/>
+<circle cx="2305" cy="143" r="4" fill="#135C46" stroke="#135C46" stroke-width="2"/>
+<rect x="2332" y="148" width="11" height="10" rx="2" fill="#FFFFFF" stroke="#135C46" stroke-width="2.5"/>
+<rect x="2332" y="167" width="11" height="10" rx="2" fill="#FFFFFF" stroke="#135C46" stroke-width="2.5"/>
+<text x="2365" y="177" text-anchor="start" font-size="38" font-weight="740" fill="#135C46">卷宗</text>
+<text x="2304" y="220" text-anchor="start" font-size="23" font-weight="660" fill="#102E3A">想查这一轮的原件？</text>
+<text x="2304" y="270" text-anchor="start" font-size="21.5" font-weight="560" fill="#274752">按目录找到相关记录。</text>
+<path d="M2302 311 H2634 M2302 1002 H2634" fill="none" stroke="#ACCCBE" stroke-width="1.8"/>
+<g transform="translate(2303 339) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2358" y="367" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">工程</text>
+<path d="M2321 384 V444 q0 12 12 12 H2334" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2339 437) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2394" y="465" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">模块</text>
+<path d="M2357 482 V542 q0 12 12 12 H2370" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2375 535) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2430" y="563" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">任务</text>
+<path d="M2393 580 V640 q0 12 12 12 H2406" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2411 633) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2466" y="661" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">轮次</text>
+<path d="M2429 678 V938 Q2429 950 2441 950 H2452 M2429 718 H2452 M2429 776 H2452 M2429 834 H2452 M2429 892 H2452" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<circle cx="2452" cy="718" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="725" text-anchor="start" font-size="21" font-weight="595" fill="#102E3A">合同与清单</text>
+<circle cx="2452" cy="776" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="783" text-anchor="start" font-size="21" font-weight="595" fill="#102E3A">发件记录</text>
+<circle cx="2452" cy="834" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="841" text-anchor="start" font-size="21" font-weight="595" fill="#102E3A">收件记录</text>
+<circle cx="2452" cy="892" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="899" text-anchor="start" font-size="21" font-weight="595" fill="#102E3A">验收结果</text>
+<circle cx="2452" cy="950" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="957" text-anchor="start" font-size="21" font-weight="595" fill="#102E3A">对账差异</text>
+<text x="2304" y="1054" text-anchor="start" font-size="25" font-weight="710" fill="#135C46">按 ID 核对原件</text>
+<text x="2304" y="1100" text-anchor="start" font-size="21" font-weight="560" fill="#274752">核对对象、版本和合同。</text>
+<text x="2304" y="1145" text-anchor="start" font-size="21" font-weight="560" fill="#274752">各方分别保存原件。</text>
+<text x="2304" y="1190" text-anchor="start" font-size="21" font-weight="560" fill="#274752">也可绕过卷宗，直接查阅。</text>
+</g>
+<g id="channels" data-stage="8" class="layer">
+<rect x="38" y="1260" width="2630" height="100" rx="20" fill="#FCF4F4" stroke="#E5CACE" stroke-width="1.6"/>
+<path d="M78 1296 h60" fill="none" stroke="#942738" stroke-width="4" marker-end="url(#handoff-arrow)"/>
+<circle cx="78" cy="1296" r="6.5" fill="#FFFFFF" stroke="#942738" stroke-width="3.5"/>
+<text x="165" y="1304" text-anchor="start" font-size="26" font-weight="740" fill="#942738">信道</text>
+<text x="78" y="1340" text-anchor="start" font-size="21" font-weight="550" fill="#274752">每次交接都可以在两端分别留证。</text>
+<text x="634" y="1304" text-anchor="start" font-size="24" font-weight="700" fill="#942738">核对清单和两端记录</text>
+<text x="634" y="1340" text-anchor="start" font-size="21" font-weight="550" fill="#274752">对照本轮合同查漏项，再按交接 ID 核对实际发出和收到的内容。</text>
+<text x="1730" y="1304" text-anchor="start" font-size="24" font-weight="700" fill="#942738">收到、读过、用过要分别查证</text>
+<text x="1730" y="1340" text-anchor="start" font-size="21" font-weight="550" fill="#274752">需要确认哪一步，就查哪一步的证据。缺少证据时，结果未知。</text>
+<path d="M573 1281 V1339 M1669 1281 V1339" fill="none" stroke="#E1C1C6" stroke-width="1.8"/>
+</g>
+<g id="shared-language" data-stage="9" class="layer">
+<rect x="38" y="1380" width="2630" height="100" rx="20" fill="#E7F3F0" stroke="none" stroke-width="1.75"/>
+<g transform="translate(78 1393) scale(1.25)">
+<path d="M4 5h22v22H4zM9 11h12M9 16h12M9 21h5" fill="none" stroke="#007865" stroke-width="2.1"/>
+</g>
+<text x="138" y="1424" text-anchor="start" font-size="25" font-weight="720" fill="#007865">全系统共用一套 JSON 规范</text>
+<text x="78" y="1460" text-anchor="start" font-size="21" font-weight="550" fill="#274752">统一阅读格式，保留原始文件。</text>
+<text x="634" y="1424" text-anchor="start" font-size="22" font-weight="610" fill="#102E3A">合同、授权、主张、观察、裁决和实际动作分开记录。</text>
+<text x="634" y="1460" text-anchor="start" font-size="21" font-weight="550" fill="#274752">各模块按任务、对象、版本和轮次编号对应。中英文报告用同一份事实。</text>
+<text x="1730" y="1424" text-anchor="start" font-size="22" font-weight="610" fill="#102E3A">本机仍缺独立的授权记录和厂商日志。</text>
+<text x="1730" y="1460" text-anchor="start" font-size="21" font-weight="550" fill="#274752">目前无法确认每次操作是否都获准。</text>
+<path d="M573 1401 V1459 M1669 1401 V1459" fill="none" stroke="#B0D1C8" stroke-width="1.8"/>
 </g>
 </svg>

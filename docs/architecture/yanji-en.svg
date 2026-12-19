@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2220" height="1400" viewBox="0 0 2220 1400" lang="en" font-family="'Segoe UI','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc"><title id="title">How Yanji works</title><desc id="desc">AI and the harness form the agent. The sandbox and harness send observations directly to Yanji. The person receives verification and reconciliation reports independently, can ask the agent and check source records, and decides what to do.</desc><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="2708" height="1500" viewBox="0 0 2708 1500" lang="en" font-family="'Segoe UI','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc"><title id="title">How Yanji works</title><desc id="desc">AI and its harness form the agent. Providers still need to supply independent sandbox and tool records. Channels compare what both ends recorded for each handoff. Open the dossier on your right to find originals by project, module, task and run. You can hear the agent, read both built-in reports and inspect originals without the dossier or compiler. Reconciliation only reports differences. You decide what to do.</desc><defs>
+<marker id="handoff-arrow" markerWidth="18" markerHeight="18" viewBox="0 0 18 18" refX="17.5" refY="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L18 9L0 17L3.5 9Z" fill="#942738"/></marker>
+<marker id="dossier-arrow" markerWidth="18" markerHeight="18" viewBox="0 0 18 18" refX="17.5" refY="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L18 9L0 17L3.5 9Z" fill="#135C46"/></marker>
 <marker id="arr102E3A" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#102E3A"/></marker>
 <marker id="arr1264A1" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#1264A1"/></marker>
 <marker id="arr007865" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#007865"/></marker>
@@ -8,13 +10,13 @@
 <marker id="arr994909" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#994909"/></marker>
 <marker id="arr274752" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="15.4" refY="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1L16 8L0 15L3.5 8Z" fill="#274752"/></marker>
 <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#123E48"/><stop offset="1" stop-color="#0C2736"/></linearGradient><linearGradient id="sky" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="#E8F4FF"/><stop offset="1" stop-color="#D7EAFB"/></linearGradient></defs>
-<rect x="0" y="0" width="2220" height="1400" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.5" />
+<rect x="0" y="0" width="2708" height="1500" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.5" />
 <g id="heading" data-stage="0" class="layer ">
 <circle cx="65" cy="64" r="26" fill="#0C303C" stroke="none" stroke-width="2"/>
 <circle cx="65" cy="64" r="17" fill="none" stroke="#75DBC2" stroke-width="2.6"/>
 <circle cx="65" cy="64" r="7" fill="#fff" stroke="none" stroke-width="2"/>
 <text x="108" y="80" text-anchor="start" font-size="46" font-weight="750" fill="#102E3A" letter-spacing="-0.6">How Yanji works</text>
-<text x="2176" y="73" text-anchor="end" font-size="18" font-weight="650" fill="#466474" letter-spacing="1.2">SYSTEM MAP</text>
+<text x="2664" y="73" text-anchor="end" font-size="18" font-weight="650" fill="#466474" letter-spacing="1.2">10    /    SYSTEM DESIGN</text>
 </g>
 <g id="human" data-stage="1" class="layer ">
 <rect x="1845" y="107" width="335" height="1132" rx="31" fill="url(#deep)" stroke="none" stroke-width="1.5" />
@@ -28,7 +30,7 @@
 <path d="M1876 810 H2148" fill="none" stroke="#466876" stroke-width="1.5"  />
 <path d="M1876 1002 H2148" fill="none" stroke="#466876" stroke-width="1.5"  />
 </g>
-<g id="draft-for-review" data-stage="8" class="layer ">
+<g id="draft-for-review" data-stage="9" class="layer ">
 <rect x="38" y="107" width="1452" height="117" rx="20" fill="#F1F3FE" stroke="#7583BC" stroke-width="2" stroke-dasharray="8 6"/>
 <text x="75" y="156" text-anchor="start" font-size="26" font-weight="735" fill="#505C9D" letter-spacing="0">From intent to draft</text>
 <text x="75" y="196" text-anchor="start" font-size="17" font-weight="600" fill="#505C9D" letter-spacing="0">Drafting not yet built</text>
@@ -53,7 +55,7 @@
 <g id="sandbox" data-stage="4" class="layer ">
 <circle cx="358" cy="541" r="279" fill="url(#sky)" stroke="#65A5DA" stroke-width="2.5"/>
 <text x="358" y="318" text-anchor="middle" font-size="32" font-weight="730" fill="#1264A1" letter-spacing="0">Cloud sandbox</text>
-<text x="358" y="351" text-anchor="middle" font-size="17.5" font-weight="500" fill="#1264A1" letter-spacing="0">Provider runs and logs the sandbox</text>
+<text x="358" y="351" text-anchor="middle" font-size="17.5" font-weight="500" fill="#1264A1" letter-spacing="0">Provider must isolate and log runs</text>
 </g>
 <g id="agent" data-stage="3" class="layer ">
 <circle cx="358" cy="577" r="210" fill="#E2F4EC" stroke="#53A889" stroke-width="2.5"/>
@@ -63,7 +65,7 @@
 <g id="harness" data-stage="2" class="layer ">
 <circle cx="358" cy="607" r="148" fill="#FFF" stroke="#31977D" stroke-width="2"/>
 <text x="358" y="505" text-anchor="middle" font-size="30" font-weight="720" fill="#007865" letter-spacing="0">Harness</text>
-<text x="358" y="534" text-anchor="middle" font-size="16" font-weight="520" fill="#007865" letter-spacing="0">Provider logs tool calls</text>
+<text x="358" y="534" text-anchor="middle" font-size="16" font-weight="520" fill="#007865" letter-spacing="0">Provider must log calls</text>
 </g>
 <g id="ai" data-stage="1" class="layer ">
 <circle cx="358" cy="640" r="90" fill="url(#deep)" stroke="none" stroke-width="2"/>
@@ -76,9 +78,13 @@
 <g transform="translate(624 255) scale(1)">
 <path d="M4 7C4 1 26 1 26 7S4 13 4 7ZM4 7v16c0 6 22 6 22 0V7M4 15c0 6 22 6 22 0" fill="none" stroke="#52647D" stroke-width="2.1"  />
 </g>
-<text x="670" y="262" text-anchor="start" font-size="22" font-weight="700" fill="#102E3A" letter-spacing="0">Domain evidence</text>
-<text x="670" y="290" text-anchor="start" font-size="16.5" font-weight="500" fill="#466474" letter-spacing="0">Database, receipts and checks</text>
-<path d="M937 270 H1035 V324" fill="none" stroke="#52647D" stroke-width="3"  marker-end="url(#arr52647D)"/>
+<text x="670" y="262" text-anchor="start" font-size="21" font-weight="700" fill="#102E3A" letter-spacing="0">Records and checks</text>
+<text x="670" y="290" text-anchor="start" font-size="16.5" font-weight="500" fill="#466474" letter-spacing="0">Data, receipts, checker output</text>
+<g id="example-channel">
+<path d="M937 270 H1022 Q1035 270 1035 283 V324" fill="none" stroke="#942738" stroke-width="3.75" marker-end="url(#handoff-arrow)"/>
+<circle cx="937" cy="270" r="6" fill="#FFFFFF" stroke="#942738" stroke-width="3"/>
+<text x="988" y="253" text-anchor="middle" font-size="18" font-weight="700" fill="#942738">Channel</text>
+</g>
 <path d="M586 380 H974" fill="none" stroke="#1264A1" stroke-width="3.3"  marker-end="url(#arr1264A1)"/>
 <circle cx="586" cy="380" r="6" fill="#1264A1" stroke="#FFFFFF" stroke-width="2"/>
 <text x="794" y="363" text-anchor="middle" font-size="24" font-weight="700" fill="#1264A1" letter-spacing="0">Sandbox records</text>
@@ -150,8 +156,8 @@
 <path d="M2 9h24l-6-6M28 21H4l6 6" fill="none" stroke="#52647D" stroke-width="2.1"  />
 </g>
 <text x="125" y="904" text-anchor="start" font-size="23" font-weight="730" fill="#102E3A" letter-spacing="0">Reconciliation</text>
-<text x="77" y="944" text-anchor="start" font-size="17" font-weight="540" fill="#466474" letter-spacing="0">Reads originals.</text>
-<text x="77" y="973" text-anchor="start" font-size="17" font-weight="540" fill="#466474" letter-spacing="0">No release or veto.</text>
+<text x="77" y="944" text-anchor="start" font-size="17" font-weight="540" fill="#466474" letter-spacing="0">Read-only review.</text>
+<text x="77" y="973" text-anchor="start" font-size="17" font-weight="540" fill="#466474" letter-spacing="0">Cannot approve or block.</text>
 <path d="M323 877 V971" fill="none" stroke="#B7C9D2" stroke-width="1.5"  />
 <text x="456" y="902" text-anchor="middle" font-size="18.5" font-weight="670" fill="#102E3A" letter-spacing="0">Tool requests</text>
 <path d="M434 922 h44 l-7 -6 M478 931 h-44 l7 6" fill="none" stroke="#52647D" stroke-width="2"  />
@@ -171,19 +177,19 @@
 <g transform="translate(79 1050) scale(1.23)">
 <path d="M5 12h20v15H5zM9 12V8a6 6 0 0 1 12 0v4M15 18v3" fill="none" stroke="#625291" stroke-width="2.1"  />
 </g>
-<text x="135" y="1079" text-anchor="start" font-size="24" font-weight="740" fill="#625291" letter-spacing="0">Protected records</text>
+<text x="135" y="1079" text-anchor="start" font-size="24" font-weight="740" fill="#625291" letter-spacing="0">Original records</text>
 <text x="447" y="1062" text-anchor="start" font-size="17.5" font-weight="550" fill="#102E3A" letter-spacing="0">Keep both verdicts, evidence and receipts. Operators must prevent edits by the agent.</text>
 <text x="447" y="1095" text-anchor="start" font-size="17.5" font-weight="450" fill="#466474" letter-spacing="0">Each delivery gets its own record. Check both verdicts against the files that actually arrived.</text>
 <path d="M1374 1070 H1845" fill="none" stroke="#625291" stroke-width="3.4"  marker-end="url(#arr625291)"/>
-<text x="1605" y="1051" text-anchor="middle" font-size="22" font-weight="675" fill="#625291" letter-spacing="0">Inspect originals directly</text>
+<text x="1605" y="1051" text-anchor="middle" font-size="22" font-weight="675" fill="#625291" letter-spacing="0">Inspect originals without a dossier</text>
 <circle cx="1845" cy="1070" r="6.4" fill="#FFFFFF" stroke="#625291" stroke-width="3.3"/>
 <g transform="translate(1872 1052) scale(1.02)">
 <path d="M1 15Q14-6 29 15Q14 36 1 15ZM19 15a4 4 0 1 1 -8 0a4 4 0 1 1 8 0" fill="none" stroke="#ADE3D7" stroke-width="2.1"  />
 </g>
 <text x="1918" y="1070" text-anchor="start" font-size="20.5" font-weight="670" fill="#FFFFFF" letter-spacing="0">Inspect the originals</text>
-<text x="1918" y="1102" text-anchor="start" font-size="16" font-weight="480" fill="#CBE6E5" letter-spacing="0">Review the monitor directly.</text>
+<text x="1918" y="1102" text-anchor="start" font-size="16" font-weight="480" fill="#CBE6E5" letter-spacing="0">Review reconciliation yourself.</text>
 </g>
-<g id="independent-reports" data-stage="8" class="layer ">
+<g id="independent-reports" data-stage="9" class="layer ">
 <circle cx="1845" cy="818" r="6.4" fill="#FFFFFF" stroke="#994909" stroke-width="3.3"/>
 <g transform="translate(1872 800) scale(1.02)">
 <path d="M3 4H27v18H12l-6 5v-5H3zM9 11h12M9 16h7" fill="none" stroke="#ADE3D7" stroke-width="2.1"  />
@@ -212,7 +218,7 @@
 <text x="2012" y="951" text-anchor="middle" font-size="18" font-weight="660" fill="#FFFFFF" letter-spacing="0">You decide what to accept.</text>
 <text x="2012" y="984" text-anchor="middle" font-size="17" font-weight="500" fill="#CEEBE7" letter-spacing="0">The verdict stays on record.</text>
 </g>
-<g id="extra-explanation" data-stage="8" class="layer ">
+<g id="extra-explanation" data-stage="9" class="layer ">
 <rect x="1468" y="294" width="302" height="258" rx="20" fill="#F1F3FE" stroke="#7583BC" stroke-width="2" stroke-dasharray="8 6"/>
 <path d="M1406 227 V355 H1468" fill="none" stroke="#52647D" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#arr52647D)"/>
 <circle cx="1406" cy="227" r="5" fill="#52647D" stroke="none" stroke-width="2"/>
@@ -236,14 +242,79 @@
 <text x="2008" y="539" text-anchor="middle" font-size="17" font-weight="625" fill="#CBE6E5" letter-spacing="0">both reports remain available.</text>
 </g>
 </g>
-<g id="shared-language" data-stage="8" class="layer ">
-<rect x="38" y="1272" width="2142" height="98" rx="19" fill="#E7F3F0" stroke="none" stroke-width="1.5" />
-<g transform="translate(72 1300) scale(1.25)">
-<path d="M4 5h22v22H4zM9 11h12M9 16h12M9 21h5" fill="none" stroke="#007865" stroke-width="2.1"  />
+<g id="dossier" data-stage="8" class="layer">
+<rect x="2268" y="107" width="400" height="1132" rx="31" fill="#EDF7F1" stroke="#AECFC0" stroke-width="2"/>
+<g id="open-dossier">
+<path d="M2180 347 H2268" stroke="#135C46" stroke-width="3.8" fill="none" marker-end="url(#dossier-arrow)"/>
+<circle cx="2180" cy="347" r="6.4" fill="#FFFFFF" stroke="#135C46" stroke-width="3.2"/>
+<text x="2224" y="329" text-anchor="middle" font-size="19" font-weight="700" fill="#135C46">Open</text>
 </g>
-<text x="134" y="1315" text-anchor="start" font-size="24" font-weight="720" fill="#007865" letter-spacing="0">One shared JSON format</text>
-<text x="134" y="1348" text-anchor="start" font-size="18" font-weight="560" fill="#274752" letter-spacing="0">One readable view. Originals stay intact.</text>
-<text x="628" y="1314" text-anchor="start" font-size="19.5" font-weight="570" fill="#102E3A" letter-spacing="0">Separate contracts, permissions, claims, observations, verdicts and actions. Match the task, object, version and run across components.</text>
-<text x="628" y="1349" text-anchor="start" font-size="18.5" font-weight="500" fill="#274752" letter-spacing="0">Local records lack independent approvals and provider logs. Both languages report the same facts.</text>
+<path d="M2305 143 v23 q0 6 6 6 h24 M2305 153 h30" fill="none" stroke="#135C46" stroke-width="3"/>
+<circle cx="2305" cy="143" r="4" fill="#135C46" stroke="#135C46" stroke-width="2"/>
+<rect x="2332" y="148" width="11" height="10" rx="2" fill="#FFFFFF" stroke="#135C46" stroke-width="2.5"/>
+<rect x="2332" y="167" width="11" height="10" rx="2" fill="#FFFFFF" stroke="#135C46" stroke-width="2.5"/>
+<text x="2365" y="177" text-anchor="start" font-size="38" font-weight="740" fill="#135C46">Dossier</text>
+<text x="2304" y="220" text-anchor="start" font-size="21" font-weight="660" fill="#102E3A">Looking for the originals?</text>
+<text x="2304" y="270" text-anchor="start" font-size="20" font-weight="560" fill="#274752">Find the records for this run.</text>
+<path d="M2302 311 H2634 M2302 1002 H2634" fill="none" stroke="#ACCCBE" stroke-width="1.8"/>
+<g transform="translate(2303 339) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2358" y="367" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">Project</text>
+<path d="M2321 384 V444 q0 12 12 12 H2334" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2339 437) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2394" y="465" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">Module</text>
+<path d="M2357 482 V542 q0 12 12 12 H2370" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2375 535) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2430" y="563" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">Task</text>
+<path d="M2393 580 V640 q0 12 12 12 H2406" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<g transform="translate(2411 633) scale(1.18)">
+<path d="M2 5h10l4 5h15v18H2z M2 14h29" fill="#FFFFFF" stroke="#135C46" stroke-width="2.1"/>
+</g>
+<text x="2466" y="661" text-anchor="start" font-size="27" font-weight="700" fill="#135C46">Run</text>
+<path d="M2429 678 V938 Q2429 950 2441 950 H2452 M2429 718 H2452 M2429 776 H2452 M2429 834 H2452 M2429 892 H2452" fill="none" stroke="#135C46" stroke-width="2.8"/>
+<circle cx="2452" cy="718" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="725" text-anchor="start" font-size="18.5" font-weight="595" fill="#102E3A">Contract and plan</text>
+<circle cx="2452" cy="776" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="783" text-anchor="start" font-size="18.5" font-weight="595" fill="#102E3A">Sent record</text>
+<circle cx="2452" cy="834" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="841" text-anchor="start" font-size="18.5" font-weight="595" fill="#102E3A">Received record</text>
+<circle cx="2452" cy="892" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="899" text-anchor="start" font-size="18.5" font-weight="595" fill="#102E3A">Verdict</text>
+<circle cx="2452" cy="950" r="4" fill="#135C46" stroke="#135C46" stroke-width="1.5"/>
+<text x="2470" y="957" text-anchor="start" font-size="18.5" font-weight="595" fill="#102E3A">Discrepancies</text>
+<text x="2304" y="1054" text-anchor="start" font-size="23" font-weight="710" fill="#135C46">Match originals by ID</text>
+<text x="2304" y="1100" text-anchor="start" font-size="18" font-weight="560" fill="#274752">Check the object, version and contract.</text>
+<text x="2304" y="1145" text-anchor="start" font-size="18.5" font-weight="560" fill="#274752">Each side keeps its own records.</text>
+<text x="2304" y="1190" text-anchor="start" font-size="18.5" font-weight="560" fill="#274752">You can also open them directly.</text>
+</g>
+<g id="channels" data-stage="8" class="layer">
+<rect x="38" y="1260" width="2630" height="100" rx="20" fill="#FCF4F4" stroke="#E5CACE" stroke-width="1.6"/>
+<path d="M78 1296 h60" fill="none" stroke="#942738" stroke-width="4" marker-end="url(#handoff-arrow)"/>
+<circle cx="78" cy="1296" r="6.5" fill="#FFFFFF" stroke="#942738" stroke-width="3.5"/>
+<text x="165" y="1304" text-anchor="start" font-size="25" font-weight="740" fill="#942738">Channels</text>
+<text x="78" y="1340" text-anchor="start" font-size="19" font-weight="550" fill="#274752">Both sides can record each handoff.</text>
+<text x="634" y="1304" text-anchor="start" font-size="22" font-weight="700" fill="#942738">Compare the plan and the two records</text>
+<text x="634" y="1340" text-anchor="start" font-size="19.5" font-weight="550" fill="#274752">Check the plan against this run’s contract. Compare what was sent and received by handoff ID.</text>
+<text x="1730" y="1304" text-anchor="start" font-size="22" font-weight="700" fill="#942738">Check receipt, reading and use separately</text>
+<text x="1730" y="1340" text-anchor="start" font-size="19.5" font-weight="550" fill="#274752">Check each step as needed. Missing evidence leaves that step unknown.</text>
+<path d="M573 1281 V1339 M1669 1281 V1339" fill="none" stroke="#E1C1C6" stroke-width="1.8"/>
+</g>
+<g id="shared-language" data-stage="9" class="layer">
+<rect x="38" y="1380" width="2630" height="100" rx="20" fill="#E7F3F0" stroke="none" stroke-width="1.75"/>
+<g transform="translate(78 1393) scale(1.25)">
+<path d="M4 5h22v22H4zM9 11h12M9 16h12M9 21h5" fill="none" stroke="#007865" stroke-width="2.1"/>
+</g>
+<text x="138" y="1424" text-anchor="start" font-size="24" font-weight="720" fill="#007865">One shared JSON format</text>
+<text x="78" y="1460" text-anchor="start" font-size="19" font-weight="550" fill="#274752">One readable format. The originals stay intact.</text>
+<text x="634" y="1424" text-anchor="start" font-size="20" font-weight="610" fill="#102E3A">Separate contracts, permissions, claims, observations, verdicts and actions.</text>
+<text x="634" y="1460" text-anchor="start" font-size="19.5" font-weight="550" fill="#274752">Match the task, object, version and run across components. Both languages use the same facts.</text>
+<text x="1730" y="1424" text-anchor="start" font-size="20" font-weight="610" fill="#102E3A">Independent approvals and provider logs are still missing locally.</text>
+<text x="1730" y="1460" text-anchor="start" font-size="19.5" font-weight="550" fill="#274752">We cannot confirm that every action had permission.</text>
+<path d="M573 1401 V1459 M1669 1401 V1459" fill="none" stroke="#B0D1C8" stroke-width="1.8"/>
 </g>
 </svg>
