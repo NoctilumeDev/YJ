@@ -1,6 +1,6 @@
 # Yanji
 
-[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/YJ/#en9) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
+[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/YJ/#en10) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
 
 **An agent says the fix works. You can both open the same run and check what you asked for, what the program did, what the checker reported and which files reached the destination.**
 
@@ -33,9 +33,9 @@ Open `runs/orders/guide/index.html` and select **stock → Run 1 → Checker**. 
 
 ## Follow the evidence
 
-[Interactive walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Full map](https://noctilumedev.github.io/YJ/#en9) · [Nine screenshots](#nine-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
+[Interactive walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Full map](https://noctilumedev.github.io/YJ/#en10) · [Ten screenshots](#ten-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
 
-[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/YJ/#en9)
+[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/YJ/#en10)
 
 [Full-size image](docs/architecture/yanji-en.png) · [Scalable diagram](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html). The 39 checks and the refund policy are examples.
 
@@ -131,7 +131,7 @@ For earlier work, see the [experiment archive](docs/en/examples/history.md), the
 
 [Writing guide](docs/LANGUAGE.md) · [Contributor instructions](AGENTS.md)
 
-## Nine screenshots
+## Ten screenshots
 
 Select a picture to see it full size, or open the corresponding step in the interactive diagram.
 
@@ -163,10 +163,14 @@ Select a picture to see it full size, or open the corresponding step in the inte
 
 [![Reconciliation · What if the two verdicts disagree?](docs/architecture/en/07.png)](docs/architecture/en/07.png)
 
-### [8 · Two-way language](https://noctilumedev.github.io/YJ/#en8)  Review the rules and understand the results
+### [8 · Channels & Dossiers](https://noctilumedev.github.io/YJ/#en8)  The checker sent 41. Yanji received 42. Where are the originals?
 
-[![Two-way language · Review the rules and understand the results](docs/architecture/en/08.png)](docs/architecture/en/08.png)
+[![Channels & Dossiers · The checker sent 41. Yanji received 42. Where are the originals?](docs/architecture/en/08.png)](docs/architecture/en/08.png)
 
-### [9 · Full map](https://noctilumedev.github.io/YJ/#en9)  Inspect the evidence, read the reports and hear the agent’s account
+### [9 · Two-way language](https://noctilumedev.github.io/YJ/#en9)  Review the rules and understand the results
 
-[![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/09.png)](docs/architecture/en/09.png)
+[![Two-way language · Review the rules and understand the results](docs/architecture/en/09.png)](docs/architecture/en/09.png)
+
+### [10 · Full map](https://noctilumedev.github.io/YJ/#en10)  Inspect the evidence, read the reports and hear the agent’s account
+
+[![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/10.png)](docs/architecture/en/10.png)
