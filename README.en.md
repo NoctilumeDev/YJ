@@ -174,3 +174,15 @@ Select a picture to see it full size, or open the corresponding step in the inte
 ### [10 · Full map](https://noctilumedev.github.io/YJ/#en10)  Inspect the evidence, read the reports and hear the agent’s account
 
 [![Full map · Inspect the evidence, read the reports and hear the agent’s account](docs/architecture/en/10.png)](docs/architecture/en/10.png)
+
+## Architecture extension: system-level continual learning
+
+The two additional pages extend the design without changing the ten original diagrams. The new relationships describe a design, not an implemented continual learning capability.
+
+### [11 · System-level continual learning](https://noctilumedev.github.io/YJ/#en11)
+
+[![System-level continual learning · Verification and learning loops](docs/architecture/en/11.png)](docs/architecture/en/11.png)
+
+### [12 · Extended system design](https://noctilumedev.github.io/YJ/#en12)
+
+[![Extended system design · Lessons, skills, channels and the existing architecture](docs/architecture/en/12.png)](docs/architecture/en/12.png)

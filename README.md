@@ -174,3 +174,15 @@ Linux 上安装 GCC 后，使用 `.venv/bin/python`。运行 `.venv/bin/python -
 ### [10 · 总图](https://noctilumedev.github.io/YJ/#zh10)  看报告、听解释、查原件
 
 [![总图 · 看报告、听解释、查原件](docs/architecture/zh-CN/10.png)](docs/architecture/zh-CN/10.png)
+
+## 架构拓展：系统级持续学习
+
+以下两页为设计拓展，前十张基础架构保持原样。新增关系尚不代表产品已经实现持续学习。
+
+### [11 · 系统级持续学习](https://noctilumedev.github.io/YJ/#zh11)
+
+[![系统级持续学习 · 验收与学习闭环](docs/architecture/zh-CN/11.png)](docs/architecture/zh-CN/11.png)
+
+### [12 · 拓展总图](https://noctilumedev.github.io/YJ/#zh12)
+
+[![拓展总图 · 经验、Skill、信道与原有架构](docs/architecture/zh-CN/12.png)](docs/architecture/zh-CN/12.png)
