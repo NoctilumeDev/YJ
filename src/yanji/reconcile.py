@@ -370,8 +370,27 @@ def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=
     if journal:
         if "difference_explanation" in journal.slots:
             journal.emit("sent", "difference_explanation", report)
-        journal.available("differences", report)
     return report
+
+
+def publish_base(report, output, journal, *, prefix=""):
+    """Availability follows successful formal publication, with actual file references."""
+    from .record_io import write_record
+    output = Path(output)
+    originals = [output / "reconciliation.json"]
+    try:
+        write_record(originals[0], report)
+        for language in ("zh", "en"):
+            target = output / (prefix + language + ".md")
+            target.write_text(render_reconciliation(report, language), encoding="utf-8")
+            originals.append(target)
+    except Exception as exc:
+        try:
+            write_record(output / "publication-error.json", {"error": type(exc).__name__, "detail": str(exc)})
+        except (OSError, ValueError):
+            pass
+        raise
+    journal.available("differences", report, originals=originals)
 
 
 def save_report(root, task_id, output, destinations=(), *, channels=None, pins=()):
@@ -379,7 +398,6 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
     from uuid import uuid4
     from . import handoffs
     from .artifacts import paths_overlap
-    from .record_io import write_record
     root, output = checked_path(Path(root)), checked_path(Path(output), exists=False)
     if paths_overlap(root, output):
         raise ValueError("Publish reports outside the original task store")
@@ -395,7 +413,5 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
     readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations)
     report = reconcile(root, task_id, destinations, channels=channels, pins=pins,
                        journal=journal, readback_journals=readbacks)
-    write_record(output / "reconciliation.json", report)
-    for language in ("zh", "en"):
-        (output / (language + ".md")).write_text(render_reconciliation(report, language), encoding="utf-8")
+    publish_base(report, output, journal)
     return report
