@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from yanji.contract import ID_PATTERN, is_operand, validate_contract
-from yanji.reconcile import load_record
+from yanji.record_io import load_record
 
 
 def _require(condition, field):

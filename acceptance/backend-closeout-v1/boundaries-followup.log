@@ -1,0 +1,10 @@
+test_T05_real_endpoint_wrong_coordinates_replay_duplicate_and_extra (test_closeout_failures.Failures) ... ok
+test_T06_T19_send_receive_read_adopt_and_no_invented_human_receipt (test_closeout_boundaries.Boundaries) ... ok
+test_T06_launch_failure_has_input_but_no_sent_callback (test_closeout_boundaries.Boundaries) ... ok
+test_T17_all_seven_external_and_execution_permission_boundaries (test_closeout_boundaries.Boundaries) ... ok
+test_T09_public_agent_done_is_retained_claim_not_acceptance (test_closeout_scenarios.InterfaceScenarios) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 10.938s
+
+OK

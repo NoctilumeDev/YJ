@@ -12,7 +12,7 @@ from yanji import exchange
 from yanji.artifacts import checked_path
 from yanji.human import HumanArgumentParser, requested_language, utf8_output
 from yanji.processes import write_json
-from yanji.reconcile import load_record
+from yanji.record_io import load_record
 from . import down, profile, up
 
 
@@ -43,6 +43,7 @@ def parser(language):
         if name in {"answer", "show", "confirm"}:
             p.add_argument("--draft", type=Path, required=True, help=t("原草案文件", "draft file"))
         if name in {"draft", "answer"}:
+            p.add_argument("--record-handoffs", action="store_true", help=t("另存输入、预览和交接原件", "retain input, preview and handoff originals separately"))
             p.add_argument("--answer", action="append", default=[], required=name == "answer",
                            help=t("题号=选项，可用多次", "question=option, repeat as needed"))
             p.add_argument("--output", type=Path, required=True, help=t("新草案文件", "new draft file"))
@@ -50,6 +51,7 @@ def parser(language):
             p.add_argument("--digest", required=True, help=t("读过的草案末尾那串摘要", "digest at the end of the draft you reviewed"))
             p.add_argument("--output", type=Path, required=True, help=t("保存确认记录和合同的新目录", "new directory for the confirmation and contract"))
         if name == "report":
+            p.add_argument("--output", type=Path, help=t("另存双语解释及真实交接记录的新目录", "new directory for bilingual explanations and actual handoff records"))
             p.add_argument("--channels", type=Path, help=t("同时查这项任务的交接记录", "include this task's handoffs"))
             p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
             p.add_argument("--agreement", type=Path, required=True, help=t("确认记录目录", "directory saved by confirm"))
@@ -87,6 +89,12 @@ def _run(args):
         confirmation = exchange.load(args.agreement / "confirmation.json", event="confirmation", parent=draft)
         if sha256_json(load_record(args.agreement / "contract.json", legacy=True)) != draft["contract_sha256"]:
             raise ValueError("Contract differs from the confirmed draft")
+        if args.output:
+            result = up.save_reports(args.store, args.task, args.attempt, draft, confirmation, args.output,
+                                     deliveries=args.delivery, details=args.details, focus=args.focus,
+                                     channels=args.channels, pins=args.pin)
+            print(result[args.lang])
+            return 0
         print(up.render(args.store, args.task, args.attempt, draft, confirmation,
                         args.lang, deliveries=args.delivery, details=args.details, focus=args.focus,
                         channels=args.channels, pins=args.pin))
@@ -114,6 +122,10 @@ def _run(args):
             if not key or not sep or not value or key in answers:
                 raise ValueError("Expected one new question=option per answer")
             answers[key] = value
+        if args.record_handoffs:
+            draft, text = down.draft_to_file(terms, original, task, answers, args.lang, args.output, details=args.details)
+            print(text)
+            return 2 if draft["missing"] else 0
         draft = down.compile_draft(terms, original, task, answers, args.lang)
     text = down.preview(draft, args.lang, details=args.details)
     if args.command != "show":

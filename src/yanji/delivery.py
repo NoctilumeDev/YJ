@@ -11,13 +11,15 @@ from veritrail.canonical import sha256_json
 from yanji.artifacts import checked_path, paths_overlap, snapshot_tree, tree_identity, verify_snapshot
 from yanji.store import TaskStore, write_json
 from yanji.trace import DeliveryTrace
+from yanji import permissions
 
 
 class DeliveryError(ValueError):
     pass
 
 
-def export(store: TaskStore, task_id: str, destination: Path, verifier, *, capture_source=False) -> dict:
+def export(store: TaskStore, task_id: str, destination: Path, verifier, *, capture_source=False,
+           permission=None, operator_key=None) -> dict:
     """Ask the trusted verifier to rerun M and check the saved inputs before export.
 
     A saved report or a caller's PASS alone cannot approve an export. This app
@@ -28,11 +30,14 @@ def export(store: TaskStore, task_id: str, destination: Path, verifier, *, captu
         state = store.load(task_id)
         trace = DeliveryTrace(store, state, destination)
         try:
+            permissions.require(store, state, "deliver", permission=permission, key_path=operator_key,
+                candidate_sha256=tree_identity(Path(state["workspace"]))["sha256"],
+                attempt_id=state["latest_attempt"], destination=destination)
             result = _export_locked(store, state, destination, verifier, trace, capture_source)
         except (Exception, KeyboardInterrupt) as exc:
             if isinstance(exc, KeyboardInterrupt):
                 status = "INTERRUPTED"
-            elif isinstance(exc, (DeliveryError, FileExistsError)) and not trace.published:
+            elif isinstance(exc, (DeliveryError, FileExistsError, permissions.PermissionError)) and not trace.published:
                 status = "BLOCKED"
             else:
                 status = "ERROR"
@@ -77,6 +82,9 @@ def _export_locked(store, state, destination, verifier, trace, capture_source):
         raise DeliveryError("Verified snapshot does not belong to the latest attempt")
     if tree_identity(workspace)["sha256"] != candidate["sha256"]:
         raise DeliveryError("Current workspace differs from the verified candidate")
+    if trace.journal:
+        trace.journal.emit("adopted", "verdict", {"m_verdict": verified["m_verdict"], "candidate": candidate,
+            "delivery_eligible": verified["delivery_eligible"]}, originals=[trace.directory / "received.json"])
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = destination.parent / (".yanji-export-incomplete-" + uuid.uuid4().hex)
     staging.mkdir()

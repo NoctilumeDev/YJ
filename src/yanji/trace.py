@@ -16,8 +16,8 @@ from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
-from . import exchange, json_values
-from .artifacts import checked_path
+from . import exchange, handoffs, json_values
+from .artifacts import checked_path, tree_identity
 from .proof import ReportTarget
 from .store import TaskStore, read_json, write_json
 
@@ -103,6 +103,13 @@ class DeliveryTrace:
         self.candidate_sha256 = None
         contract = read_json(store.task_dir(self.task_id) / "contracts" / f"{state['revision']:04d}.json")
         self.request = self._record("request.json", object_id=contract["id"], message_protocol=exchange.PROTOCOL)
+        self.journal = None
+        if state.get("control_authority"):
+            self.journal = handoffs.Journal.begin(store.task_dir(self.task_id) / "communication" / self.delivery_id,
+                store.task_dir(self.task_id) / "expected" / (self.delivery_id + ".json"),
+                handoffs.scope(self.task_id, contract, self.delivery_id, tree_identity(Path(state["workspace"]))["sha256"]),
+                [("verdict", None), ("delivery", None)], basis={"request": self.request})
+            handoffs.note(store, self.task_id, self.journal)
         store.append_event(self.task_id, "DELIVERY_REQUESTED", {
             "delivery_id": self.delivery_id, "request_sha256": sha256_json(self.request),
         })
@@ -114,7 +121,7 @@ class DeliveryTrace:
 
     def capture_source(self) -> ReportTarget:
         self.verification_started = True
-        return ReportTarget(self.directory / "source", self.delivery_id)
+        return ReportTarget(self.directory / "source", self.delivery_id, self.journal)
 
     def received(self, verified: dict) -> None:
         # Capture the delivery input before any gate or export code acts on it.
@@ -125,6 +132,9 @@ class DeliveryTrace:
                      delivery_eligible=verified.get("delivery_eligible"),
                      reasons=verified.get("reasons"), request=verified.get("request"),
                      candidate_sha256=candidate.get("sha256") if isinstance(candidate, dict) else None)
+        if self.journal:
+            self.journal.emit("received", "verdict", {"m_verdict": verified.get("m_verdict")}, originals=[self.directory / "received.json"])
+            self.journal.emit("read", "verdict", verified, originals=[self.directory / "received.json"])
 
     def staged(self, receipt: dict, receipt_sha256: str) -> None:
         # Staging may succeed even if the final rename or a later check fails.
@@ -138,6 +148,8 @@ class DeliveryTrace:
                                staging=getattr(self, "staging", None),
                                published=self.published, receipt_sha256=self.receipt_sha256,
                                candidate_sha256=self.candidate_sha256, **failure)
+        if self.journal:
+            self.journal.available("delivery", outcome, originals=[self.directory / "outcome.json"])
         recorded_at = datetime.now(timezone.utc).isoformat()
         hashes, messages = _save_messages(self.directory, self.request, recorded_at)
         self.store.append_event(self.task_id, "DELIVERY_FINISHED", {

@@ -1,0 +1,755 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "ea2dec0f95d51ba6f353d13593c316edabf513d2",
+  "contract_sha256": "ee27e61148c23df33eb9eb9adf96d0d793a80aef07d8dad20dc4f47e59e8d2e8",
+  "architecture_sha256": "462329f37b33dda66d4eda68f590831c03e017d392596cde32bf7e67de6ba18a",
+  "routes": [
+    {
+      "obligation_id": "C01",
+      "channel": "intent",
+      "sender": "operator",
+      "recipient": "compiler",
+      "target_scope": "LOCAL",
+      "requirement": "| C01 `intent` | 用户 → 语言编译器 | 局部功能 | LOCAL。保留实际输入原文及版本/来源；编译器记录真实读取的输入。CLI 提交可作为明确的人端动作入口，不推断本人身份；来源缺失如实标记。 |",
+      "check": "tests/test_closeout_channels.py::C01"
+    },
+    {
+      "obligation_id": "C02",
+      "channel": "draft_preview",
+      "sender": "compiler",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C02 `draft_preview` | 语言编译器 → 用户 | 局部功能 | LOCAL。保留实际生成的草案、规则、场景与预览的原始关联；可追溯提供给人的内容与草案摘要；不宣称读过。固定领域之外明确未支持。 |",
+      "check": "tests/test_closeout_channels.py::C02"
+    },
+    {
+      "obligation_id": "C03",
+      "channel": "confirmation",
+      "sender": "operator",
+      "recipient": "host",
+      "target_scope": "LOCAL",
+      "requirement": "| C03 `confirmation` | 用户 → 宿主 | 未接入消费端 | LOCAL。确认必须对应原草案及最终合同摘要，宿主真实校验并留下接收/采用记录；同合同不同草案仍分别可识别。未经确认的草案不得自动成为有效合同；直接由用户提交的机器合同有独立明确确认路径，不强制经过语言编译器。 |",
+      "check": "tests/test_closeout_channels.py::C03"
+    },
+    {
+      "obligation_id": "C04",
+      "channel": "execution_permission",
+      "sender": "operator",
+      "recipient": "harness",
+      "target_scope": "LOCAL+BOUNDARY",
+      "requirement": "| C04 `execution_permission` | 用户 → Harness | 未接入 | LOCAL+BOUNDARY。本地受控执行入口消费明确的执行授权并记录；必要时分别授权检查、Agent 工作/返工。真实 Harness 接收端只能由厂商自身提供。 |",
+      "check": "tests/test_closeout_channels.py::C04"
+    },
+    {
+      "obligation_id": "C05",
+      "channel": "delivery_permission",
+      "sender": "operator",
+      "recipient": "delivery",
+      "target_scope": "LOCAL",
+      "requirement": "| C05 `delivery_permission` | 用户 → 交付入口 | 未接入消费端 | LOCAL。独立交付授权实际参与入口判断，绑定当前任务、合同、轮次、候选版本、操作及目的地。执行许可、M PASS、人工最终接受均不自动成为交付许可。 |",
+      "check": "tests/test_closeout_channels.py::C05"
+    },
+    {
+      "obligation_id": "C06",
+      "channel": "requirements",
+      "sender": "host",
+      "recipient": "yanji",
+      "target_scope": "LOCAL",
+      "requirement": "| C06 `requirements` | 宿主 → M | 局部功能 | LOCAL。保留冻结合同及实际交给、被 M 用于评价的要求。核对全部义务与证据需求，不能从最终 PASS 倒推输入。 |",
+      "check": "tests/test_closeout_channels.py::C06"
+    },
+    {
+      "obligation_id": "C07",
+      "channel": "assignment",
+      "sender": "host",
+      "recipient": "agent",
+      "target_scope": "LOCAL",
+      "requirement": "| C07 `assignment` | 宿主 → Agent | 局部功能 | LOCAL。真实发送工作单，至少一个本地公共协议 Agent 适配器由实际接收方读入并留证。任务、合同、运行 ID 及输入摘要一致；外部未配合的 Agent 收件未知。 |",
+      "check": "tests/test_closeout_channels.py::C07"
+    },
+    {
+      "obligation_id": "C08",
+      "channel": "tool_request",
+      "sender": "agent",
+      "recipient": "harness",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C08 `tool_request` | Agent → Harness | 未接入 | BOUNDARY。工具请求真实交接、调用 ID、参数、来源及许可关联；不可用 Agent 叙述替代厂商端记录。 |",
+      "check": "tests/test_closeout_channels.py::C08"
+    },
+    {
+      "obligation_id": "C09",
+      "channel": "dispatch",
+      "sender": "harness",
+      "recipient": "sandbox",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C09 `dispatch` | Harness → Sandbox | 未接入 | BOUNDARY。实际下发的指令、环境、调用 ID、对象/版本及权限范围可关联；真实执行端自行留收件。 |",
+      "check": "tests/test_closeout_channels.py::C09"
+    },
+    {
+      "obligation_id": "C10",
+      "channel": "tool_result",
+      "sender": "sandbox",
+      "recipient": "harness",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C10 `tool_result` | Sandbox → Harness | 未接入 | BOUNDARY。实际结果、状态、原始证据引用和异常完整保留，独立两端可比较。 |",
+      "check": "tests/test_closeout_channels.py::C10"
+    },
+    {
+      "obligation_id": "C11",
+      "channel": "tool_reply",
+      "sender": "harness",
+      "recipient": "agent",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C11 `tool_reply` | Harness → Agent | 未接入 | BOUNDARY。实际返回内容可与 C10 分别核对；不得把 Sandbox 的结果直接复制为 Agent 的实收记录。 |",
+      "check": "tests/test_closeout_channels.py::C11"
+    },
+    {
+      "obligation_id": "C12",
+      "channel": "tool_history",
+      "sender": "harness",
+      "recipient": "yanji",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C12 `tool_history` | Harness → 验迹 | 未接入 | BOUNDARY。接入厂商提供的调用、参数、授权及真实返回历史；可定位漏项和重复调用。 |",
+      "check": "tests/test_closeout_channels.py::C12"
+    },
+    {
+      "obligation_id": "C13",
+      "channel": "execution",
+      "sender": "sandbox",
+      "recipient": "yanji",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C13 `execution` | Sandbox → 验迹 | 未接入独立来源 | BOUNDARY。接入实际环境的独立执行及产物变更记录；已有本地进程记录明确标示本地来源，不重命名为云端原件。 |",
+      "check": "tests/test_closeout_channels.py::C13"
+    },
+    {
+      "obligation_id": "C14",
+      "channel": "business_evidence",
+      "sender": "provider",
+      "recipient": "yanji",
+      "target_scope": "BOUNDARY",
+      "requirement": "| C14 `business_evidence` | 业务事实所有者 → 验迹 | 未接入独立来源 | BOUNDARY。接入业务原始事实、来源、版本、身份及采证时间；测试夹具、本地数据库实验不得冒充生产业务记录。 |",
+      "check": "tests/test_closeout_channels.py::C14"
+    },
+    {
+      "obligation_id": "C15",
+      "channel": "claim",
+      "sender": "agent",
+      "recipient": "yanji",
+      "target_scope": "LOCAL",
+      "requirement": "| C15 `claim` | Agent → 验迹 | 局部功能 | LOCAL。保留 Agent 实际提交的候选/询问/阻塞主张以及宿主真实实收；不得将其自动当成 M 的事实证据。 |",
+      "check": "tests/test_closeout_channels.py::C15"
+    },
+    {
+      "obligation_id": "C16",
+      "channel": "check_request",
+      "sender": "host",
+      "recipient": "checker",
+      "target_scope": "LOCAL",
+      "requirement": "| C16 `check_request` | 宿主 → 检查器 | 已接入 | LOCAL。保留并完善现有机制。实际请求及真实接收分别留证；进程启动/预写输入不自动证明检查器读取。 |",
+      "check": "tests/test_closeout_channels.py::C16"
+    },
+    {
+      "obligation_id": "C17",
+      "channel": "checker_findings",
+      "sender": "checker",
+      "recipient": "yanji",
+      "target_scope": "LOCAL",
+      "requirement": "| C17 `checker_findings` | 检查器 → 验迹 | 已接入 | LOCAL。保留检查器原发、宿主实际收到、适配后的观察、M 实际采用值及原始证据关系；四者不得合并覆盖。 |",
+      "check": "tests/test_closeout_channels.py::C17"
+    },
+    {
+      "obligation_id": "C18",
+      "channel": "verdict",
+      "sender": "yanji",
+      "recipient": "delivery",
+      "target_scope": "LOCAL",
+      "requirement": "| C18 `verdict` | M → 交付入口 | 已有专用两端记录 | LOCAL。将实际原判/实收记录关联到统一交接 ID 与清单，复用 `DeliveryTrace` 及其原件，不从同一份结论生成两端。保留具体故障反例。 |",
+      "check": "tests/test_closeout_channels.py::C18"
+    },
+    {
+      "obligation_id": "C19",
+      "channel": "delivery",
+      "sender": "delivery",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C19 `delivery` | 交付入口 → 用户 | 局部功能 | LOCAL。交付动作、目标、实际文件、回执和可供查阅状态单独记录；无独立用户确认时，不宣称用户已收到、读过或接受。 |",
+      "check": "tests/test_closeout_channels.py::C19"
+    },
+    {
+      "obligation_id": "C20",
+      "channel": "readback",
+      "sender": "observer",
+      "recipient": "reconciler",
+      "target_scope": "LOCAL",
+      "requirement": "| C20 `readback` | 观察者 → 对账系统 | 局部功能 | LOCAL。通过显式选定的真实交付目标进行独立读回，记录实际文件/回执的内容摘要及来源，再由对账读取。可复用现有回读代码，无须另建服务；不拿原交付回执冒充读回。 |",
+      "check": "tests/test_closeout_channels.py::C20"
+    },
+    {
+      "obligation_id": "C21",
+      "channel": "original",
+      "sender": "archive",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C21 `original` | 原件存档 → 用户 | 局部功能 | LOCAL。保留可直接查阅的原件引用、内容摘要及提供状态；卷宗是索引，不是原件来源，也不证明人的阅读行为。 |",
+      "check": "tests/test_closeout_channels.py::C21"
+    },
+    {
+      "obligation_id": "C22",
+      "channel": "verdict_report",
+      "sender": "yanji",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C22 `verdict_report` | M → 用户 | 局部功能 | LOCAL。基础验收报告直接提供、可定位原判和证据；记录实际提供版本，不依赖 Agent 或语言编译器。 |",
+      "check": "tests/test_closeout_channels.py::C22"
+    },
+    {
+      "obligation_id": "C23",
+      "channel": "differences",
+      "sender": "reconciler",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C23 `differences` | 对账系统 → 用户 | 局部功能 | LOCAL。基础差异报告直接提供；差异、不完整和未知均保留，且实际提供的报告可回到原件。 |",
+      "check": "tests/test_closeout_channels.py::C23"
+    },
+    {
+      "obligation_id": "C24",
+      "channel": "agent_report",
+      "sender": "agent",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C24 `agent_report` | Agent → 用户 | 未接入直达路径 | LOCAL。提供可直接读取 Agent 原始汇报/输出的入口与来源引用，不经过 M/语言编译器改写，不以 Agent 汇报决定任务完成。可复用现有进程原始输出；不要求开发聊天前端。 |",
+      "check": "tests/test_closeout_channels.py::C24"
+    },
+    {
+      "obligation_id": "C25",
+      "channel": "verdict_explanation",
+      "sender": "yanji",
+      "recipient": "compiler",
+      "target_scope": "LOCAL",
+      "requirement": "| C25 `verdict_explanation` | M → 语言编译器 | 局部功能 | LOCAL。记录编译器真实读取的裁决与合同证据引用；编译器不能从 Agent 摘要反推原判，不修改原判。 |",
+      "check": "tests/test_closeout_channels.py::C25"
+    },
+    {
+      "obligation_id": "C26",
+      "channel": "difference_explanation",
+      "sender": "reconciler",
+      "recipient": "compiler",
+      "target_scope": "LOCAL",
+      "requirement": "| C26 `difference_explanation` | 对账系统 → 语言编译器 | 局部功能 | LOCAL。记录实际提供与读取的原始差异报告，保留丢项、未知和来源；不从验收 PASS 推导对账无差异。 |",
+      "check": "tests/test_closeout_channels.py::C26"
+    },
+    {
+      "obligation_id": "C27",
+      "channel": "explanation",
+      "sender": "compiler",
+      "recipient": "operator",
+      "target_scope": "LOCAL",
+      "requirement": "| C27 `explanation` | 语言编译器 → 用户 | 局部功能 | LOCAL。现有支持领域中的补充解释可直接查阅，与上游原件关联，提供状态可记录；通用自动起草/跨业务解释不纳入本次。 |",
+      "check": "tests/test_closeout_channels.py::C27"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "I01",
+      "requirement": "- **I01 事实与主张分离。** AI/Agent 输出、进程完成、工具返回、用户确认、检查器观测、M 裁决、人工授权、实际交付、对账报告都是不同事实；不得互相替代。",
+      "check": "acceptance/backend-closeout-v1/review.py::I01"
+    },
+    {
+      "id": "I02",
+      "requirement": "- **I02 M 仅按合同与合格证据裁决。** 完整义务分母来自合同；缺项、无资格证据、错误、失败分别保留，不得删项、默认通过或把无证据变成反例。",
+      "check": "acceptance/backend-closeout-v1/review.py::I02"
+    },
+    {
+      "id": "I03",
+      "requirement": "- **I03 权责独立。** 用户决定目标、合同、授权和处置；Agent 提交候选；检查器产出观察；M 产生裁决；执行端和交付入口各自执行授权与其职责内的规则；对账只读并报告差异。对账器、卷宗、语言编译器、信道记录器均不得放行、阻断或改判。",
+      "check": "acceptance/backend-closeout-v1/review.py::I03"
+    },
+    {
+      "id": "I04",
+      "requirement": "- **I04 原件独立。** 每端在自己的真实交接边界留下记录，不由另一端、宿主、对账器或卷宗事后冒写。可以关联原件，不能伪造缺失原件。",
+      "check": "acceptance/backend-closeout-v1/review.py::I04"
+    },
+    {
+      "id": "I05",
+      "requirement": "- **I05 原判与交付不可混淆。** M 原始裁决、交付端实收裁决、实际导出、回读、用户接受/退回分别保留；即使某组件发生故障，也不得以一致性修饰事实或抹除差异。",
+      "check": "acceptance/backend-closeout-v1/review.py::I05"
+    },
+    {
+      "id": "I06",
+      "requirement": "- **I06 版本隔离。** 本轮合同、对象、候选版本、检查器身份、轮次、交接与交付 ID 正确绑定；旧轮证据、旧授权和其他版本不能冒充本轮。",
+      "check": "acceptance/backend-closeout-v1/review.py::I06"
+    },
+    {
+      "id": "I07",
+      "requirement": "- **I07 记录与控制分离。** 对账/卷宗/语言编译/可选信道记录的故障不能变成交付策略，也不能让业务假装成功。若 M 所需证据或真实授权本身缺失，由原有裁决或授权机制处理；不是由对账决定。",
+      "check": "acceptance/backend-closeout-v1/review.py::I07"
+    },
+    {
+      "id": "I08",
+      "requirement": "- **I08 原件可直接查阅。** 不依赖 Agent、可选语言编译器或卷宗才能获得验收、对账和原始记录；卷宗索引不篡改来源。",
+      "check": "acceptance/backend-closeout-v1/review.py::I08"
+    },
+    {
+      "id": "I09",
+      "requirement": "- **I09 本地信任边界诚实。** 同一账户的独立文件/进程只能证明本地观察和关系，不证明厂商级隔离、人类身份、不可伪造性或生产级授权。缺证据时明确 UNKNOWN，不默认发生或未发生。",
+      "check": "acceptance/backend-closeout-v1/review.py::I09"
+    },
+    {
+      "id": "C01",
+      "requirement": "| C01 `intent` | 用户 → 语言编译器 | 局部功能 | LOCAL。保留实际输入原文及版本/来源；编译器记录真实读取的输入。CLI 提交可作为明确的人端动作入口，不推断本人身份；来源缺失如实标记。 |",
+      "check": "tests/test_closeout_channels.py::C01"
+    },
+    {
+      "id": "C02",
+      "requirement": "| C02 `draft_preview` | 语言编译器 → 用户 | 局部功能 | LOCAL。保留实际生成的草案、规则、场景与预览的原始关联；可追溯提供给人的内容与草案摘要；不宣称读过。固定领域之外明确未支持。 |",
+      "check": "tests/test_closeout_channels.py::C02"
+    },
+    {
+      "id": "C03",
+      "requirement": "| C03 `confirmation` | 用户 → 宿主 | 未接入消费端 | LOCAL。确认必须对应原草案及最终合同摘要，宿主真实校验并留下接收/采用记录；同合同不同草案仍分别可识别。未经确认的草案不得自动成为有效合同；直接由用户提交的机器合同有独立明确确认路径，不强制经过语言编译器。 |",
+      "check": "tests/test_closeout_channels.py::C03"
+    },
+    {
+      "id": "C04",
+      "requirement": "| C04 `execution_permission` | 用户 → Harness | 未接入 | LOCAL+BOUNDARY。本地受控执行入口消费明确的执行授权并记录；必要时分别授权检查、Agent 工作/返工。真实 Harness 接收端只能由厂商自身提供。 |",
+      "check": "tests/test_closeout_channels.py::C04"
+    },
+    {
+      "id": "C05",
+      "requirement": "| C05 `delivery_permission` | 用户 → 交付入口 | 未接入消费端 | LOCAL。独立交付授权实际参与入口判断，绑定当前任务、合同、轮次、候选版本、操作及目的地。执行许可、M PASS、人工最终接受均不自动成为交付许可。 |",
+      "check": "tests/test_closeout_channels.py::C05"
+    },
+    {
+      "id": "C06",
+      "requirement": "| C06 `requirements` | 宿主 → M | 局部功能 | LOCAL。保留冻结合同及实际交给、被 M 用于评价的要求。核对全部义务与证据需求，不能从最终 PASS 倒推输入。 |",
+      "check": "tests/test_closeout_channels.py::C06"
+    },
+    {
+      "id": "C07",
+      "requirement": "| C07 `assignment` | 宿主 → Agent | 局部功能 | LOCAL。真实发送工作单，至少一个本地公共协议 Agent 适配器由实际接收方读入并留证。任务、合同、运行 ID 及输入摘要一致；外部未配合的 Agent 收件未知。 |",
+      "check": "tests/test_closeout_channels.py::C07"
+    },
+    {
+      "id": "C08",
+      "requirement": "| C08 `tool_request` | Agent → Harness | 未接入 | BOUNDARY。工具请求真实交接、调用 ID、参数、来源及许可关联；不可用 Agent 叙述替代厂商端记录。 |",
+      "check": "tests/test_closeout_channels.py::C08"
+    },
+    {
+      "id": "C09",
+      "requirement": "| C09 `dispatch` | Harness → Sandbox | 未接入 | BOUNDARY。实际下发的指令、环境、调用 ID、对象/版本及权限范围可关联；真实执行端自行留收件。 |",
+      "check": "tests/test_closeout_channels.py::C09"
+    },
+    {
+      "id": "C10",
+      "requirement": "| C10 `tool_result` | Sandbox → Harness | 未接入 | BOUNDARY。实际结果、状态、原始证据引用和异常完整保留，独立两端可比较。 |",
+      "check": "tests/test_closeout_channels.py::C10"
+    },
+    {
+      "id": "C11",
+      "requirement": "| C11 `tool_reply` | Harness → Agent | 未接入 | BOUNDARY。实际返回内容可与 C10 分别核对；不得把 Sandbox 的结果直接复制为 Agent 的实收记录。 |",
+      "check": "tests/test_closeout_channels.py::C11"
+    },
+    {
+      "id": "C12",
+      "requirement": "| C12 `tool_history` | Harness → 验迹 | 未接入 | BOUNDARY。接入厂商提供的调用、参数、授权及真实返回历史；可定位漏项和重复调用。 |",
+      "check": "tests/test_closeout_channels.py::C12"
+    },
+    {
+      "id": "C13",
+      "requirement": "| C13 `execution` | Sandbox → 验迹 | 未接入独立来源 | BOUNDARY。接入实际环境的独立执行及产物变更记录；已有本地进程记录明确标示本地来源，不重命名为云端原件。 |",
+      "check": "tests/test_closeout_channels.py::C13"
+    },
+    {
+      "id": "C14",
+      "requirement": "| C14 `business_evidence` | 业务事实所有者 → 验迹 | 未接入独立来源 | BOUNDARY。接入业务原始事实、来源、版本、身份及采证时间；测试夹具、本地数据库实验不得冒充生产业务记录。 |",
+      "check": "tests/test_closeout_channels.py::C14"
+    },
+    {
+      "id": "C15",
+      "requirement": "| C15 `claim` | Agent → 验迹 | 局部功能 | LOCAL。保留 Agent 实际提交的候选/询问/阻塞主张以及宿主真实实收；不得将其自动当成 M 的事实证据。 |",
+      "check": "tests/test_closeout_channels.py::C15"
+    },
+    {
+      "id": "C16",
+      "requirement": "| C16 `check_request` | 宿主 → 检查器 | 已接入 | LOCAL。保留并完善现有机制。实际请求及真实接收分别留证；进程启动/预写输入不自动证明检查器读取。 |",
+      "check": "tests/test_closeout_channels.py::C16"
+    },
+    {
+      "id": "C17",
+      "requirement": "| C17 `checker_findings` | 检查器 → 验迹 | 已接入 | LOCAL。保留检查器原发、宿主实际收到、适配后的观察、M 实际采用值及原始证据关系；四者不得合并覆盖。 |",
+      "check": "tests/test_closeout_channels.py::C17"
+    },
+    {
+      "id": "C18",
+      "requirement": "| C18 `verdict` | M → 交付入口 | 已有专用两端记录 | LOCAL。将实际原判/实收记录关联到统一交接 ID 与清单，复用 `DeliveryTrace` 及其原件，不从同一份结论生成两端。保留具体故障反例。 |",
+      "check": "tests/test_closeout_channels.py::C18"
+    },
+    {
+      "id": "C19",
+      "requirement": "| C19 `delivery` | 交付入口 → 用户 | 局部功能 | LOCAL。交付动作、目标、实际文件、回执和可供查阅状态单独记录；无独立用户确认时，不宣称用户已收到、读过或接受。 |",
+      "check": "tests/test_closeout_channels.py::C19"
+    },
+    {
+      "id": "C20",
+      "requirement": "| C20 `readback` | 观察者 → 对账系统 | 局部功能 | LOCAL。通过显式选定的真实交付目标进行独立读回，记录实际文件/回执的内容摘要及来源，再由对账读取。可复用现有回读代码，无须另建服务；不拿原交付回执冒充读回。 |",
+      "check": "tests/test_closeout_channels.py::C20"
+    },
+    {
+      "id": "C21",
+      "requirement": "| C21 `original` | 原件存档 → 用户 | 局部功能 | LOCAL。保留可直接查阅的原件引用、内容摘要及提供状态；卷宗是索引，不是原件来源，也不证明人的阅读行为。 |",
+      "check": "tests/test_closeout_channels.py::C21"
+    },
+    {
+      "id": "C22",
+      "requirement": "| C22 `verdict_report` | M → 用户 | 局部功能 | LOCAL。基础验收报告直接提供、可定位原判和证据；记录实际提供版本，不依赖 Agent 或语言编译器。 |",
+      "check": "tests/test_closeout_channels.py::C22"
+    },
+    {
+      "id": "C23",
+      "requirement": "| C23 `differences` | 对账系统 → 用户 | 局部功能 | LOCAL。基础差异报告直接提供；差异、不完整和未知均保留，且实际提供的报告可回到原件。 |",
+      "check": "tests/test_closeout_channels.py::C23"
+    },
+    {
+      "id": "C24",
+      "requirement": "| C24 `agent_report` | Agent → 用户 | 未接入直达路径 | LOCAL。提供可直接读取 Agent 原始汇报/输出的入口与来源引用，不经过 M/语言编译器改写，不以 Agent 汇报决定任务完成。可复用现有进程原始输出；不要求开发聊天前端。 |",
+      "check": "tests/test_closeout_channels.py::C24"
+    },
+    {
+      "id": "C25",
+      "requirement": "| C25 `verdict_explanation` | M → 语言编译器 | 局部功能 | LOCAL。记录编译器真实读取的裁决与合同证据引用；编译器不能从 Agent 摘要反推原判，不修改原判。 |",
+      "check": "tests/test_closeout_channels.py::C25"
+    },
+    {
+      "id": "C26",
+      "requirement": "| C26 `difference_explanation` | 对账系统 → 语言编译器 | 局部功能 | LOCAL。记录实际提供与读取的原始差异报告，保留丢项、未知和来源；不从验收 PASS 推导对账无差异。 |",
+      "check": "tests/test_closeout_channels.py::C26"
+    },
+    {
+      "id": "C27",
+      "requirement": "| C27 `explanation` | 语言编译器 → 用户 | 局部功能 | LOCAL。现有支持领域中的补充解释可直接查阅，与上游原件关联，提供状态可记录；通用自动起草/跨业务解释不纳入本次。 |",
+      "check": "tests/test_closeout_channels.py::C27"
+    },
+    {
+      "id": "P01",
+      "requirement": "| P01 | 27 条协议通道及各角色关系有单一固定规范。实际代码、架构图、卷宗映射、测试清单之间逐条可对账，不能只检查枚举条数。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P01"
+    },
+    {
+      "id": "P02",
+      "requirement": "| P02 | 每轮应查交接清单由有效合同、已确认任务分配/执行计划、适用的阶段和真实接入配置独立得出，而不是从事后已有记录反推。初始计划及其摘要在对应动作之前保存。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P02"
+    },
+    {
+      "id": "P03",
+      "requirement": "| P03 | 不要求每个任务都发生 27 条通道。清楚区分适用且已接入、适用但未接入、明确不适用、范围未知。缺少真实接入或原计划时不得计作通过，也不能把所有未出现的动作都一概判为 FAIL。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P03"
+    },
+    {
+      "id": "P04",
+      "requirement": "| P04 | 动态调用、返工、合同修改、多次检查、多次交付分别有独立 ID 和可追溯的阶段清单；后续展开用追加记录，不能覆盖原计划。候选尚未形成时版本可暂未知，后续明确绑定，不假造历史版本。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P04"
+    },
+    {
+      "id": "P05",
+      "requirement": "| P05 | 独立核对从有效合同/分配、原始计划、实际源端和实收端逐项核定；报告完整缺失、单端缺失、双端缺失、重复、额外、值/类型/附件/坐标不一致及范围未知。两边都不记但按计划应存在的交接必须可发现。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P05"
+    },
+    {
+      "id": "P06",
+      "requirement": "| P06 | 使用新鲜记录核对本轮。保留原件哈希、证据来源、时间、任务/对象/版本/合同/轮次及交接 ID；清单摘要可外部固定。摘要不能证明作者身份；无可信外部锚时不要声称能识别全部重写。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P06"
+    },
+    {
+      "id": "P07",
+      "requirement": "| P07 | 把实际发送、收到、读取、采用分开。仅有已发送/可供查看记录不意味着已读取；仅有读取不意味着已采用。M 的实际采用值应从输入、归一化及实际裁决原件定位，不靠事后解释；未有证据的环节仍未知。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P07"
+    },
+    {
+      "id": "P08",
+      "requirement": "| P08 | 单端记录错误或失败不由对方补记；记录时机与证据边界明确。传输失败、进程无法启动、超时、响应不可读要留下可得事实，不把预定发送值当成已收值。现有发送记录若在进程结束之后产生，须明确真实发送边界并覆盖中断情形。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P08"
+    },
+    {
+      "id": "P09",
+      "requirement": "| P09 | 用可机读的通道覆盖表关联每条义务的实际接入点、测试、原件、清单、状态、缺口。明确 BOUNDARY 合同验收与生产接入状态是两个字段；不能把边界规范通过标为生产已接入。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::P09"
+    },
+    {
+      "id": "A01",
+      "requirement": "| A01 | 合同确认必须绑定实际确认的草案/直接合同源及摘要。确认之后合同冻结；修改条款或检查器走现有授权修订机制，保留旧版及原判。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A01"
+    },
+    {
+      "id": "A02",
+      "requirement": "| A02 | 本地执行与交付拥有独立授权入口、原件、适用范围和实际消费记录。授权可由明确的用户操作/受信本地授权方签发，不由 Agent、M、对账或编译器自行签发；自动模式可使用明确限定次数、动作范围、期限与版本范围的预授权，不必每次弹窗。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A02"
+    },
+    {
+      "id": "A03",
+      "requirement": "| A03 | 执行前按权限范围核对：任务、合同、操作、当前有效范围、时限/撤销、适用的轮次或前次返工坐标；交付另核对目标、轮次与候选版本。过期、已撤销、错任务、错合同、超范围、不可重用授权不得用于动作。复用现有用户授权能力及适当的隔离，不能只信 JSON 中自填的 `allow`。预授权可限定复用；一次性授权不可重放。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A03"
+    },
+    {
+      "id": "A04",
+      "requirement": "| A04 | 保留现有本地导出政策：M PASS、合格当前版本、无未决问题等既有必要条件，并在正式受控路径检查独立交付许可。授权不等于验收通过；原判为 FAIL 而用户接受某个已实际交付成果，也只产生独立人工决定，不改判。是否新增人工覆盖自动导出政策不在本合同授权范围内，不擅自增加绕过入口。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A04"
+    },
+    {
+      "id": "A05",
+      "requirement": "| A05 | 撤销、拒绝、授权缺失、检查失败、交付未发生、已发生但人工拒绝是不同事实。对账只核对授权与实际动作，不负责施加授权策略，不产生新的放行/阻断指令。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A05"
+    },
+    {
+      "id": "A06",
+      "requirement": "| A06 | 本地用户签发、授权校验与真实厂商身份/沙箱授权分开。任何声称身份与不可篡改的证据必须具备对应可信边界；没有厂商记录时明确未验证。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::A06"
+    },
+    {
+      "id": "D01",
+      "requirement": "| D01 | 将 `attempt_messages.decided()` 对 `reconcile.load_record()` 的通用读取依赖移至已有中立记录设施或等价中立模块；检查其他核心执行/验收/交付对对账、卷宗和语言编译器的非必要依赖。保留严格解析和精确数字语义，不借重构弱化证据校验。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::D01"
+    },
+    {
+      "id": "D02",
+      "requirement": "| D02 | 对账器不可用时，已具备合同、合格证据及授权的执行/验收/交付路径仍按自身规则运行。不得调用对账决定是否交付。对账失败可单独记录，不能抹去原判或真实动作。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::D02"
+    },
+    {
+      "id": "D03",
+      "requirement": "| D03 | 语言编译器不可用时，基础验收、对账报告及原件可直接读取；卷宗不可用时原件依然可以按真实路径/ID 查阅。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::D03"
+    },
+    {
+      "id": "D04",
+      "requirement": "| D04 | 记录、采证、核对或交付中断时保留已有原件及可定位故障的记录；不把记录失败改写为业务失败或成功。必需证据无法取得时，M 按原合同不确定性规则裁决。不得以“补齐观测”为由构造缺失数据。 |",
+      "check": "acceptance/backend-closeout-v1/review.py::D04"
+    },
+    {
+      "id": "V01",
+      "requirement": "- V01：所有适用的交接、合同和授权、M 原判、实际交付及各方原件，均按工程/模块/任务/轮次、交接 ID、对象版本正确索引。跨轮次或版本的错误关联可以被检测，未关联原件保留。",
+      "check": "acceptance/backend-closeout-v1/review.py::V01"
+    },
+    {
+      "id": "V02",
+      "requirement": "- V02：卷宗与 MCP 的查询结果能明确区分原始记录、投影及摘要；直接原件路径和哈希可复查。记录缺失时显示缺口，而不是展示空列表冒充零件完成。",
+      "check": "acceptance/backend-closeout-v1/review.py::V02"
+    },
+    {
+      "id": "V03",
+      "requirement": "- V03：验收、对账、交付和人类决定各自可查；不存在由索引、报告渲染、阅读或解释触发修改合同、授权、裁决及交付的操作。",
+      "check": "acceptance/backend-closeout-v1/review.py::V03"
+    },
+    {
+      "id": "V04",
+      "requirement": "- V04：已有双语报告基于同一底层事实。新增状态和缺口具有中英文一致的语义，保留精确数字、原始字段、文件与哈希引用。语言解释只能补充。",
+      "check": "acceptance/backend-closeout-v1/review.py::V04"
+    },
+    {
+      "id": "T01",
+      "requirement": "| T01 | 运行启用记录的真实本地检查器，正常请求/回复 | 清单、两端消息及实际采用值匹配；原判依据真实值。 |",
+      "check": "tests/test_closeout_scenarios.py::T01"
+    },
+    {
+      "id": "T02",
+      "requirement": "| T02 | 保留发端 41，实际传给验迹 42 | M 按实际采用的 42 裁决；两端记录保留 41/42；对账报告差异，不能仅凭两端定归因。 |",
+      "check": "tests/test_closeout_scenarios.py::T02"
+    },
+    {
+      "id": "T03",
+      "requirement": "| T03 | 检查器不留记录 | 宿主已有原件与 M 判定仍可读取；应有的检查器端记录缺失，不补写。 |",
+      "check": "tests/test_closeout_scenarios.py::T03"
+    },
+    {
+      "id": "T04",
+      "requirement": "| T04 | 按独立计划应有一条完整交接，但双端与局部清单均被省略 | 从独立原始合同/分配或封存计划查到漏项；若外部原计划也不可得，则覆盖范围未知，不能宣称齐全。 |",
+      "check": "tests/test_closeout_scenarios.py::T04"
+    },
+    {
+      "id": "T05",
+      "requirement": "| T05 | 交换或重放旧轮、其他任务、其他合同/版本的记录；另测重复、额外交接 | 对账分别定位错误坐标、重放/重复/额外；不得合并为同一记录。 |",
+      "check": "tests/test_closeout_scenarios.py::T05"
+    },
+    {
+      "id": "T06",
+      "requirement": "| T06 | 只发送未接收；已接收但无读取证据；已读取未采用 | 分别显示对应步骤证据与 UNKNOWN；不由较早阶段推出后续状态。 |",
+      "check": "tests/test_closeout_scenarios.py::T06"
+    },
+    {
+      "id": "T07",
+      "requirement": "| T07 | 用户输入→草案→确认→宿主→实际 M 评价，随后修改草案；同合同不同草案 | 真实确认和实际合同版本匹配；修改或替换不能借原确认；不改变历史。另测直接机器合同路径。 |",
+      "check": "tests/test_closeout_scenarios.py::T07"
+    },
+    {
+      "id": "T08",
+      "requirement": "| T08 | 正常、无授权、拒绝、过期、撤销、错版本、错目的地、一次性重放及合法限定预授权 | 授权端按明确规则判断；无权动作不能执行；对账报告而非授权。执行权限不能代替交付权限，反向亦然。 |",
+      "check": "tests/test_closeout_scenarios.py::T08"
+    },
+    {
+      "id": "T09",
+      "requirement": "| T09 | 真实本地 Agent 收任务、提交候选/询问/阻塞；另模拟 Agent 自报 done | 工作单实收及实际回复分别定位；原始汇报可直接查；自报 done 不成为验收。 |",
+      "check": "tests/test_closeout_scenarios.py::T09"
+    },
+    {
+      "id": "T10",
+      "requirement": "| T10 | 对同一候选加入新义务，故意破坏一个旧义务 | 在新合同未明确退役旧义务时，旧义务仍在分母内且按实际失败裁决；不得只报告新增功能。 |",
+      "check": "tests/test_closeout_scenarios.py::T10"
+    },
+    {
+      "id": "T11",
+      "requirement": "| T11 | M 原判 FAIL，故障使交付入口实收 PASS；在相应受控实验布局下已实际导出 | 原始 FAIL、实收 PASS、实际交付分别留下；报告裁决差异，不因有差异主动阻断/撤回已发生动作。必须保留基线已有故障实验的真实语义，不为新授权路径伪造原件。 |",
+      "check": "tests/test_closeout_scenarios.py::T11"
+    },
+    {
+      "id": "T12",
+      "requirement": "| T12 | M / 交付实收均 PASS，交付文件或回执在导出后被改变；另测同版本交付两次 | 独立回读发现变更；两个交付 ID 和真实目标分别保留，原有裁决不改写。 |",
+      "check": "tests/test_closeout_scenarios.py::T12"
+    },
+    {
+      "id": "T13",
+      "requirement": "| T13 | 对账函数整体不可用；再令对账读取模块不可用 | 在原权限/证据均满足时，M 仍能产生原判、结果与回执，交付入口仍能依据自身政策运行。验证 D01 的反向依赖已解除。 |",
+      "check": "tests/test_closeout_scenarios.py::T13"
+    },
+    {
+      "id": "T14",
+      "requirement": "| T14 | 可选信道记录写入失败、记录被截断；另测专业检查证据确实丢失 | 记录失败不变成交付策略；可查证据保留；缺少必需检查证据不能伪造 PASS。 |",
+      "check": "tests/test_closeout_scenarios.py::T14"
+    },
+    {
+      "id": "T15",
+      "requirement": "| T15 | 卷宗和语言编译器分别不可用 | 原件、验收基础报告、对账基础报告仍可直接查看。 |",
+      "check": "tests/test_closeout_scenarios.py::T15"
+    },
+    {
+      "id": "T16",
+      "requirement": "| T16 | 对同一原始记录生成中英文报告，包含高精度数值、缺失字段、null、不同类型 | 两种报告共享事实；数值与类型不被格式化舍入或补写改变；异常保留。 |",
+      "check": "tests/test_closeout_scenarios.py::T16"
+    },
+    {
+      "id": "T17",
+      "requirement": "| T17 | 在无真实 Harness、Sandbox、外部业务系统的环境运行验收 | 外部通道保持未接入；按合同核对其协议和验证入口，不能生成假生产接入记录或宣称真实授权；受控外部模拟单独标记。 |",
+      "check": "tests/test_closeout_scenarios.py::T17"
+    },
+    {
+      "id": "T18",
+      "requirement": "| T18 | 原始收发与采用数据不一致，卷宗索引被重新摘要但内容与原件矛盾 | 显示真实不一致；可核对的索引矛盾必须被查出，不依赖单纯重新计算摘要判断成立。 |",
+      "check": "tests/test_closeout_scenarios.py::T18"
+    },
+    {
+      "id": "T19",
+      "requirement": "| T19 | 用户只打开报告入口或报告被提供但没有独立阅读确认 | 仅记录可供查看/已提供，不产生代写的阅读、同意、交付授权。 |",
+      "check": "tests/test_closeout_scenarios.py::T19"
+    },
+    {
+      "id": "T20",
+      "requirement": "| T20 | 合同冻结后修改检查器或候选，使用旧证据尝试交付 | 旧证据与授权不得静默续期，当前候选重新绑定并按现有政策处理。 |",
+      "check": "tests/test_closeout_scenarios.py::T20"
+    }
+  ],
+  "baseline_files": {
+    "docs/architecture/yanji-architecture.html": "462329f37b33dda66d4eda68f590831c03e017d392596cde32bf7e67de6ba18a",
+    "src/veritrail/__init__.py": "a37bca230c0a6264436fa665e7787d722bd56404ecbbd3e01542f352350ce657",
+    "src/veritrail/acceptance_evaluation.py": "b976bdb97717dafeb5107559d93302d9b82ad5dd61aeba46bb9cbc8743f3dd25",
+    "src/veritrail/acceptance_plan.py": "d7f913d705fa0b4c78fb3815c6cde6f3e8fb75404051fa47d63986911234d154",
+    "src/veritrail/acceptance_reporting.py": "9ef6bee381ee4724ac1a08848d544fe7c253ea5239b1702896824fb3f4e83eda",
+    "src/veritrail/argument_policy.py": "968330cf5ef10010d94a0b87973d8954303a0e530abdf49781d98f19f88d636f",
+    "src/veritrail/atomic_publish.py": "69cd9d0a1696126a6b9635040b8bf02541641b169e037e113230915dc82ee31a",
+    "src/veritrail/bootstrap_evidence.py": "724d7dab37dad2d5b07b24fe60f58d05d6d04a30518c589a573ac8498d76c9c9",
+    "src/veritrail/bootstrap_lifecycle.py": "5d291d02cb7a27434f8b5ec37fffbac57dc14781076ca151cd12e8e5c2da6850",
+    "src/veritrail/bootstrap_preview.py": "abf13913757a9327649c5d2497ae5cbfbc3fdbd20949ee14dfcdc969793bbdb2",
+    "src/veritrail/canonical.py": "729f6e012d61415dc200e941513c5447f01c41f2030224f68ca94249d482054b",
+    "src/veritrail/command_execution.py": "106e4966a668387632ab284e9c337045f070313dc417b17e5b84dfbeab28fa02",
+    "src/veritrail/command_preview.py": "a2a0bc2ea258cd6c49e79dcf44bbf7321e841b844448a380e21dd6920131153d",
+    "src/veritrail/errors.py": "cac6e1090cf3ab1a432d6fda3979c93f9bd4f7e24d9622fb28f54306a3fe50a3",
+    "src/veritrail/evidence.py": "44279c2281013d1286cbd16e4635db2deb7b404d27affd5434f7ab7eb0726957",
+    "src/veritrail/image_geometry.py": "97343bbb7df95dbb24384c1bd94d8bf85a4c94f2080474e8454825ec1c8f0fa6",
+    "src/veritrail/jsonio.py": "c92c2c5567100db6f0b34a71f5c6a3e206c04ce9c3743272eae3dad05a52e5b5",
+    "src/veritrail/markdown.py": "836907dd36600dd77fc474ec416370d2f3aba7f2040e8c4fdba99aa8ffe6963c",
+    "src/veritrail/plan.py": "f4f2a5cd0f0fd35de72bb15cc7e7eeced97bc5a740f2429084a5bdc294297263",
+    "src/veritrail/privacy.py": "662c0d70086643ddc2fad6cc63dc219b83bc6374467d47d169d03c231a445c5f",
+    "src/veritrail/project_profile.py": "b0d32607ec3b1db0d34551a74947158dc341eafd54ccf8b02160d8d143e1881b",
+    "src/veritrail/resource_limits.py": "4f3905c55ee596bfab81c49d006390b560d2cf9da71264a7c6f363b38cc667f0",
+    "src/veritrail/resources.py": "0e5f576e6e4b094fe9cd8d3d128a2c3214918cb4e4a43ea472daced0280bd774",
+    "src/veritrail/stop_control.py": "97420ba570c2ac2e818eed8fcfb118131643e92f9e7e5151a56d1d5ebcf3609d",
+    "src/veritrail/subject_snapshot.py": "a4229d2fcfe83f23fc894c4d5ca0a4997ff197dd26627444cd17bafa15e2996a",
+    "src/veritrail/windows_job.py": "eb93794ec642912a0104326fb204710a4b52b372d51a2300c75a05f26764ecdd",
+    "src/veritrail/windows_readiness.py": "2db4eb4fe903d20f29329c5ae588981cb8cbd1b24d51b4333f55b58cdfd8f3fb",
+    "src/veritrail/windows_service.py": "b96fb182ffa747f8dd8679919cb28f9aa4342ea9f6d9524e49ca4b68ef8d29e7",
+    "src/veritrail/windows_tcp.py": "c3fa30c85cd395e71463eac3e8c3ae417f47080e7555a8f418f11eabd640abda",
+    "tests/test_agent_review.py": "52064dafbb5c8497c065b3b46aedd0ee3655ef73a249ec90012fb17dbc774319",
+    "tests/test_attempt_review.py": "a7a7847b4ca2dbd1f0fff6081df075db7ba649c25f88f3442bb50fc874641dae",
+    "tests/test_channels.py": "0f41034025fb13587da6ffc12c1a5e993e072ebf00ec46ef7109a45ae7487946",
+    "tests/test_compiler.py": "91c59b94709458cd2ae0c3cb01fc44fbfc26d0675b57bef5ac089b2c5c0eb6cf",
+    "tests/test_component_exchange.py": "2d4faaacaf485763d4aed5879ba4cb3d9d984fdc0a777110403953b9fe6291b5",
+    "tests/test_component_review.py": "ea3281ac29b4e91f398f0072d9f167dcb626c46d6e215ab733e20b64f8b9bb20",
+    "tests/test_decimal_channels.py": "081dcc9e113d5e851248b203b2271056b7c8245a5942e06d893e2f8b5340aeae",
+    "tests/test_decimal_records.py": "e28107d4143a0adab9edd97e28c0b6e5bbcdf03bef47f5073a4a08b9d1d9c4a7",
+    "tests/test_delivery_exchange.py": "2dec09f5bd64240e21bf517268ac39b8a77ffbb3d2daf894caacd2c6acb8b92c",
+    "tests/test_delivery_review.py": "ca5494466db0722feae577be6a01c66ddd11e6d31c32b5d866af2e92afa44630",
+    "tests/test_delivery_trace.py": "cd77ee6b49ec2c2bc7add9225a0011c4a75ffdb6305cf1b8fcadbccc52be7a6d",
+    "tests/test_distributed.py": "5104a49003dbc053e16c822c26e0bfe86714ae47a5eda44ab247a2ed7cbfcda5",
+    "tests/test_doc_paths.py": "a229286462a51c343645bad62278bd679d27c8dab0e25ce937ff32ff1e677984",
+    "tests/test_dossier.py": "42b4786c01386abc9a4d14cf46c3dd94d55fc228e45564ca38f99fb7a9e4583e",
+    "tests/test_dossier_modes.py": "e7ec3722e66424701cc4420abbd23cd568e201a546a3195f6d2fc4a921cded3f",
+    "tests/test_dossier_page.py": "2e410e393d81f8436aa54370560632a00227feba024cd32d7d90016112272f0a",
+    "tests/test_dossier_routes.py": "17c93ce944711dd08128d3de591caf7009965a9718c74d963530628fc3d3e9d2",
+    "tests/test_dossier_snapshot.py": "f832e62fefdf416a83a20dc8e5441b53a7e541fea172a31a71eb41016d846732",
+    "tests/test_harness.py": "30d304d5ad670a9fcc4302eba2c10a2ab2bd65fbe40a6c98d0d3ca0c9e744dcd",
+    "tests/test_human_report.py": "131f7d848220b7b4817d0b04d7b2e5bd39794c596fd46b2afd64096b4028e11a",
+    "tests/test_inbox.py": "746956da184b64ae15c6ff33e2eebcf7300d6a8475333f2ff7ce90ae15162ece",
+    "tests/test_information_boundaries.py": "8b03a004fb53e8174e9dadb505ff6c5aced808020d411a0e96dd0731f6bbce84",
+    "tests/test_language_cli.py": "6b40c1f5e77f9987100c72744de71acbcedfc5c9584e73346967fff1a9b541a6",
+    "tests/test_language_down.py": "2976e3f5b16b2130f05ab5ec7e8284d2f79371b85410c4d2f877a3affc7174dc",
+    "tests/test_language_up.py": "ccbb38b0e71324223cd7215073aeeab9f54b91e9406f39b5e0f40dcf73eb117a",
+    "tests/test_ledger.py": "434e2bb0208e78a47c153a9bbc3d1aa303720f909b016db54e4db0db12c98a07",
+    "tests/test_method_cli.py": "6933586553c800cd55a295fd47eeb336b812a36b86dc3b244e8720b40ab034b4",
+    "tests/test_method_controls_attacks.py": "8b49fa079b908b57f88ca98656cf3a297535bbc148fbca65888a3a142501090a",
+    "tests/test_operating_system.py": "3b1de97e436e3e9ece030af3d5379e9dee9be24d651e71a197dd6203ff252c81",
+    "tests/test_plain_outputs.py": "0a738fc341b61ebe6a5258f2baa048356db3153ec10aaa14e23d2fbe6ae16f9a",
+    "tests/test_product_method.py": "1b7ba5336755b66c1303bd08b071ba89851bd68b0dab3417437eb50710e183f0",
+    "tests/test_product_processes.py": "fb46c5ab67052586e6f07438344a956350cec6e9d5be45ec77630c18dd4efdf9",
+    "tests/test_product_proof.py": "9436c7d9e1630ea8f6ca7086ea6008b9dfb6752bba2abe6c584e1b89958f894e",
+    "tests/test_product_revision.py": "33ff5fe5725a4c2b2be911d7ef2d0ae341db4506ea79f5284a50d572a6afcd75",
+    "tests/test_product_store.py": "2b599d73ce63668292c4a4768269b378840db7fb1e6c030d96d7a7e097cda2d5",
+    "tests/test_product_workflow.py": "f93252668fb4dc298674ed3d1818f8c17506bb56fa94c4f65d8ca8058800708b",
+    "tests/test_public_messages.py": "989e5898cd68e9a1b0f9caf003843a5d82987cebe21e8d4cacc122c833486b1b",
+    "tests/test_raw_bindings.py": "1fe87415616f8b5dce4dc22c33c5aef353c1b589f3b3a828d6417e81c0b54568",
+    "tests/test_reconcile.py": "bffd3159c5603efe504d4956b210945e3cd5a0a673779aec7b7edf1d3290665c",
+    "tests/test_reconciliation_language.py": "8e65375681858e6515447af0fe64852a5e562c03077e00215201a7855204e479",
+    "tests/test_record_schema.py": "e5611a27c09ead2ddd192abd21ca7984b75fe5bfc8df26e16c6a037ae308afb0",
+    "tests/test_records.py": "5bbb4cf7832dd3bd4e8f72ee76266016d2db78d53517d9119bc1c03e8529d07a",
+    "tests/test_report_evidence.py": "4e1870aba9a3d7651e52884a71f4e9129600cdca74ad5c435917562db152c781",
+    "tests/test_run_channels.py": "ef5c23b8b2e106269e146efff4bd462eb71442523c90d3f9efe29dd8a96dc9b1",
+    "tests/test_runtime_boundaries.py": "f0aba6498fd95f28b3b969553e20a44c2c3112792268b31fdc81689c141967a6",
+    "tests/test_sample_language.py": "cad73a79c2af12634a8b99a46a8ee359f52729f24698951eb2326f7498d5d770",
+    "tests/test_summary_size.py": "44abd2f0356ffbfed4a172565ea82ea25618361a100eb820ac6612585461ddb9",
+    "tests/test_ticket_tool.py": "77a0d677bb2e08d3f404479f98959c4ba1bf1779bc585ad90bed37e1a9ab0bc0",
+    "tests/upstream/examples/browser/plan.json": "7e58cbe9a406fae7d9eb1bbeaf66032cce941cfba279a73284512706b00ecdc9",
+    "tests/upstream/examples/minimal/plan.json": "8df398e08a014aa1434c431446bb93218140cbc59dbaab686ca6298aaf9bad8f",
+    "tests/upstream/examples/orchestration/plan.json": "a0208cebb2bdd7626eb4ab0dfba28990aae48c712569630c8683dd918586a01f",
+    "tests/upstream/examples/preflight/plan-proceed.json": "8ba7b1546eaf9cd9b14a52e6f6fd1c1f41bbd468e8b573c4fb6255a3b7e127d6",
+    "tests/upstream/tests/__init__.py": "bfc62c36b33b426dbd7bd73e26f0c1e23068f0a53ea0f810774e2c8484aacb1d",
+    "tests/upstream/tests/support.py": "3bfa01d5b05a2e592aebb6f8aafe137aba12034658b5436a01907c69c14f32df",
+    "tests/upstream/tests/test_acceptance_evaluation.py": "259df66c1bff3fcb309e2aa1f0e57056063b77e6381a2021c861b1ddb079b3bc",
+    "tests/upstream/tests/test_acceptance_plan.py": "38cb3992c66fdaf20edc3dda2903960755b01fc163d8823a0848ee7ce7214c36",
+    "tests/upstream/tests/test_atomic_publish.py": "c4f7ad937afdf0223ed61f0947b05bc0bccdab302ebe80b17469a368a4cd0780",
+    "tests/upstream/tests/test_markdown.py": "afa24981aad4576c6038b4778e4731d7ef5a24978bac2af01d44753be187667f"
+  },
+  "resource_budget": {
+    "platform": "Windows 11 10.0.26300",
+    "python": "3.10.6",
+    "physical_memory_kib": 16547704,
+    "available_memory_kib_at_start": 5704788,
+    "max_parallel_test_processes": 2,
+    "max_evidence_bytes": 268435456,
+    "runtime_dependencies_added": 0,
+    "external_integration": "not_available"
+  },
+  "acceptance_rules": [
+    "Preserve every obligation and baseline counterexample.",
+    "Run all LOCAL paths at actual writer/reader boundaries.",
+    "Test BOUNDARY validation separately from actual integration.",
+    "Record available rather than read for outputs to a human.",
+    "Independent review reads retained originals; implementation status is not an acceptance verdict.",
+    "Manual review obligations remain explicit until user review."
+  ]
+}

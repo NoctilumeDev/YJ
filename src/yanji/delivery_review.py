@@ -166,7 +166,7 @@ def _artifact(path, expected):
     return ("MATCH" if actual["sha256"] == expected else "CHANGED"), actual
 
 
-def _readback(records, report, receipt, expected, destinations):
+def _readback_values(records, report, receipt, expected, destinations):
     issue = records.issue
     target = _explicit(report["destination"], destinations)
     if report["published"] is False:
@@ -221,6 +221,16 @@ def _readback(records, report, receipt, expected, destinations):
         issue("TARGET_RECEIPT_UNREADABLE", "receipt.json", "无法可靠核对交付目录里的收据。",
               "Could not safely check the export receipt.")
         return "UNREADABLE" if state == "MATCH" else state
+    return state
+
+
+def _readback(records, report, receipt, expected, destinations, journal=None):
+    state = _readback_values(records, report, receipt, expected, destinations)
+    reading = {key: report.get(key) for key in ("delivery_id", "attempt_id", "contract_sha256", "destination",
+                                              "actual_sha256", "actual_receipt_sha256")}
+    reading["readback"] = state
+    if journal:
+        journal.emit("sent", "readback", reading)
     return state
 
 
@@ -283,7 +293,7 @@ def _compare(records, report, attempt, source, received, started):
 
 
 def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], requested: dict | None,
-                    finished: dict | None, destinations: list[Path]) -> dict:
+                    finished: dict | None, destinations: list[Path], *, journal=None) -> dict:
     """Read one delivery. A matching export says nothing about whether it passed."""
     path = Path(path)
     records = _Records(path)
@@ -346,7 +356,12 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
         issue("RECEIPT_MISMATCH", "receipt.json", "保存的收据与验收版本或交付记录对不上。",
               "The saved receipt disagrees with the checked version or the delivery records.")
     expected = original.get("candidate_sha256")
-    report["readback"] = _readback(records, report, receipt, expected, destinations)
+    report["readback"] = _readback(records, report, receipt, expected, destinations, journal)
+    if journal:
+        reading = {key: report.get(key) for key in ("delivery_id", "attempt_id", "contract_sha256", "destination",
+                                                  "readback", "actual_sha256", "actual_receipt_sha256")}
+        journal.emit("received", "readback", reading)
+        journal.emit("read", "readback", reading)
     if report["staging"] and not published:
         staging = _explicit(report["staging"], destinations)
         if staging is None:

@@ -33,7 +33,8 @@ def parser(language="zh") -> argparse.ArgumentParser:
     add_display_arguments(result, language=language)
     commands = result.add_subparsers(dest="command", required=True, parser_class=partial(HumanArgumentParser, language=language))
     descriptions = {
-        "init": ("登记任务要求与工作目录", "register task requirements and a workspace"),
+        "init": ("登记兼容测试任务；正式任务使用 controlled-init", "register a legacy test task; use controlled-init for controlled work"),
+        "controlled-init": ("消费用户确认并登记受控任务", "consume operator confirmation and register a controlled task"),
         "verify": ("运行检查并保存结果", "run checks and retain the results"),
         "status": ("检查上次的结果是否仍适用于当前文件", "check whether saved results still apply to the workspace"),
         "work-order": ("查看任务要求和最近反馈", "show task requirements and latest feedback"),
@@ -47,16 +48,26 @@ def parser(language="zh") -> argparse.ArgumentParser:
         p = commands.add_parser(name, help=description, description=description)
         add_display_arguments(p, subcommand=True, language=language, readable_default=name == "explain")
         return p
-    for name in ("init", "verify", "status", "work-order", "propose-revision", "revise", "answer", "run", "deliver"):
+    for name in ("init", "controlled-init", "verify", "status", "work-order", "propose-revision", "revise", "answer", "run", "deliver"):
         p = command(name, choose(descriptions[name], language))
         p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
         if name == "verify":
             p.add_argument("--channels", type=Path, help=t("另存公共消息检查器的交接记录", "record handoffs with public-message checkers separately"))
-        if name in {"init", "propose-revision"}:
+        if name in {"init", "controlled-init", "propose-revision"}:
             p.add_argument("--contract", type=Path, required=True, help=t("任务要求 JSON 文件", "task requirements JSON file"))
-        if name == "init":
+        if name in {"init", "controlled-init"}:
             p.add_argument("--workspace", type=Path, required=True, help=t("待检查程序所在目录", "candidate program directory"))
             p.add_argument("--revision-key", type=Path, help=t("操作者在外部保管的密钥；不提供则不允许修改要求", "operator key kept outside the task; omit to disable revisions"))
+        if name == "controlled-init":
+            p.add_argument("--confirmation", type=Path, required=True, help=t("用户签署的草案或机器合同确认", "operator-signed draft or direct contract confirmation"))
+            p.add_argument("--operator-key", type=Path, required=True, help=t("本地操作者密钥", "local operator key"))
+        if name in {"verify", "run", "deliver"}:
+            p.add_argument("--operator-key", type=Path, help=t("受控任务的本地操作者密钥", "local operator key for a controlled task"))
+            if name == "run":
+                p.add_argument("--work-permission", type=Path, help=t("启动助手的独立许可", "separate permission to start agent work"))
+                p.add_argument("--check-permission", type=Path, help=t("运行检查的独立许可", "separate permission to run checks"))
+            else:
+                p.add_argument("--permission", type=Path, help=t("当前操作的独立许可", "separate permission for this operation"))
         if name == "propose-revision":
             p.add_argument("--ttl-seconds", type=int, default=3600, help=t("修改建议有效期，单位秒", "proposal lifetime in seconds"))
             p.add_argument("--output", type=Path, required=True, help=t("保存具体修改建议的文件", "file for the exact revision proposal"))
@@ -75,6 +86,27 @@ def parser(language="zh") -> argparse.ArgumentParser:
                 "their own side. Earlier attempts stay unchanged."))
         if name == "deliver":
             p.add_argument("--output", type=Path, required=True, help=t("新的导出目录；不会覆盖已有目录", "new export directory; existing directories are not overwritten"))
+    p = command("confirm-task", t("明确确认一份草案或直接提交的机器合同", "explicitly confirm a draft or a directly supplied machine contract"))
+    p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
+    p.add_argument("--source", type=Path, required=True, help=t("草案或合同原件", "original draft or contract"))
+    p.add_argument("--workspace", type=Path, required=True, help=t("任务工作目录", "task workspace"))
+    p.add_argument("--key", type=Path, required=True, help=t("本地操作者密钥", "local operator key"))
+    p.add_argument("--output", type=Path, required=True, help=t("确认原件的新位置", "new confirmation record"))
+    for name in ("authorize-action", "revoke-action"):
+        p = command(name, t("签发有范围的本地许可" if name == "authorize-action" else "撤销本地许可",
+                            "issue a bounded local permission" if name == "authorize-action" else "revoke a local permission"))
+        p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
+        p.add_argument("--key", type=Path, required=True, help=t("本地操作者密钥", "local operator key"))
+        if name == "revoke-action":
+            p.add_argument("--permission", type=Path, required=True, help=t("待撤销许可", "permission to revoke"))
+        else:
+            p.add_argument("--operation", choices=["verify", "agent_work", "deliver"], required=True, help=t("允许的操作", "permitted operation"))
+            p.add_argument("--decision", choices=["allow", "deny"], default="allow", help=t("允许或拒绝", "allow or deny"))
+            p.add_argument("--destination", type=Path, help=t("交付目的地", "delivery destination"))
+            p.add_argument("--ttl-seconds", type=int, default=900, help=t("有效秒数", "lifetime in seconds"))
+            p.add_argument("--max-uses", type=int, default=1, help=t("最多使用次数", "maximum uses"))
+            p.add_argument("--version-scope", choices=["exact", "task_workspace"], default="exact", help=t("精确版本或明确授权本任务工作区", "exact candidate or explicit task workspace preauthorization"))
+            p.add_argument("--output", type=Path, required=True, help=t("许可原件的新位置", "new permission record"))
     p = command("operator-keygen", t("创建操作者密钥，请保存在程序和任务目录之外", "create an operator key outside the candidate and task directories"))
     p.add_argument("--output", type=Path, required=True, help=t("新密钥文件位置", "new key file location"))
     p = command("authorize-revision", t("由操作者逐项签署修改决定", "sign explicit change decisions as the operator"))
@@ -137,6 +169,7 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p.add_argument("--field", help=t("可选，原判采用的 /facts/ 字段路径", "optional /facts/ path in an original decision"))
     p.add_argument("--equals", help=t("与 --field 一起用，填写 JSON 值", "JSON value to compare with --field"))
     p = command("reconcile", t("只读核对历次验收和交付，列出差异与缺失", "compare checks with delivery records without authorizing or changing anything"))
+    p.add_argument("--output", type=Path, help=t("在原件目录外另存基础报告及提供记录", "publish the base report and availability outside the original store"))
     p.add_argument("--channels", type=Path, help=t("同时查这项任务的交接记录", "include this task's handoffs"))
     p.add_argument("--pin", action="append", default=[], help=t("另存的清单摘要，可重复指定", "separately saved plan digest, repeat for each plan"))
     p.add_argument("--message", action="store_true", help=t("按公共消息格式输出报告", "output the report as a message"))
@@ -288,13 +321,14 @@ def main(argv: list[str] | None = None) -> int:
                   if args.human else dumps(message))
             return 0
         if args.command == "records":
-            from .reconcile import load_record
+            from .record_io import load_record
             print(dumps(describe(load_record(args.input), language=args.lang, source=str(args.input))))
             return 0
         if args.command == "reconcile":
-            from .reconcile import reconcile, render_reconciliation
+            from .reconcile import reconcile, render_reconciliation, save_report
             from .message_io import technical_review
-            report = reconcile(args.store, args.task, args.delivery, channels=args.channels, pins=args.pin)
+            report = (save_report(args.store, args.task, args.output, args.delivery, channels=args.channels, pins=args.pin)
+                      if args.output else reconcile(args.store, args.task, args.delivery, channels=args.channels, pins=args.pin))
             if args.message:
                 from .message_io import wrap_review
                 if args.human:
@@ -318,7 +352,22 @@ def main(argv: list[str] | None = None) -> int:
         product = None
         if name not in {"operator-keygen", "authorize-revision", "sample", "demo", "method-sample", "method-demo"}:
             product = Product(args.store)
-        if name == "init":
+        if name == "controlled-init":
+            value = product.create(args.task, read_json(args.contract), args.workspace, revision_key=args.revision_key,
+                                   confirmation=args.confirmation, operator_key=args.operator_key)
+        elif name == "confirm-task":
+            from .permissions import confirm
+            value = confirm(args.source, task_id=args.task, store=args.store, workspace=args.workspace,
+                            key_path=args.key, output=args.output)
+        elif name == "authorize-action":
+            from .permissions import issue
+            value = issue(product.store, args.task, args.operation, key_path=args.key, output=args.output,
+                destination=args.destination, ttl_seconds=args.ttl_seconds, max_uses=args.max_uses,
+                version_scope=args.version_scope, decision=args.decision)
+        elif name == "revoke-action":
+            from .permissions import revoke
+            value = revoke(product.store, args.task, args.permission, key_path=args.key)
+        elif name == "init":
             value = product.create(args.task, read_json(args.contract), args.workspace, revision_key=args.revision_key)
         elif name == "propose-revision":
             value = product.propose_revision(args.task, read_json(args.contract), ttl_seconds=args.ttl_seconds)
@@ -328,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
             value = create_operator_key(args.output)
         elif name == "authorize-revision":
             from .revision import authorize
-            from .reconcile import load_record
+            from .record_io import load_record
             proposal = load_record(args.proposal, legacy=True)
             value = authorize(proposal, args.key, load_record(args.decisions, legacy=True), ttl_seconds=args.ttl_seconds)
             if args.message:
@@ -339,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             write_json(args.output, value)
         elif name == "revise":
-            from .reconcile import load_record
+            from .record_io import load_record
             from . import exchange, message_io, revision
             approval = load_record(args.authorization, legacy=True)
             if isinstance(approval, dict) and approval.get("schema_version") == exchange.PROTOCOL:
@@ -347,7 +396,7 @@ def main(argv: list[str] | None = None) -> int:
                 approval = message_io.approval_for(approval, load_record(folder / "proposal.json", legacy=True))
             value = product.revise(args.task, args.proposal_id, approval, args.key)
         elif name == "verify":
-            value = product.verify(args.task, channels=args.channels)
+            value = product.verify(args.task, channels=args.channels, permission=args.permission, operator_key=args.operator_key)
             if args.human and args.channels:
                 capture = value["channel_capture"]
                 if capture["missing"]:
@@ -360,9 +409,10 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "answer":
             value = product.answer(args.task, args.text)
         elif name == "run":
-            value = product.run_agent(args.task, read_json(args.agent), args.max_attempts, channels=args.channels)
+            value = product.run_agent(args.task, read_json(args.agent), args.max_attempts, channels=args.channels,
+                work_permission=args.work_permission, check_permission=args.check_permission, operator_key=args.operator_key)
         elif name == "deliver":
-            value = product.deliver(args.task, args.output)
+            value = product.deliver(args.task, args.output, permission=args.permission, operator_key=args.operator_key)
         elif name in {"method-sample", "method-demo"}:
             from .method_examples import sample, demo
             value = sample(args.output) if name == "method-sample" else demo(args.output)

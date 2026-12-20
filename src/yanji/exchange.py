@@ -13,6 +13,7 @@ from . import json_values
 
 PROTOCOL = "yanji-message/1"
 DECIMAL_PROTOCOL = "yanji-message/1+decimal"
+HANDOFF_PROTOCOL = "yanji-handoff/2"
 _TEXT = {"type": "string", "pattern": r"\S"}
 _HASH = {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64}
 _TIME = {"type": "string", "format": "date-time",
@@ -120,17 +121,19 @@ _EVENTS["channel_host_plan"] = ("contract", "host", _EVENTS["channel_plan"][2])
 
 # The decimal profile cannot grant permission or change which evidence M accepts.
 _DECIMAL_EVENTS = _ENDPOINTS | {"channel_plan", "reconciliation"}
+_HANDOFF_EVENTS = _ENDPOINTS | {"channel_host_plan"}
 
 
 def _shape(event, protocol=PROTOCOL):
-    if protocol != PROTOCOL and not (protocol == DECIMAL_PROTOCOL and event in _DECIMAL_EVENTS):
+    if protocol != PROTOCOL and not (protocol == DECIMAL_PROTOCOL and event in _DECIMAL_EVENTS
+                                    or protocol == HANDOFF_PROTOCOL and event in _HANDOFF_EVENTS):
         raise ValueError("Unsupported message format for this event")
     kind, source, payload = _EVENTS[event]
     return _object(
         schema_version=_constant(protocol), kind=_constant(kind), event=_constant(event),
         task_id=_TEXT, object_id=_TEXT,
         version=_HASH if event in {"check_request", "observation", "findings", "verdict"} else _optional(_HASH),
-        contract_sha256=_optional(_HASH) if event == "reconciliation" else _HASH, run_id=_TEXT,
+        contract_sha256=_optional(_HASH) if event == "reconciliation" or protocol == HANDOFF_PROTOCOL else _HASH, run_id=_TEXT,
         source=_constant(source) if source else {"enum": sorted({s for pair in ROUTES.values() for s in pair})},
         recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
         missing=_array(_TEXT), evidence=_array(_object(path=_TEXT, sha256=_HASH)), data=payload, sha256=_HASH)
@@ -138,7 +141,8 @@ def _shape(event, protocol=PROTOCOL):
 
 def schema(protocol=PROTOCOL):
     """Return a portable JSON Schema. Cross-record checks still require validate()."""
-    events = [key for key in _EVENTS if protocol == PROTOCOL or key in _DECIMAL_EVENTS]
+    events = [key for key in _EVENTS if protocol == PROTOCOL or
+              key in (_HANDOFF_EVENTS if protocol == HANDOFF_PROTOCOL else _DECIMAL_EVENTS)]
     shared = _shape(events[0], protocol)
     variant = ("kind", "event", "version", "contract_sha256", "source", "reply_to", "data")
     for field in variant:
@@ -232,7 +236,11 @@ def _contents(record):
     elif event in {"channel_plan", "channel_host_plan"}:
         from .channels import validate_plan
         validate_plan(record)
+        if record["contract_sha256"] is None and any(row["channel"] != "intent" for row in data["transfers"]):
+            raise ValueError("Only pre-contract intent may have unknown contract scope")
     elif event in _ENDPOINTS:
+        if record["contract_sha256"] is None and data["channel"] != "intent":
+            raise ValueError("This handoff needs a known contract")
         if record["source"] != channel_writer(event, data["channel"]):
             raise ValueError("Wrong writer for this handoff")
     elif event == "reconciliation":
@@ -261,7 +269,7 @@ def _contents(record):
 
 
 def _digest(body):
-    if body["schema_version"] == DECIMAL_PROTOCOL:
+    if body["schema_version"] in {DECIMAL_PROTOCOL, HANDOFF_PROTOCOL}:
         return json_values.sha256_json(body, exact=True)
     # Historical wire digests are never calculated with the decimal profile.
     try:
@@ -330,7 +338,7 @@ def reply(parent, event, data, *, missing=(), evidence=(), recorded_at=None):
 
 
 def load(path, **checks):
-    from .reconcile import load_record
+    from .record_io import load_record
     record = load_record(Path(path))
     if isinstance(record, dict) and record.get("schema_version") == PROTOCOL:
         record = json_values.as_legacy(record)

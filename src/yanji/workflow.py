@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
+import re
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -18,7 +19,7 @@ import veritrail
 from testlab.harness import observer_for, projected_facts
 from veritrail.canonical import sha256_json
 
-from . import agents, attempt_messages, command_adapter, delivery, exchange, revision
+from . import agents, attempt_messages, command_adapter, delivery, exchange, handoffs, permissions, revision
 from .artifacts import checked_path, snapshot_tree, tree_identity, verify_snapshot
 from .contract import validate_contract
 from .proof import evaluate
@@ -85,7 +86,8 @@ class Product:
         write_json(selection, {"authorities": authorities, "identity": current,
                                "sha256": sha256_json(current)})
 
-    def create(self, task_id: str, contract: dict, workspace: Path, *, revision_key: Path | None = None) -> dict:
+    def create(self, task_id: str, contract: dict, workspace: Path, *, revision_key: Path | None = None,
+               confirmation=None, operator_key=None) -> dict:
         contract = validate_contract(contract)
         workspace = checked_path(Path(workspace))
         if _overlap(workspace, self.root):
@@ -94,11 +96,22 @@ class Product:
         forbidden = [workspace, self.root] + [Path(c["adapter"]["pack"]) for c in contract["checks"]
                                               if c["adapter"]["kind"] == "command"]
         authority = revision.bind_authority(revision_key, forbidden) if revision_key is not None else None
+        confirmed = None
+        if confirmation is not None or operator_key is not None:
+            if confirmation is None or operator_key is None:
+                raise permissions.PermissionError("Supply both confirmation and operator key")
+            confirmed = permissions.accept_confirmation(confirmation, contract=contract, task_id=task_id,
+                store=self.root, workspace=workspace, key_path=operator_key)
+            if revision_key is None:
+                authority = revision.bind_authority(operator_key, forbidden)
         with self.store.locked(task_id):
             state = self.store.create(task_id, contract, workspace, revision_authority=authority)
             try:
                 self._freeze_authorities(task_id, contract, state["revision"])
+                if confirmed is not None:
+                    permissions.bind_confirmation(self.store, task_id, *confirmed, confirmation)
             except Exception:
+                state = self.store.load(task_id)
                 state["status"] = "BLOCKED"
                 self.store.save(task_id, state)
                 raise
@@ -161,7 +174,7 @@ class Product:
                     raise ValueError("Selected external verification package or executable changed")
         return state, contract, selection
 
-    def verify(self, task_id: str, *, channels=None) -> dict:
+    def verify(self, task_id: str, *, channels=None, permission=None, operator_key=None, assignment_id=None) -> dict:
         with self.store.locked(task_id):
             state, contract, selection = self._selected(task_id)
             if contract["open_questions"] or state.get("questions"):
@@ -170,18 +183,43 @@ class Product:
             if channels is not None:
                 from .check_channels import CheckJournal
                 journal = CheckJournal(channels, contract, self.root, Path(state["workspace"]))
+            authorized_candidate = tree_identity(Path(state["workspace"]))["sha256"]
+            permissions.require(self.store, state, "verify", permission=permission, key_path=operator_key,
+                                candidate_sha256=authorized_candidate)
             attempt_id, attempt = self.store.new_attempt(task_id)
             observations = {}
             try:
                 snapshot = snapshot_tree(Path(state["workspace"]), attempt / "candidate")
+                if snapshot["sha256"] != authorized_candidate:
+                    raise ValueError("Candidate changed after execution permission was checked")
                 request = {"task_id": task_id, "attempt_id": attempt_id,
                            "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                            "candidate_sha256": snapshot["sha256"],
                            "contract_sha256": sha256_json(contract),
                            "tools_sha256": selection["sha256"]}
+                if assignment_id is not None:
+                    if not isinstance(assignment_id, str) or not re.fullmatch(r"agent-[0-9a-f]{32}", assignment_id):
+                        raise ValueError("Invalid assignment ID")
+                    agent_input = self.store.task_dir(task_id) / "agent-runs" / assignment_id / "request.json"
+                    original_assignment = exchange.load(agent_input, event="assignment")
+                    if original_assignment["task_id"] != task_id or original_assignment["contract_sha256"] != request["contract_sha256"]:
+                        raise ValueError("Assignment does not match the submitted candidate")
+                    request["assignment"] = {"run_id": assignment_id, "sha256": original_assignment["sha256"]}
                 write_json(attempt / "request.json", request)
                 write_json(attempt / "contract.json", contract)
                 write_json(attempt / "selection.json", selection)
+                flow = None
+                if state.get("control_authority"):
+                    routes = [("requirements", None), ("verdict_report", None), ("original", None)]
+                    for check in contract["checks"]:
+                        if check["adapter"].get("protocol") == exchange.PROTOCOL:
+                            routes.extend([("check_request", check["id"]), ("checker_findings", check["id"])])
+                    flow = handoffs.Journal.begin(self.store.task_dir(task_id) / "communication" / attempt_id,
+                        self.store.task_dir(task_id) / "expected" / (attempt_id + ".json"),
+                        handoffs.scope(task_id, contract, attempt_id, snapshot["sha256"]), routes,
+                        basis={"request": request, "contract": handoffs.reference(attempt / "contract.json"),
+                               "selection": handoffs.reference(attempt / "selection.json")}, external_applicable=True)
+                    handoffs.note(self.store, task_id, flow)
                 for name, source in host_sources().items():
                     target = attempt / "tool-sources" / name
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -192,6 +230,8 @@ class Product:
                 checks_root = attempt / "checks"
                 checks_root.mkdir()
                 questions = attempt_messages.begin(attempt, contract, request)
+                if flow:
+                    flow.emit("sent", "requirements", {"contract": contract}, originals=[attempt / "contract.json"])
                 if journal:
                     journal.begin(questions)
                 for check in contract["checks"]:
@@ -213,6 +253,8 @@ class Product:
                                        if spec.get("protocol") == exchange.PROTOCOL else {})
                             if journal and options:
                                 options["journal"] = journal
+                            if flow and options:
+                                options["handoff"] = flow
                             observed = command_adapter.observe(selection["authorities"][check_id],
                                                                Path(snapshot["root"]), request,
                                                                checks_root / check_id, **options)
@@ -234,9 +276,14 @@ class Product:
                 write_json(attempt / "observations.json", observations)
                 attempt_messages.observed(attempt, observations, questions)
                 frozen, received = attempt_messages.inputs(attempt, contract, request, observations)
-                result = evaluate(frozen, request, received, attempt / "acceptance")
+                result = evaluate(frozen, request, received, attempt / "acceptance", **({"journal": flow} if flow else {}))
                 attempt_messages.decided(attempt, contract, request)
                 write_json(attempt / "result.json", result)
+                if flow:
+                    flow.available("verdict_report", {"m_verdict": result["m_verdict"], "coverage": result["coverage"]},
+                                   originals=[attempt / "acceptance" / "acceptance-report.json", attempt / "result.json"])
+                    flow.available("original", {"attempt_id": attempt_id}, originals=[attempt / "request.json",
+                        attempt / "contract.json", attempt / "observations.json", attempt / "result.json"])
                 receipt = {"message_protocol": exchange.PROTOCOL, "request": request, "candidate": snapshot,
                            "contract_sha256": request["contract_sha256"], "tools_sha256": request["tools_sha256"],
                            "execution_status": result["execution_status"], "m_verdict": result["m_verdict"],
@@ -251,6 +298,8 @@ class Product:
                                         "m_verdict": checked["m_verdict"], "delivery_eligible": checked["delivery_eligible"]})
                 if journal:
                     checked["channel_capture"] = journal.summary()
+                if flow:
+                    checked["handoffs"] = {**flow.descriptor(), "missing": flow.missing}
                 return checked
             except (Exception, KeyboardInterrupt) as exc:
                 state = self.store.load(task_id)
@@ -365,17 +414,20 @@ class Product:
             self.store.append_event(task_id, "ANSWER_RECORDED", record)
         return self.status(task_id)
 
-    def run_agent(self, task_id: str, spec: dict, max_attempts: int, *, channels=None) -> dict:
+    def run_agent(self, task_id: str, spec: dict, max_attempts: int, *, channels=None,
+                  work_permission=None, check_permission=None, operator_key=None) -> dict:
         # A task has one active owner. Nested calls reuse the same thread's OS
         # lock; another process cannot revise/verify/export midway through a run.
         with self.store.locked(task_id):
             captures = []
-            outcome = self._run_agent_locked(task_id, spec, max_attempts, channels=channels, captures=captures)
+            outcome = self._run_agent_locked(task_id, spec, max_attempts, channels=channels, captures=captures,
+                work_permission=work_permission, check_permission=check_permission, operator_key=operator_key)
             if channels is not None:
                 outcome["channel_captures"] = captures
             return outcome
 
-    def _run_agent_locked(self, task_id: str, spec: dict, max_attempts: int, *, channels, captures) -> dict:
+    def _run_agent_locked(self, task_id: str, spec: dict, max_attempts: int, *, channels, captures,
+                          work_permission=None, check_permission=None, operator_key=None) -> dict:
         if isinstance(max_attempts, bool) or not 1 <= max_attempts <= 100:
             raise ValueError("max_attempts must be between 1 and 100")
         for _ in range(max_attempts):
@@ -390,7 +442,18 @@ class Product:
                 from .check_channels import CheckJournal
                 CheckJournal(channels, order["contract"], self.root, Path(order["workspace"]))
             directory = self.store.task_dir(task_id) / "agent-runs" / ("agent-" + uuid.uuid4().hex)
-            response = agents.invoke(spec, order, Path(order["workspace"]), directory)
+            permissions.require(self.store, self.store.load(task_id), "agent_work",
+                permission=work_permission, key_path=operator_key,
+                candidate_sha256=tree_identity(Path(order["workspace"]))["sha256"], attempt_id=directory.name)
+            flow = None
+            if self.store.load(task_id).get("control_authority") and spec.get("protocol") == exchange.PROTOCOL:
+                flow = handoffs.Journal.begin(self.store.task_dir(task_id) / "communication" / directory.name,
+                    self.store.task_dir(task_id) / "expected" / (directory.name + ".json"),
+                    handoffs.scope(task_id, order["contract"], directory.name),
+                    [("assignment", None), ("claim", None), ("agent_report", None)],
+                    basis={"order": order, "agent_configuration": spec}, external_applicable=True)
+                handoffs.note(self.store, task_id, flow)
+            response = agents.invoke(spec, order, Path(order["workspace"]), directory, **({"journal": flow} if flow else {}))
             with self.store.locked(task_id):
                 state = self.store.load(task_id)
                 self.store.append_event(task_id, "AGENT_RESPONSE", {"directory": str(directory), "response": response})
@@ -405,7 +468,8 @@ class Product:
             if response["action"] != "candidate":
                 stop = "ABORTED" if (response.get("process") or {}).get("status") == "ABORTED" else response["action"].upper()
                 return {**self.status(task_id), "stop_reason": stop, "aborted": stop == "ABORTED", "agent_response": response}
-            result = self.verify(task_id, channels=channels)
+            result = self.verify(task_id, channels=channels, permission=check_permission, operator_key=operator_key,
+                                 assignment_id=directory.name if flow else None)
             if channels is not None:
                 # A failed recheck can omit the request. The task lock still binds
                 # latest_attempt to the verification that just returned.
@@ -417,5 +481,6 @@ class Product:
                 return {"stop_reason": "VERIFIED", **self.status(task_id)}
         return {"stop_reason": "BUDGET_EXHAUSTED", **self.status(task_id)}
 
-    def deliver(self, task_id: str, destination: Path) -> dict:
-        return delivery.export(self.store, task_id, Path(destination), self._recheck, capture_source=True)
+    def deliver(self, task_id: str, destination: Path, *, permission=None, operator_key=None) -> dict:
+        return delivery.export(self.store, task_id, Path(destination), self._recheck, capture_source=True,
+                               permission=permission, operator_key=operator_key)

@@ -40,6 +40,10 @@ def roles(kind, section, ref):
         }.get(ref.get("role"), {"authorization": "unmatched"})
     if ref.get("generated"):
         return {"reconciliation": "output", "dossier": "basis"}
+    if name.startswith(("communication/", "expected/")):
+        return {"channels": "basis", "reconciliation": "basis"}
+    if name.startswith("control/"):
+        return {"authorization": "basis", "host": "context"}
     if kind == "agent":
         if name == "request.json":
             return {"agent": "input", "host": "output", "ai": "context"}

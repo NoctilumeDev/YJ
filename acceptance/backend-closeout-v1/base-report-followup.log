@@ -1,0 +1,7 @@
+test_T13_T15_report_function_compiler_and_dossier_unavailable (test_closeout_failures.Failures) ... ok
+test_T04_both_endpoints_and_wire_plan_missing (test_closeout_channels.Channels) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.320s
+
+OK

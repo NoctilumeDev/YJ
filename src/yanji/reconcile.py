@@ -17,6 +17,7 @@ from .artifacts import checked_path
 from .attempt_review import review_attempt
 from .delivery_review import destination_names, review_delivery
 from .reconciliation_text import render_reconciliation
+from .record_io import load_record
 from .store import _task_id
 
 
@@ -31,17 +32,6 @@ _EXPORT = ("destination", "attempt_id", "contract_sha256", "candidate_sha256", "
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
-
-
-def load_record(path: Path, *, legacy=False):
-    """Read exact JSON. Require a decimal round trip for older consumers."""
-    try:
-        raw = read_stable_bytes(checked_path(path), label="record", max_bytes=32 * 1024 * 1024)
-        return json_values.loads(raw, legacy=legacy)
-    except json_values.PrecisionLoss:
-        raise
-    except _ERRORS as exc:
-        raise ValueError("Could not safely read this JSON record") from exc
 
 
 def _same(a, b):
@@ -290,7 +280,7 @@ def _attempts(history, tools):
     return rows
 
 
-def _deliveries(history, attempts, destinations):
+def _deliveries(history, attempts, destinations, readback_journals=None):
     starts = history.index(["DELIVERY_REQUESTED"], "delivery_id", _DELIVERY)
     ends = history.index(["DELIVERY_FINISHED"], "delivery_id", _DELIVERY)
     names = history.entries("deliveries", _DELIVERY, optional=True)
@@ -304,7 +294,8 @@ def _deliveries(history, attempts, destinations):
         start = starts[name][0] if len(starts[name]) == 1 else None
         end = ends[name][0] if len(ends[name]) == 1 else None
         row = review_delivery(history.task / "deliveries" / name, history.task.name, attempts,
-                              start and start["data"], end and end["data"], destinations)
+                              start and start["data"], end and end["data"], destinations,
+                              **({"journal": readback_journals[name]} if readback_journals and name in readback_journals else {}))
         rows.append(row)
         issues = row["issues"]
         if len(starts[name]) > 1 or len(ends[name]) > 1 or (start and end and positions[id(start)] >= positions[id(end)]):
@@ -339,14 +330,14 @@ def _deliveries(history, attempts, destinations):
     return rows, [{k: item.get(k) for k in _EXPORT} for item in unmatched]
 
 
-def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=()) -> dict:
+def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=(), journal=None, readback_journals=None) -> dict:
     """Compare the local task records. No lock, update, agent or external checker runs."""
     task = checked_path(Path(root) / _task_id(task_id))
     if not task.is_dir() or task.name != task_id or not any(task.iterdir()):
         raise ValueError("Task records not found")
     history = _History(task)
     attempts = _attempts(history, history.contracts())
-    deliveries, unmatched = _deliveries(history, attempts, tuple(destinations or ()))
+    deliveries, unmatched = _deliveries(history, attempts, tuple(destinations or ()), readback_journals)
     agents = review_agents(task, history.events)
     for rows, key, folder in ((attempts.values(), "attempt_id", "attempts"),
                               (deliveries, "delivery_id", "deliveries"), (agents, "agent_id", None)):
@@ -374,4 +365,37 @@ def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=
         report["generated_at"] = _now()
     elif pins:
         raise ValueError("Provide --channels with --pin")
+    from .handoffs import append_task_review
+    append_task_review(report, task, history.events)
+    if journal:
+        if "difference_explanation" in journal.slots:
+            journal.emit("sent", "difference_explanation", report)
+        journal.available("differences", report)
+    return report
+
+
+def save_report(root, task_id, output, destinations=(), *, channels=None, pins=()):
+    """Explicitly publish the base report and its availability without a compiler."""
+    from uuid import uuid4
+    from . import handoffs
+    from .artifacts import paths_overlap
+    from .record_io import write_record
+    root, output = checked_path(Path(root)), checked_path(Path(output), exists=False)
+    if paths_overlap(root, output):
+        raise ValueError("Publish reports outside the original task store")
+    output.mkdir(parents=True, exist_ok=False)
+    task = checked_path(root / _task_id(task_id))
+    latest = _History(task).latest
+    contract_path = task / "contracts" / f"{latest['revision']:04d}.json"
+    contract = load_record(contract_path)
+    journal = handoffs.Journal.begin(output / "handoffs", output / "expected.json",
+        handoffs.scope(task_id, contract, "review-" + uuid4().hex), [("differences", None)],
+        basis={"operation": "publish-base-review", "contract": handoffs.reference(contract_path),
+               "selected_destinations": [str(p) for p in destinations]})
+    readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations)
+    report = reconcile(root, task_id, destinations, channels=channels, pins=pins,
+                       journal=journal, readback_journals=readbacks)
+    write_record(output / "reconciliation.json", report)
+    for language in ("zh", "en"):
+        (output / (language + ".md")).write_text(render_reconciliation(report, language), encoding="utf-8")
     return report

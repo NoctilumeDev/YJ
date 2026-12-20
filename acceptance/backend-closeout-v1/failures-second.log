@@ -1,0 +1,50 @@
+test_T05_real_endpoint_wrong_coordinates_replay_duplicate_and_extra (test_closeout_failures.Failures) ... ERROR
+test_T06_T14_timeout_sent_read_but_no_reply_then_optional_truncation (test_closeout_failures.Failures) ... ok
+test_T08_T20_wrong_task_contract_reverse_permission_and_tool_revision (test_closeout_failures.Failures) ... ok
+test_T10_new_obligation_does_not_remove_failed_old_obligation (test_closeout_failures.Failures) ... ok
+test_T13_T15_report_function_compiler_and_dossier_unavailable (test_closeout_failures.Failures) ... ok
+test_T14_required_raw_evidence_missing_never_becomes_PASS (test_closeout_failures.Failures) ... ok
+test_T18_V01_V03_real_dossier_index_cannot_hide_source_disagreement (test_closeout_failures.Failures) ... ok
+test_T06_T19_send_receive_read_adopt_and_no_invented_human_receipt (test_closeout_boundaries.Boundaries) ... FAIL
+test_T06_launch_failure_has_input_but_no_sent_callback (test_closeout_boundaries.Boundaries) ... ok
+test_T17_all_seven_external_and_execution_permission_boundaries (test_closeout_boundaries.Boundaries) ... ok
+
+======================================================================
+ERROR: test_T05_real_endpoint_wrong_coordinates_replay_duplicate_and_extra (test_closeout_failures.Failures)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\lenovo\.codex\worktrees\yj-backend-final\tests\test_closeout_failures.py", line 57, in test_T05_real_endpoint_wrong_coordinates_replay_duplicate_and_extra
+    write_json(self.f.root/'T05-review.json', report)
+  File "C:\Users\lenovo\.codex\worktrees\yj-backend-final\src\yanji\store.py", line 40, in write_json
+    raw = canonical_json_bytes(value) + b"\n"
+  File "C:\Users\lenovo\.codex\worktrees\yj-backend-final\src\veritrail\canonical.py", line 11, in canonical_json_bytes
+    return json.dumps(
+  File "D:\python-3.10.6\lib\json\__init__.py", line 238, in dumps
+    **kw).encode(obj)
+  File "D:\python-3.10.6\lib\json\encoder.py", line 199, in encode
+    chunks = self.iterencode(o, _one_shot=True)
+  File "D:\python-3.10.6\lib\json\encoder.py", line 257, in iterencode
+    return _iterencode(o, 0)
+  File "D:\python-3.10.6\lib\json\encoder.py", line 179, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type Decimal is not JSON serializable
+
+======================================================================
+FAIL: test_T06_T19_send_receive_read_adopt_and_no_invented_human_receipt (test_closeout_boundaries.Boundaries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\lenovo\.codex\worktrees\yj-backend-final\tests\test_closeout_boundaries.py", line 75, in test_T06_T19_send_receive_read_adopt_and_no_invented_human_receipt
+    self.assertEqual((row['read'],row['adopted']),('RECORDED','UNKNOWN'))
+AssertionError: Tuples differ: ('UNKNOWN', 'UNKNOWN') != ('RECORDED', 'UNKNOWN')
+
+First differing element 0:
+'UNKNOWN'
+'RECORDED'
+
+- ('UNKNOWN', 'UNKNOWN')
++ ('RECORDED', 'UNKNOWN')
+
+----------------------------------------------------------------------
+Ran 10 tests in 51.602s
+
+FAILED (failures=1, errors=1)
