@@ -144,7 +144,8 @@ class Repairs(unittest.TestCase):
 
     def test_F04_failed_formal_publication_is_not_available(self):
         self.setup.verify()
-        output = self.f.root / 'failed-report'
+        # Match save_report's canonical path, including Windows short-name aliases.
+        output = (self.f.root / 'failed-report').resolve()
         real = record_io.write_record
         def fail(path, value):
             if Path(path) == output/'reconciliation.json':
@@ -173,7 +174,7 @@ class Repairs(unittest.TestCase):
 
     def test_F04_partial_translation_does_not_claim_complete_publication(self):
         self.setup.verify()
-        output = self.f.root/'partial-report'
+        output = (self.f.root/'partial-report').resolve()
         real = Path.write_text
         def fail(path, *args, **kwargs):
             if path == output/'en.md':
