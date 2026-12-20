@@ -16,8 +16,8 @@ scope = {k:request[k] for k in ("task_id","object_id","version","contract_sha256
 # The checker receives the same command and reads only the corresponding host plan.
 case, lane = response.resolve().relative_to(base.resolve()).parts[:2]
 wire = base / case / lane / "wire"
-plan_file, = (wire / "host").glob("*/record.json")
-plan = json.loads(plan_file.read_bytes())
+records = (json.loads(path.read_bytes()) for path in (wire / "host").glob("*/record.json"))
+plan, = (record for record in records if record.get("event") == "channel_host_plan")
 assert all(plan[k] == v for k, v in scope.items())
 
 def encoded(body, fragment=None):
