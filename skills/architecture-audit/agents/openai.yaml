@@ -1,0 +1,13 @@
+interface:
+  display_name: 架构验收对账
+  short_description: 从原始架构逐层核对仓库、组件关系、实际调用与故障证据，冻结验收覆盖
+  default_prompt: 使用 $architecture-audit，依据原始架构图和验收合同逐条审查这个仓库，列出实际接通的关系、缺口与证据。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
