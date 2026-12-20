@@ -119,8 +119,9 @@ else:
         expected = Path(outcome["handoffs"]["expected"])
         journal = handoffs.Journal.open(expected)
         # Remove only this temporary fixture's journal, retaining the separate original plan.
-        self.assertTrue(journal.root.is_relative_to(self.f.root))
-        shutil.rmtree(journal.root)
+        journal_root = journal.root.resolve()
+        self.assertTrue(journal_root.is_relative_to(self.f.root.resolve()))
+        shutil.rmtree(journal_root)
         report = handoffs.review(expected)
         self.assertEqual(report["scope"], "PLANNED")
         self.assertTrue(all(r["sent"] == "MISSING" for r in report["stages"]))
