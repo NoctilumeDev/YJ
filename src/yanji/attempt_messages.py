@@ -87,9 +87,18 @@ def _check_reply(directory, question, observation, adapter):
 
 
 def decided(attempt, contract, request):
-    from .reconcile import load_record
+    from .record_io import load_record
     source = load_record(attempt / "acceptance" / "acceptance-report.json", legacy=True)
     exchange.save(attempt / "messages" / "verdict.json", _result(attempt, source, _identity(contract, request)))
+
+
+def send_verdict(attempt, *, journal=None):
+    """Serve the retained M message to a reader at this actual read boundary."""
+    value = exchange.load(attempt / "messages" / "verdict.json", event="verdict")
+    if journal:
+        journal.emit("sent", "verdict_explanation", value, originals=[attempt / "messages" / "verdict.json",
+                                                                     attempt / "acceptance" / "acceptance-report.json"])
+    return value
 
 
 def inputs(attempt: Path, contract, request, observations, *, source=None):

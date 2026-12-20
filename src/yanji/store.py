@@ -243,7 +243,8 @@ class TaskStore:
     def save(self, task_id: str, state: dict) -> dict:
         previous = self.load(task_id)
         for field in ("id", "revision", "contract_sha256", "workspace", "revision_authority",
-                      "original_contract_sha256", "original_goal", "revision_history", "applied_revision_proposals"):
+                      "original_contract_sha256", "original_goal", "revision_history", "applied_revision_proposals",
+                      "control_authority"):
             if state.get(field) != previous.get(field):
                 raise StoreError(f"Use the dedicated operation to change {field}")
         for field in ("attempts", "answers"):

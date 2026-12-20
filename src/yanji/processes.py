@@ -100,7 +100,7 @@ def _stream_record(path: Path) -> dict:
             "preview": preview.decode("utf-8", errors="replace")}
 
 
-def _posix(argv: list[str], cwd: Path, streams: list, timeout: float, record: dict) -> None:
+def _posix(argv: list[str], cwd: Path, streams: list, timeout: float, record: dict, on_started=None) -> None:
     if not hasattr(os, "waitid") or not hasattr(os, "WNOWAIT"):
         raise RuntimeError("owned POSIX execution requires waitid(WNOWAIT)")
     child = None
@@ -108,6 +108,7 @@ def _posix(argv: list[str], cwd: Path, streams: list, timeout: float, record: di
         child = subprocess.Popen(argv, cwd=cwd, stdin=streams[0], stdout=streams[1],
                                  stderr=streams[2], shell=False, start_new_session=True)
         record["pid"] = child.pid
+        _started(on_started, record)
         deadline = time.monotonic() + timeout
         while True:
             # Observe exit without reaping: the leader still reserves PID/PGID.
@@ -144,7 +145,7 @@ def _posix(argv: list[str], cwd: Path, streams: list, timeout: float, record: di
             cleanup.update(complete=True, direct_child_reaped=False)
 
 
-def _windows(argv: list[str], cwd: Path, streams: list, timeout: float, record: dict) -> None:
+def _windows(argv: list[str], cwd: Path, streams: list, timeout: float, record: dict, on_started=None) -> None:
     """Use documented Win32 handles; assign the suspended root before resume."""
     import ctypes
     from ctypes import wintypes as w
@@ -244,6 +245,7 @@ def _windows(argv: list[str], cwd: Path, streams: list, timeout: float, record: 
         assigned = True
         if kernel.ResumeThread(process.hThread) == 0xFFFFFFFF:
             raise ctypes.WinError(ctypes.get_last_error())
+        _started(on_started, record)
         deadline = time.monotonic() + timeout
         while True:
             waited = kernel.WaitForSingleObject(process.hProcess, 20)
@@ -298,7 +300,16 @@ def _windows(argv: list[str], cwd: Path, streams: list, timeout: float, record: 
                     cleanup.update(complete=False, error="CloseHandle failed")
 
 
-def run(argv: list[str], cwd: Path, stdin_json: dict, timeout: float, output_dir: Path) -> dict:
+def _started(callback, record):
+    """Stdin is attached to a started process; this does not imply peer reading."""
+    if callback is not None:
+        try:
+            callback()
+        except Exception as exc:
+            record["handoff_record_error"] = f"{type(exc).__name__}: {exc}"
+
+
+def run(argv: list[str], cwd: Path, stdin_json: dict, timeout: float, output_dir: Path, *, on_started=None) -> dict:
     """Run once in a fresh log directory; successful exit is not acceptance."""
     command = validate_argv(argv)
     timeout = validate_timeout(timeout)
@@ -321,7 +332,7 @@ def run(argv: list[str], cwd: Path, stdin_json: dict, timeout: float, output_dir
         try:
             command[0] = resolve_executable(command[0])
             (_windows if os.name == "nt" else _posix)(command, cwd, [stdin, stdout, stderr],
-                                                       timeout, record)
+                                                       timeout, record, on_started)
         except (KeyboardInterrupt, SystemExit) as exc:
             record.update(status="ABORTED", reason=type(exc).__name__)
         except Exception as exc:

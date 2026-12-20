@@ -8,7 +8,7 @@ from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
-from . import exchange, processes
+from . import exchange, handoffs, processes
 from .artifacts import checked_path
 
 
@@ -28,7 +28,7 @@ def agent_reply(request: dict, response: dict) -> dict:
     return response["data"]
 
 
-def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path) -> dict:
+def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None) -> dict:
     argv = processes.validate_argv(spec.get("argv"))
     timeout = processes.validate_timeout(spec.get("timeout_seconds"))
     workspace = Path(workspace).resolve(strict=True)
@@ -50,8 +50,10 @@ def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path) -> dict
     processes.write_json(request_path, request)
     command = processes.expand_argv(argv, {"python": processes.base_python(),
                                          "request": str(request_path), "response": str(response_path),
-                                         "workspace": str(workspace)})
-    process = processes.run(command, workspace, request, timeout, output / "process")
+                                         "workspace": str(workspace),
+                                         "handoff_plan": str(journal.expected) if journal else ""})
+    process = processes.run(command, workspace, request, timeout, output / "process",
+                            on_started=(lambda: journal.emit("sent", "assignment", request)) if journal else None)
     result = {"action": "blocked", "reason": "agent command did not complete", "process": process}
     if use_messages:
         result["message"] = {"protocol": exchange.PROTOCOL, "request_sha256": request["sha256"],
@@ -61,9 +63,16 @@ def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path) -> dict
         return result
     try:
         response = processes.read_json_object(response_path)
+        if journal:
+            journal.emit("received", "claim", response)
+            journal.emit("read", "claim", response, originals=[response_path])
+            # A direct link to what the Agent wrote, without treating it as acceptance.
+            journal.emit("available", "agent_report", response, originals=[response_path])
         if use_messages:
             verify_command_input(output, request)
             data = agent_reply(request, response)
+            if journal:
+                journal.emit("adopted", "claim", {"dispatch_action": data["action"], "response": response}, originals=[response_path])
             result["message"]["response_sha256"] = response["sha256"]
             return {**data, "process": process, "message": result["message"]}
         action = response.get("action")

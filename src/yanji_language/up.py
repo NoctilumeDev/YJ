@@ -5,7 +5,7 @@ from pathlib import Path
 
 from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
-from yanji import attempt_messages, exchange, json_values, message_io
+from yanji import attempt_messages, exchange, handoffs, json_values, message_io
 from yanji.artifacts import checked_path
 from yanji.attempt_review import review_attempt
 from yanji.contract import is_operand
@@ -28,13 +28,16 @@ _RELATION = {
 }
 
 
-def _read_attempt(path, row, contract):
+def _read_attempt(path, row, contract, journal=None):
     """Read the public messages and match them to the retained files again."""
     request = row["request"]
     source = load_record(path / "acceptance/acceptance-report.json", legacy=True)
     _, observations = attempt_messages.inputs(
         path, contract, request, load_record(path / "observations.json", legacy=True), source=source)
-    verdict = exchange.load(path / "messages/verdict.json", event="verdict")
+    verdict = attempt_messages.send_verdict(path, journal=journal)
+    if journal:
+        journal.emit("received", "verdict_explanation", verdict)
+        journal.emit("read", "verdict_explanation", verdict, originals=[path / "messages/verdict.json"])
     if (verdict["version"] != request["candidate_sha256"] or verdict["run_id"] != path.name
             or verdict["task_id"] != request["task_id"] or verdict["object_id"] != contract["id"]
             or verdict["contract_sha256"] != request["contract_sha256"]
@@ -133,12 +136,17 @@ def render_both(store: Path, task_id: str, attempt_id: str, draft: dict, confirm
                     channels, pins)
 
 
-def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliveries, details, focus, channels, pins):
+def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliveries, details, focus, channels, pins,
+             journal=None, readback_journals=None):
     def say(zh, english):
         return english if languages[0] == "en" else zh
 
     try:
-        report = reconcile(store, task_id, deliveries, channels=channels, pins=pins)
+        report = reconcile(store, task_id, deliveries, channels=channels, pins=pins,
+                           **({"journal": journal, "readback_journals": readback_journals} if journal else {}))
+        if journal:
+            journal.emit("received", "difference_explanation", report)
+            journal.emit("read", "difference_explanation", report)
         histories = {lang: render_reconciliation(report, lang, details) for lang in languages}
     except _ERRORS as exc:
         raise ReportError(say("无法读取这项任务的记录，暂时无法核对。", "Could not read the task records.")) from exc
@@ -201,7 +209,7 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     try:
         # Only open a directory named by the checked task history.
         path = checked_path(Path(store) / task_id / relative)
-        observations, verdict = _read_attempt(path, row, contract)
+        observations, verdict = _read_attempt(path, row, contract, journal)
         rules = {r["id"]: r for r in verdict["data"]["rule_results"]}
         checks = [(item, rules[_id("obligation-", item["id"])]) for item in contract["obligations"]]
         focus = {focus} if isinstance(focus, str) else set(focus)
@@ -210,9 +218,42 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
         for lang in languages:
             text = _describe(report, row, profile, contract, checks, observations, verdict, lang, details, focus)
             result[lang] = with_history(text, lang)
+        if journal:
+            journal.emit("adopted", "difference_explanation", {"report": report, "languages": list(languages)})
+            journal.emit("adopted", "verdict_explanation", {"verdict": verdict, "languages": list(languages)})
         return result
     except _ERRORS:
         return unavailable()
+
+
+def save_reports(store, task_id, attempt_id, draft, confirmation, output, *, deliveries=(), details=False,
+                 focus=(), channels=None, pins=()):
+    """Explicit publication: old report queries remain read-only."""
+    from uuid import uuid4
+    from yanji.store import write_json
+    from yanji.artifacts import paths_overlap
+    output = checked_path(Path(output), exists=False)
+    if paths_overlap(checked_path(Path(store)), output):
+        raise ValueError("Publish explanations outside the original task store")
+    output.mkdir(parents=True, exist_ok=False)
+    attempt = checked_path(Path(store) / task_id / "attempts" / attempt_id)
+    request = load_record(attempt / "request.json", legacy=True)
+    journal = handoffs.Journal.begin(output / "handoffs", output / "expected.json",
+        handoffs.scope(task_id, draft["data"]["contract"], "explanation-" + uuid4().hex, request["candidate_sha256"]),
+        [("verdict_explanation", None), ("difference_explanation", None), ("differences", None), ("explanation", None)],
+        basis={"operation": "explain", "attempt": handoffs.reference(attempt / "request.json"),
+               "draft_sha256": draft["sha256"], "selected_destinations": [str(p) for p in deliveries]})
+    readbacks = handoffs.plan_readbacks(store, task_id, output / "readbacks", deliveries)
+    try:
+        result = _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details,
+                          focus, channels, pins, journal, readbacks)
+        for language, text in result.items():
+            (output / (language + ".md")).write_text(text, encoding="utf-8")
+        journal.available("explanation", result, originals=[output / "zh.md", output / "en.md"])
+        return result
+    except Exception as exc:
+        write_json(output / "error.json", {"error": type(exc).__name__, "detail": str(exc)})
+        raise
 
 
 def _describe(report, row, profile, contract, checks, observations, verdict, language, details, focus):

@@ -43,7 +43,8 @@ _CHANNEL_SECTIONS = {
     8: {"delivery", "readback"},
 }
 _FOLDERS = {"attempts": "attempts", "agent-runs": "agent_runs", "deliveries": "deliveries"}
-_TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities"}
+_TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities",
+               "control", "expected", "communication"}
 _ERRORS = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, VeriTrailError)
 
 
@@ -89,7 +90,13 @@ def _omitted(file, task_id):
 
 def _category(kind, name):
     """Return the record family and, where useful, a field to locate in the original."""
+    if name.startswith(("expected/", "communication/")):
+        return 6, None
     if kind == "task":
+        if name.startswith("control/"):
+            return 7, None
+        if name.startswith(("expected/", "communication/")):
+            return 6, None
         if re.fullmatch(r"contracts/[0-9]{4,}\.json", name):
             return 1, "id"
         if name.startswith(("contracts/", "revision-proposals/")):
@@ -211,6 +218,13 @@ def _task(task, directory, output, findings, destinations=()):
         relative = path.relative_to(task)
         parts = relative.parts
         target = node
+        if parts[0] in {"communication", "expected"} and len(parts) > 1:
+            run_id = parts[1] if parts[0] == "communication" else Path(parts[1]).stem
+            matches = [run for (_, identifier), run in runs.items() if identifier == run_id]
+            if len(matches) == 1:
+                target = matches[0]
+            else:
+                node.setdefault("unassociated_records", []).append(relative.as_posix())
         if parts[0] in _FOLDERS and len(parts) > 2:
             group = _FOLDERS[parts[0]]
             key = group, parts[1]

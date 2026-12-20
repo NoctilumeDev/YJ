@@ -127,7 +127,12 @@ def _check_owners(nodes, keys):
                     and any(r["file"] == fid and r["name"] == name and not r.get("origin")
                             for r in nodes[node["parent"]]["records"])):
                 continue
-            if key != root + name or key in seen:
+            # Optional handoffs live beside attempts and have their exact run ID
+            # in the retained task-relative address. Never accept another run.
+            adjacent = (kind in folders and (name == "expected/" + node["run_id"] + ".json"
+                        or name.startswith("communication/" + node["run_id"] + "/")))
+            expected = task + "/" + name if adjacent else root + name
+            if key != expected or key in seen:
                 raise ValueError("Store record owner")
             seen[key] = fid
     if set(seen.values()) != keys.keys():

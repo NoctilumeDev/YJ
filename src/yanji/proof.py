@@ -153,9 +153,10 @@ class ReportTarget:
 
     directory: Path
     acceptance_id: str
+    journal: object = None
 
 
-def evaluate(contract: dict, request: dict, observations: dict, output: Path | ReportTarget | None = None) -> dict:
+def evaluate(contract: dict, request: dict, observations: dict, output: Path | ReportTarget | None = None, *, journal=None) -> dict:
     """Rerun the checks from the contract and observations, not a saved result.
 
     If output is set, write a new M report there; otherwise keep it in memory.
@@ -163,6 +164,10 @@ def evaluate(contract: dict, request: dict, observations: dict, output: Path | R
     independent check.
     """
     contract = validate_contract(contract)
+    if journal:
+        contract_file = Path(output).parent / "contract.json"
+        journal.emit("received", "requirements", {"contract": contract}, originals=[contract_file])
+        journal.emit("read", "requirements", {"contract": contract}, originals=[contract_file])
     plan = make_plan(contract, request)
     check_ids = {check["id"] for check in contract["checks"]}
     if not isinstance(observations, dict) or set(observations) - check_ids:
@@ -183,6 +188,16 @@ def evaluate(contract: dict, request: dict, observations: dict, output: Path | R
                   else ReportTarget(Path(output), _id("attempt-", request["attempt_id"])))
         decision = create_acceptance_bundle_from_imported(plan=plan, imported_evidence=imported,
             output=staging_path(target.directory), acceptance_id=target.acceptance_id, execution_status=execution_status)
+        if target.journal:
+            target.journal.emit("sent", "verdict", {"m_verdict": decision["verdict"]})
+        if journal:
+            original = target.directory / "acceptance-report.json"
+            journal.emit("adopted", "requirements", {"contract": contract, "plan": plan}, originals=[original])
+            for check in contract["checks"]:
+                qualified = [name for name, valid in observations.get(check["id"], {}).get("fact_validity", {}).items() if valid is True]
+                if check["adapter"].get("protocol") == "yanji-message/1" and qualified:
+                    journal.emit("adopted", "checker_findings", {"observation": observations[check["id"]],
+                        "qualified_fact_names": qualified, "rule_results": decision["rule_results"]}, key=check["id"], originals=[original])
     rule_results = {row["id"]: row for row in decision["rule_results"]}
     ledger = []
     obligations = contract["obligations"] + compiled_obligations(contract, request)

@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from veritrail.acceptance_evaluation import _apply_operator
 from veritrail.canonical import sha256_json
-from yanji import exchange
+from yanji import exchange, handoffs
 from yanji.contract import contract_digest, is_operand
 
 from .profile import validate
@@ -64,13 +64,48 @@ def _build(profile, intent, task_id, answers, language):
             "context": {"profile": profile, "answers": answers, "language": language}}, missing
 
 
-def compile_draft(profile: dict, intent: str, task_id: str, answers: dict[str, str], language: str) -> dict:
+def compile_draft(profile: dict, intent: str, task_id: str, answers: dict[str, str], language: str, *, journal=None) -> dict:
     """Keep the original words and choices even when matching a normalized phrase."""
+    received = {"intent": intent, "answers": answers, "language": language, "profile": profile}
+    if journal:
+        journal.emit("received", "intent", received)
+        journal.emit("read", "intent", received)
     data, missing = _build(profile, intent, task_id, answers, language)
     contract = data["contract"]
-    return exchange.make("draft", task_id=task_id, object_id=contract["id"], version=None,
+    result = exchange.make("draft", task_id=task_id, object_id=contract["id"], version=None,
                          contract_sha256=contract_digest(contract), run_id="draft-" + uuid4().hex,
                          data=data, missing=missing)
+    if journal:
+        journal.emit("adopted", "intent", {"draft": result})
+    return result
+
+
+def draft_to_file(profile, intent, task_id, answers, language, output, *, details=False):
+    """Explicit local input entry. Keep the submitted words before compiling them."""
+    from pathlib import Path
+    from yanji.store import write_json
+    output = Path(output).absolute()
+    if output.exists():
+        raise FileExistsError(str(output))
+    root = output.with_name(output.name + ".records")
+    source = {"intent": intent, "answers": answers, "language": language, "profile": profile}
+    write_json(root / "intent.json", source)
+    identity = handoffs.scope(task_id, profile["contract"], "input-" + uuid4().hex)
+    identity["contract_sha256"] = None
+    intent_journal = handoffs.Journal.begin(root / "intent-handoffs", root / "intent.expected.json", identity,
+        [("intent", None)], basis={"operation": "local-user-input", "source": handoffs.reference(root / "intent.json"),
+                                  "identity": "LOCAL_CLI_NOT_PERSON_IDENTITY"})
+    intent_journal.emit("sent", "intent", source, originals=[root / "intent.json"])
+    draft = compile_draft(profile, intent, task_id, answers, language, journal=intent_journal)
+    exchange.save(output, draft)
+    preview_journal = handoffs.Journal.begin(root / "preview-handoffs", root / "preview.expected.json",
+        handoffs.scope(task_id, draft["data"]["contract"], draft["run_id"]), [("draft_preview", None)],
+        basis={"draft": handoffs.reference(output), "operation": "preview"})
+    text = preview(draft, language, details)
+    (root / "preview.txt").write_text(text, encoding="utf-8")
+    preview_journal.available("draft_preview", {"draft": draft, "language": language, "text": text},
+                              originals=[output, root / "preview.txt"])
+    return draft, text
 
 
 def validate_draft(message: dict) -> None:
