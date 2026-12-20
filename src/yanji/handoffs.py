@@ -42,6 +42,15 @@ def reference(path):
     return {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def optional_reference(path):
+    """A failed optional lookup is a missing observation, not execution policy."""
+    try:
+        return reference(path)
+    except channels.RECORD_ERRORS as exc:
+        return {"path": str(Path(path).absolute()), "sha256": None,
+                "reference_status": "UNAVAILABLE", "error": str(exc)}
+
+
 def catalog(active=(), *, external_applicable=False):
     """A stage's applicability is declared from its operation, not its output."""
     active = set(active)
@@ -77,6 +86,8 @@ class Journal:
                  for name, key in routes]
         manifest = channels.plan(**identity, transfers=slots, by_host=True, protocol=exchange.HANDOFF_PROTOCOL)
         journal = cls(root, expected, manifest)
+        journal.missing.extend("basis:" + key + ":" + value["error"] for key, value in basis.items()
+                               if isinstance(value, dict) and value.get("reference_status") == "UNAVAILABLE")
         record = {"schema_version": "yanji-expected-handoffs/1", "basis": basis,
                   "manifest": manifest, "wire_root": str(Path(root).absolute()),
                   "coverage": catalog((r["channel"] for r in slots), external_applicable=external_applicable)}
@@ -292,6 +303,72 @@ def operator_receiver(path):
     return optional_open(path.with_name(path.name + ".expected.json"))
 
 
+def _verification_scope(source, journal, findings):
+    """Derive required check routes from originals, independently of writer slots."""
+    basis, manifest = source["basis"], journal.manifest
+    if not manifest["run_id"].startswith("attempt-"):
+        return list(journal.slots.values()), source["coverage"], "PLANNED"
+    try:
+        records = {}
+        for name in ("contract", "selection"):
+            ref = basis[name]
+            if reference(ref["path"]) != ref:
+                raise ValueError("Verification basis is unavailable or changed: " + name)
+            records[name] = load_record(Path(ref["path"]), legacy=True)
+        contract, selection, request = records["contract"], records["selection"], basis["request"]
+        if (json_values.sha256_json(contract) != manifest["contract_sha256"]
+                or contract["id"] != manifest["object_id"]
+                or request["task_id"] != manifest["task_id"] or request["attempt_id"] != manifest["run_id"]
+                or request["candidate_sha256"] != manifest["version"]
+                or request["contract_sha256"] != manifest["contract_sha256"]
+                or request["tools_sha256"] != selection["sha256"]
+                or json_values.sha256_json(selection["identity"]) != selection["sha256"]):
+            raise ValueError("Verification basis does not match this attempt")
+        required = [channels.transfer(name, name) for name in ("requirements", "verdict_report", "original")]
+        for check in contract["checks"]:
+            if check["adapter"].get("protocol") == exchange.PROTOCOL:
+                required.extend(channels.transfer(name + "/" + check["id"], name, check_id=check["id"])
+                                for name in ("check_request", "checker_findings"))
+        wanted = {slot["transfer_id"]: slot for slot in required}
+        for key, slot in wanted.items():
+            if key not in journal.slots:
+                findings.append({"code": "PLAN_OMISSION", "transfer_id": key})
+            elif journal.slots[key] != slot:
+                findings.append({"code": "PLAN_ROUTE_MISMATCH", "transfer_id": key})
+        for key in journal.slots.keys() - wanted.keys():
+            findings.append({"code": "PLAN_EXTRA", "transfer_id": key})
+        coverage = catalog((r["channel"] for r in required), external_applicable=True)
+        if coverage != source["coverage"]:
+            findings.append({"code": "COVERAGE_MISMATCH"})
+        return required + [slot for key, slot in journal.slots.items() if key not in wanted], coverage, "PLANNED"
+    except channels.RECORD_ERRORS as exc:
+        findings.append({"code": "UNKNOWN_SCOPE", "error": str(exc)})
+        coverage = [{**row, "applicability": "UNKNOWN"} for row in source["coverage"]]
+        return list(journal.slots.values()), coverage, "UNKNOWN"
+
+
+def _adoption_matches(value, slot, manifest):
+    """Compare C17's claimed use to the actual observation and M report, without rejudging."""
+    if value["stage"] != "adopted" or slot["channel"] != "checker_findings":
+        return True
+    reports = [Path(ref["path"]) for ref in value["originals"] if Path(ref["path"]).name == "acceptance-report.json"]
+    if len(reports) != 1:
+        return False
+    report_path, = reports
+    attempt = report_path.parent.parent
+    request = load_record(attempt / "request.json", legacy=True)
+    if any(request[key] != manifest[target] for key, target in (
+            ("task_id", "task_id"), ("attempt_id", "run_id"),
+            ("contract_sha256", "contract_sha256"), ("candidate_sha256", "version"))):
+        return False
+    observation = load_record(attempt / "observations.json", legacy=True)[slot["check_id"]]
+    report = load_record(report_path, legacy=True)
+    payload = value["payload"]
+    return (json_values.sha256_json(payload["observation"]) == json_values.sha256_json(observation)
+            and sorted(payload["qualified_fact_names"]) == sorted(k for k, valid in observation["fact_validity"].items() if valid is True)
+            and json_values.sha256_json(payload["rule_results"]) == json_values.sha256_json(report["rule_results"]))
+
+
 def review(expected):
     """Read independently saved scope first. Never construct it from endpoint records."""
     try:
@@ -301,6 +378,7 @@ def review(expected):
         return {"scope": "UNKNOWN", "findings": [{"code": "UNKNOWN_SCOPE", "error": str(exc)}], "stages": []}
     manifest = journal.manifest
     findings = []
+    review_slots, coverage, scope_status = _verification_scope(source, journal, findings)
     try:
         wire = channels.review_channels(journal.root / "wire", pins=[manifest["sha256"]])
         findings.extend(wire["findings"])
@@ -340,11 +418,13 @@ def review(expected):
             for ref in value["originals"]:
                 if reference(ref["path"]) != ref:
                     findings.append({"code": "ORIGINAL_CHANGED", "file": ref["path"]})
+            if not _adoption_matches(value, slot, manifest):
+                findings.append({"code": "ADOPTION_MISMATCH", "file": str(path), "transfer_id": value["transfer_id"]})
             staged.append(value)
         except channels.RECORD_ERRORS:
             findings.append({"code": "INVALID_USE", "file": str(path)})
     rows = []
-    for slot in manifest["data"]["transfers"]:
+    for slot in review_slots:
         identifier = slot["transfer_id"]
         endpoints = [(p, m) for p, m in messages if m["event"].startswith("channel_")
                      and m["event"] not in {"channel_plan", "channel_host_plan"}
@@ -366,7 +446,18 @@ def review(expected):
             row[side] = "RECORDED" if uses else "UNKNOWN"
             row[side + "_records"] = uses
         rows.append(row)
-    return {"scope": "PLANNED", "expected": reference(expected), "coverage": source["coverage"],
+    descriptions = {
+        "PLAN_OMISSION": ("应查清单漏掉了原合同要求的交接。", "The plan omits a handoff required by the original contract."),
+        "PLAN_EXTRA": ("清单包含本轮合同和配置未要求的交接。", "The plan includes a handoff not required by this contract and configuration."),
+        "PLAN_ROUTE_MISMATCH": ("清单中的交接坐标与原合同不符。", "The planned handoff coordinates disagree with the original contract."),
+        "COVERAGE_MISMATCH": ("清单标记的适用范围与原件不符。", "The plan's applicability disagrees with the originals."),
+        "UNKNOWN_SCOPE": ("无法从原始合同和配置确定完整应查范围。", "The original contract and configuration cannot establish the full review scope."),
+        "ADOPTION_MISMATCH": ("采用记录与本轮观察或 M 原判内容不符。", "The adoption record disagrees with this attempt's observation or M report."),
+    }
+    for finding in findings:
+        if finding["code"] in descriptions:
+            finding["zh"], finding["en"] = descriptions[finding["code"]]
+    return {"scope": scope_status, "expected": reference(expected), "coverage": coverage,
             "stages": rows, "references": references, "findings": findings, "limits": ["same-local-account", "hashes-not-identity",
                      "no-external-anchor-does-not-detect-all-rewrites", "report-only"]}
 

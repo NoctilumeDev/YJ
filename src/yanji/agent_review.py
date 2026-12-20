@@ -14,7 +14,7 @@ from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
 from . import agents, exchange, json_values
-from .artifacts import checked_path
+from .artifacts import checked_path, tree_identity
 
 _AGENT = re.compile(r"agent-[0-9a-f]{32}")
 _ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, VeriTrailError)
@@ -92,10 +92,33 @@ def _request(reader, row, state, request, stdin):
                      "No task revision was recorded before this reply.")
         return
     revision = state.get("revision")
+    workspace = request.get("workspace")
+    if "authorized_candidate" in request:
+        try:
+            initial = request["authorized_candidate"]
+            original = checked_path(reader.root / "agent-inputs" / row["agent_id"])
+            actual_input = tree_identity(original)
+            expected_work = (reader.root.name, "agent-workspaces", row["agent_id"])
+            if (_parts(workspace)[-3:] != expected_work
+                    or _parts(initial["root"])[-3:] != (reader.root.name, "agent-inputs", row["agent_id"])
+                    or actual_input["sha256"] != initial["sha256"]
+                    or actual_input["files"] != initial["files"]):
+                raise ValueError("Agent input snapshot differs")
+            uses = [reader.read(p.relative_to(reader.root).as_posix(), local=False)
+                    for p in (reader.root / "control" / "uses").glob("*/*.json")]
+            if not any(use and use.get("operation") == "agent_work" and use.get("attempt_id") == row["agent_id"]
+                       and use.get("candidate_sha256") == initial["sha256"]
+                       and _object(_object(use.get("permission")).get("version_scope")) ==
+                           {"kind": "exact", "candidate_sha256": initial["sha256"]} for use in uses):
+                raise ValueError("No matching exact-version authorization use")
+            workspace = request.get("source_workspace")
+        except _ERRORS:
+            reader.issue("INPUT_VERSION_MISMATCH", "request.json", "Agent 实际输入与获准版本对不上。",
+                         "The Agent input does not match the authorized version.")
     if (type(revision) is not int or revision <= 0 or type(request.get("revision")) is not int
             or request["revision"] != revision or state.get("id") != reader.root.name
             or request.get("task_id") != reader.root.name or not isinstance(state.get("workspace"), str)
-            or request.get("workspace") != state["workspace"]
+            or workspace != state["workspace"]
             or any(not _same(request.get(k), state.get(k)) for k in ("answers", "questions", "original_contract_sha256"))):
         reader.issue("REQUEST_MISMATCH", "request.json", "请求中的任务、版本、工作目录或问答记录与当时的任务不符。",
                      "The work request differs from the task, revision, workspace or answers recorded at the time.")

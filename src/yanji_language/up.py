@@ -145,6 +145,8 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
         report = reconcile(store, task_id, deliveries, channels=channels, pins=pins,
                            **({"journal": journal, "readback_journals": readback_journals} if journal else {}))
         if journal:
+            from yanji.reconcile import publish_base
+            publish_base(report, journal.expected.parent, journal, prefix="reconciliation.")
             journal.emit("received", "difference_explanation", report)
             journal.emit("read", "difference_explanation", report)
         histories = {lang: render_reconciliation(report, lang, details) for lang in languages}

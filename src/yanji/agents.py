@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+from uuid import uuid4
 
 from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
+from veritrail.atomic_publish import publish_staged_directory
 
 from . import exchange, handoffs, processes
-from .artifacts import checked_path
+from .artifacts import checked_path, snapshot_tree, tree_identity
 
 
 def verify_command_input(output: Path, request: dict) -> None:
@@ -28,7 +31,64 @@ def agent_reply(request: dict, response: dict) -> dict:
     return response["data"]
 
 
-def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None) -> dict:
+def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None,
+           authorized_candidate=None) -> dict:
+    if authorized_candidate is None:
+        return _invoke(spec, request, workspace, output_dir, journal=journal)
+    # Exact-version work starts from captured bytes, not a later read of the
+    # mutable source directory. This is a local copy, not a sandbox claim.
+    workspace, output = checked_path(Path(workspace)), Path(output_dir).absolute()
+    task = output.parent.parent
+    initial = snapshot_tree(workspace, task / "agent-inputs" / output.name)
+    if initial["sha256"] != authorized_candidate:
+        raise ValueError("Candidate changed after execution permission was checked")
+    working = snapshot_tree(Path(initial["root"]), task / "agent-workspaces" / output.name)
+    order = {**request, "source_workspace": str(workspace), "workspace": working["root"],
+             "authorized_candidate": initial}
+    response = _invoke(spec, order, Path(working["root"]), output, journal=journal)
+    if response["process"]["status"] == "COMPLETED":
+        _publish_workspace(Path(working["root"]), workspace, initial["sha256"], output)
+    return response
+
+
+def _publish_workspace(working, workspace, initial_sha256, output):
+    """Keep concurrent source edits and retain the pre-work version on publication."""
+    receipt = {"source": str(workspace), "working": str(working), "initial_sha256": initial_sha256}
+    try:
+        if tree_identity(workspace)["sha256"] != initial_sha256:
+            raise ValueError("Candidate changed outside the authorized Agent run; working copy retained")
+        final = tree_identity(working)["sha256"]
+        receipt["result_sha256"] = final
+        if final == initial_sha256:
+            receipt["status"] = "UNCHANGED"
+        else:
+            # Stage on the source volume. All resolved destinations are siblings
+            # of the explicitly selected workspace; no recursive deletion occurs.
+            token = uuid4().hex
+            stage = checked_path(workspace.with_name(".yanji-result-" + token), exists=False)
+            backup = checked_path(workspace.with_name(".yanji-before-" + token), exists=False)
+            if stage.parent != workspace.parent or backup.parent != workspace.parent:
+                raise ValueError("Workspace publication escaped its parent")
+            snapshot_tree(working, stage)
+            receipt.update(staging=str(stage), previous=str(backup))
+            os.rename(workspace, backup)
+            try:
+                if tree_identity(backup)["sha256"] != initial_sha256:
+                    raise ValueError("Candidate changed before publishing Agent edits")
+                publish_staged_directory(stage, workspace)
+            except BaseException:
+                if not workspace.exists():
+                    os.rename(backup, workspace)
+                raise
+            receipt["status"] = "APPLIED"
+    except Exception as exc:
+        receipt.update(status="NOT_APPLIED", error=str(exc))
+        raise
+    finally:
+        processes.write_json(output / "workspace-publication.json", receipt)
+
+
+def _invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None) -> dict:
     argv = processes.validate_argv(spec.get("argv"))
     timeout = processes.validate_timeout(spec.get("timeout_seconds"))
     workspace = Path(workspace).resolve(strict=True)

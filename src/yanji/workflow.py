@@ -217,8 +217,8 @@ class Product:
                     flow = handoffs.Journal.begin(self.store.task_dir(task_id) / "communication" / attempt_id,
                         self.store.task_dir(task_id) / "expected" / (attempt_id + ".json"),
                         handoffs.scope(task_id, contract, attempt_id, snapshot["sha256"]), routes,
-                        basis={"request": request, "contract": handoffs.reference(attempt / "contract.json"),
-                               "selection": handoffs.reference(attempt / "selection.json")}, external_applicable=True)
+                        basis={"request": request, "contract": handoffs.optional_reference(attempt / "contract.json"),
+                               "selection": handoffs.optional_reference(attempt / "selection.json")}, external_applicable=True)
                     handoffs.note(self.store, task_id, flow)
                 for name, source in host_sources().items():
                     target = attempt / "tool-sources" / name
@@ -442,7 +442,7 @@ class Product:
                 from .check_channels import CheckJournal
                 CheckJournal(channels, order["contract"], self.root, Path(order["workspace"]))
             directory = self.store.task_dir(task_id) / "agent-runs" / ("agent-" + uuid.uuid4().hex)
-            permissions.require(self.store, self.store.load(task_id), "agent_work",
+            authorization = permissions.require(self.store, self.store.load(task_id), "agent_work",
                 permission=work_permission, key_path=operator_key,
                 candidate_sha256=tree_identity(Path(order["workspace"]))["sha256"], attempt_id=directory.name)
             flow = None
@@ -453,7 +453,10 @@ class Product:
                     [("assignment", None), ("claim", None), ("agent_report", None)],
                     basis={"order": order, "agent_configuration": spec}, external_applicable=True)
                 handoffs.note(self.store, task_id, flow)
-            response = agents.invoke(spec, order, Path(order["workspace"]), directory, **({"journal": flow} if flow else {}))
+            options = {"journal": flow} if flow else {}
+            if authorization and authorization["permission"]["version_scope"]["kind"] == "exact":
+                options["authorized_candidate"] = authorization["candidate_sha256"]
+            response = agents.invoke(spec, order, Path(order["workspace"]), directory, **options)
             with self.store.locked(task_id):
                 state = self.store.load(task_id)
                 self.store.append_event(task_id, "AGENT_RESPONSE", {"directory": str(directory), "response": response})
