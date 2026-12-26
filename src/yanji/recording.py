@@ -84,6 +84,18 @@ class Journal:
         return Recorder(lambda: import_module('yanji.handoffs').Journal.begin(root, expected, *args, **kwargs), expected)
 
 
+def agent_basis(order, spec):
+    """Capture launch resolution now. Later review must not consult this host's PATH."""
+    def runtime():
+        from . import processes
+        python = processes.base_python()
+        argv = processes.expand_argv(spec["argv"], {"python": python})
+        return {"python": python, "requested": argv[0], "executable": processes.resolve_executable(argv[0])}
+    missing = []
+    resolved = attempt(missing, "agent command", runtime)
+    return {"order": order, "agent_configuration": spec, "runtime": resolved, "missing": missing}
+
+
 def check_journal(root, contract, store, workspace):
     from .artifacts import checked_path, paths_overlap
     from .exchange import PROTOCOL
@@ -134,7 +146,9 @@ def archive_operator(journal, task):
 
 def plan_readbacks(*args, missing=None):
     missing = [] if missing is None else missing
-    return attempt(missing, 'readback plans', lambda: import_module('yanji.handoffs').plan_readbacks(*args)) or {}
+    plans = attempt(missing, 'readback plans',
+                    lambda: import_module('yanji.handoffs').plan_readbacks(*args, missing=missing)) or {}
+    return {key: Recorder(lambda: value) for key, value in plans.items()}
 
 
 class DeliveryObservation:
@@ -144,6 +158,7 @@ class DeliveryObservation:
         self.directory = store.task_dir(state['id']) / 'deliveries' / self.delivery_id
         self.missing = missing
         self.published = False
+        self.verification_requested = False
         self.observer = attempt(self.missing, 'delivery recorder initialization', lambda:
             import_module('yanji.trace').DeliveryTrace(store, state, destination, delivery_id=self.delivery_id))
         self.journal = getattr(self.observer, 'journal', None)

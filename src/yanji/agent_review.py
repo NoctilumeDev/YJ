@@ -246,6 +246,21 @@ def _review(root, agent_id, matches):
     _request(reader, row, state, request, stdin)
     process = reader.read("process/process.json")
     _process(reader, row, process, request, event)
+    if "authorized_candidate" in _object(request) and row["process_status"] == "COMPLETED":
+        # Inspect the retained work copy. The live workspace may already be
+        # on a different revision, so it cannot prove the historical handoff.
+        receipt = reader.read("workspace-publication.json")
+        try:
+            initial = request["authorized_candidate"]["sha256"]
+            final = tree_identity(root / "agent-workspaces" / agent_id)["sha256"]
+            if (not receipt or receipt["initial_sha256"] != initial or receipt["result_sha256"] != final
+                    or receipt["source"] != request["source_workspace"] or receipt["working"] != request["workspace"]
+                    or receipt["status"] != ("UNCHANGED" if final == initial else "APPLIED")):
+                raise ValueError("Incomplete workspace handoff")
+        except _ERRORS:
+            reader.issue("PUBLICATION_UNKNOWN", "workspace-publication.json",
+                         "工作区发布回执缺失或与工作副本不符，无法确认本次交接。",
+                         "The retained work copy and publication receipt cannot establish this handoff.")
     if actual is not None:
         row["action"] = _action(actual)
         if row["action"] is None:

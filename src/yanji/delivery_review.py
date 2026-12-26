@@ -169,7 +169,7 @@ def _artifact(path, expected):
 def _readback_values(records, report, receipt, expected, destinations):
     issue = records.issue
     target = _explicit(report["destination"], destinations)
-    if report["published"] is False:
+    if report["published"] is False and not report.get("recorded_export"):
         # A blocked request can name an existing export from a different
         # delivery. Only an identical staged receipt links it to this one.
         if target is None or not receipt:
@@ -305,7 +305,7 @@ def _compare(records, report, attempt, source, received, started):
 
 
 def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], requested: dict | None,
-                    finished: dict | None, destinations: list[Path], *, journal=None) -> dict:
+                    finished: dict | None, destinations: list[Path], *, journal=None, export=None) -> dict:
     """Read one delivery. A matching export says nothing about whether it passed."""
     path = Path(path)
     records = _Records(path)
@@ -315,9 +315,12 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
     started = outcome.get("verification_started")
     published = outcome.get("published")
     published = published if type(published) is bool else None
-    source = records.read(_SOURCE, started or published is True)
-    received = records.read("received.json", started or published is True)
-    staged = published is True or any(outcome.get(k) is not None for k in ("receipt_sha256", "candidate_sha256"))
+    # A retained export also establishes which copies were expected, even
+    # when the observer never created its directory.
+    exported = published is True or bool(export)
+    source = records.read(_SOURCE, started or exported)
+    received = records.read("received.json", started or exported)
+    staged = exported or any(outcome.get(k) is not None for k in ("receipt_sha256", "candidate_sha256"))
     receipt = records.read("receipt.json", staged)
     records.event(requested, request)
     records.event(finished, outcome, finished=True)
@@ -356,6 +359,20 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
               "actual_sha256": None, "actual_receipt_sha256": None,
               "staging": outcome.get("staging") if isinstance(outcome.get("staging"), str) else None,
               "staging_readback": None, "issues": records.issues}
+    if export:
+        report["recorded_export"] = True
+        # Keep "published" and the verdict endpoints unknown if those originals
+        # were lost. The independently committed coordinates still identify the
+        # selected target and the two digests that can be compared there.
+        for key in ("attempt_id", "destination", "contract_sha256", "candidate_sha256", "receipt_sha256"):
+            value = export.get(key)
+            if key.endswith("_sha256") and not _digest(value):
+                issue("EXPORT_IDENTITY", "events", "导出记录的摘要无效。", "Invalid export digest.")
+                continue
+            if report[key] is not None and not _same(report[key], value):
+                issue("EXPORT_IDENTITY", "events", "交付跟踪与导出记录对不上。",
+                      "The delivery trace disagrees with the recorded export.")
+            report[key] = value
     attempt = attempts.get(report["attempt_id"], {})
     original = _compare(records, report, attempt, source, received, started)
     # A refused export has no published artifact. Its pre-export check can still
@@ -368,6 +385,8 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
         issue("RECEIPT_MISMATCH", "receipt.json", "保存的收据与验收版本或交付记录对不上。",
               "The saved receipt disagrees with the checked version or the delivery records.")
     expected = original.get("candidate_sha256")
+    if export and not _digest(expected):
+        expected = report["candidate_sha256"]
     report["readback"] = _readback(records, report, receipt, expected, destinations, journal)
     if journal:
         reading = {key: report.get(key) for key in ("delivery_id", "attempt_id", "contract_sha256", "destination",

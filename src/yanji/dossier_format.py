@@ -6,7 +6,7 @@ from . import json_values
 
 _FOLDERS = {"attempts": "attempts", "agent-runs": "agent_runs", "deliveries": "deliveries"}
 _TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities",
-               "control", "expected", "communication"}
+               "control", "expected", "communication", "commits"}
 
 
 def _relative(path, root):

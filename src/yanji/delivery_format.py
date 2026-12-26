@@ -1,9 +1,31 @@
 """Pure delivery message projection, shared by writers and historical readers."""
+import re
+
 from . import exchange
 
 
 DELIVERY_FILES = {"verdict": "source/acceptance-report.json", "received": "received.json",
                   "export": "outcome.json"}
+
+
+def recorded_exports(event):
+    """Return only identified exports. Never infer an ID from a path or a version."""
+    data = event.get("data")
+    if not isinstance(data, dict):
+        return
+    if event.get("kind") == "_STATE_COMMITTED" and isinstance(data.get("state"), dict):
+        rows = data["state"].get("deliveries")
+    elif event.get("kind") == "DELIVERY_EXPORTED":
+        rows = [data]
+    else:
+        return
+    for row in rows if isinstance(rows, list) else ():
+        if (isinstance(row, dict) and isinstance(row.get("delivery_id"), str)
+                and re.fullmatch(r"delivery-[0-9a-f]{32}", row["delivery_id"])
+                and isinstance(row.get("attempt_id"), str)
+                and re.fullmatch(r"attempt-[0-9]{4,}-[0-9a-f]{8}", row["attempt_id"])
+                and isinstance(row.get("destination"), str) and row["destination"]):
+            yield row
 
 
 def delivery_message(event, request, originals, hashes, recorded_at):

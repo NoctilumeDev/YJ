@@ -130,6 +130,12 @@ class Product:
         self.root = checked_path(Path(root), exists=False)
         self.store = TaskStore(self.root)
 
+    def _record_transition(self, task_id, kind, data):
+        """The state, answer or signed proposal is already committed by its owner."""
+        missing = []
+        handoffs.attempt(missing, kind, lambda: self.store.append_event(task_id, kind, data))
+        return {"recording_missing": missing} if missing else {}
+
     def _authority_file(self, task_id: str, revision: int) -> Path:
         return self.store.task_dir(task_id) / "authorities" / f"{revision:04d}" / "selection.json"
 
@@ -184,8 +190,8 @@ class Product:
                 state["status"] = "BLOCKED"
                 self.store.save(task_id, state)
                 raise
-            self.store.append_event(task_id, "CONTRACT_SELECTED", {"revision": state["revision"]})
-        return self.status(task_id)
+            note = self._record_transition(task_id, "CONTRACT_SELECTED", {"revision": state["revision"]})
+        return {**self.status(task_id), **note}
 
     def propose_revision(self, task_id: str, contract: dict, ttl_seconds=3600) -> dict:
         contract = validate_contract(contract)
@@ -204,8 +210,10 @@ class Product:
             proposal = revision.make_proposal(task_id, state, previous, contract, old_selection,
                                              read_json(directory / "selection.json"), proposal_id, ttl_seconds)
             write_json(directory / "proposal.json", proposal)
-            self.store.append_event(task_id, "REVISION_PROPOSED", {"proposal_id": proposal_id,
-                                                                   "proposal_sha256": proposal["proposal_sha256"]})
+            # The returned proposal is signed; a missing timeline copy is
+            # reported independently against proposal.json by reconciliation.
+            self._record_transition(task_id, "REVISION_PROPOSED", {
+                "proposal_id": proposal_id, "proposal_sha256": proposal["proposal_sha256"]})
             return proposal
 
     def revise(self, task_id: str, proposal_id, authorization=None, key_path=None) -> dict:
@@ -213,9 +221,9 @@ class Product:
             raise revision.RevisionError("Direct revision is forbidden; propose exact changes and supply signed operator authorization")
         with self.store.locked(task_id):
             state = self.store.revise(task_id, proposal_id=proposal_id, authorization=authorization, key_path=key_path)
-            self.store.append_event(task_id, "REVISION_AUTHORIZED", {
+            note = self._record_transition(task_id, "REVISION_AUTHORIZED", {
                 "proposal_id": proposal_id, "revision": state["revision"], "contract_sha256": state["contract_sha256"]})
-        return self.status(task_id)
+        return {**self.status(task_id), **note}
 
     @staticmethod
     def _commitment_status(state: dict) -> dict:
@@ -252,9 +260,10 @@ class Product:
             if channels is not None:
                 journal = handoffs.check_journal(channels, contract, self.root, Path(state["workspace"]))
             authorized_candidate = tree_identity(Path(state["workspace"]))["sha256"]
+            attempt_id = self.store.attempt_id(state)
             permissions.require(self.store, state, "verify", permission=permission, key_path=operator_key,
-                                candidate_sha256=authorized_candidate)
-            attempt_id, attempt = self.store.new_attempt(task_id)
+                                candidate_sha256=authorized_candidate, attempt_id=attempt_id)
+            attempt_id, attempt = self.store.new_attempt(task_id, attempt_id=attempt_id)
             observations = {}
             recording_missing = []
             try:
@@ -289,7 +298,16 @@ class Product:
                         basis={"request": request, "contract": handoffs.optional_reference(attempt / "contract.json"),
                                "selection": handoffs.optional_reference(attempt / "selection.json")}, external_applicable=True)
                     handoffs.note(self.store, task_id, flow)
-                for name, source in host_sources().items():
+                # Enumerating extra host archives cannot prevent saving the
+                # selected tools. Older selections still require their full set.
+                if selection["identity"].get("schema_version") == 2:
+                    sources = handoffs.attempt(recording_missing, "host source inventory", host_sources) or {}
+                    sources.update(verification_sources(contract))
+                else:
+                    sources = host_sources()
+                if selection["identity"]["sources"].keys() - sources.keys():
+                    raise ValueError("Selected tool sources missing during snapshot")
+                for name, source in sources.items():
                     decisive = name in selection["identity"]["sources"]
                     target = attempt / ("tool-sources" if decisive else "host-sources") / name
                     def retain():
@@ -384,7 +402,7 @@ class Product:
                 state = self.store.load(task_id)
                 state["status"] = "PENDING"
                 self.store.save(task_id, state)
-                self.store.append_event(task_id, "ATTEMPT_INTERRUPTED", {"attempt_id": attempt_id,
+                self._record_transition(task_id, "ATTEMPT_INTERRUPTED", {"attempt_id": attempt_id,
                                         "error": f"{type(exc).__name__}: {exc}"})
                 raise
 
@@ -494,8 +512,8 @@ class Product:
             state["questions"] = list(self.store.current_contract(task_id)["open_questions"])
             state["status"] = "NEEDS_INPUT" if state["questions"] else "READY"
             self.store.save(task_id, state)
-            self.store.append_event(task_id, "ANSWER_RECORDED", record)
-        return self.status(task_id)
+            note = self._record_transition(task_id, "ANSWER_RECORDED", record)
+        return {**self.status(task_id), **note}
 
     def run_agent(self, task_id: str, spec: dict, max_attempts: int, *, channels=None,
                   work_permission=None, check_permission=None, operator_key=None) -> dict:
@@ -533,18 +551,36 @@ class Product:
                     self.store.task_dir(task_id) / "expected" / (directory.name + ".json"),
                     handoffs.scope(task_id, order["contract"], directory.name),
                     [("assignment", None), ("claim", None), ("agent_report", None)],
-                    basis={"order": order, "agent_configuration": spec}, external_applicable=True)
+                    basis=handoffs.agent_basis(order, spec), external_applicable=True)
                 handoffs.note(self.store, task_id, flow)
             options = {"journal": flow} if flow else {}
             if authorization and authorization["permission"]["version_scope"]["kind"] == "exact":
                 options["authorized_candidate"] = authorization["candidate_sha256"]
             from . import agents
-            response = agents.invoke(spec, order, Path(order["workspace"]), directory, **options)
+            publication = None
+            try:
+                response = agents.invoke(spec, order, Path(order["workspace"]), directory, **options)
+            except agents.WorkspaceReceiptError as exc:
+                # The reply is real. Without the publication witness we cannot
+                # automatically link the next verification to this work product.
+                response = exc.response
+                publication = {**exc.receipt, "receipt_saved": False, "error": str(exc.__cause__)}
             with self.store.locked(task_id):
                 state = self.store.load(task_id)
-                self.store.append_event(task_id, "AGENT_RESPONSE", {"directory": str(directory), "response": response})
+                history = {"directory": str(directory), "response": response}
+                if publication:
+                    history["workspace_publication"] = publication
+                missing = []
+                handoffs.attempt(missing, "agent response history",
+                    lambda: self.store.append_event(task_id, "AGENT_RESPONSE", history))
                 if state["revision"] != order["revision"]:
                     return {"stop_reason": "CONTRACT_CHANGED", "delivery_eligible": False}
+                if publication and response["action"] == "candidate":
+                    state["status"] = "BLOCKED"
+                    self.store.save(task_id, state)
+                    return {"stop_reason": "WORKSPACE_RECEIPT_MISSING", "delivery_eligible": False,
+                            "workspace_publication": publication, "agent_response": response,
+                            "recording_missing": missing}
                 if response["action"] == "ask":
                     state["questions"] = response["questions"]
                     state["status"] = "NEEDS_INPUT"
@@ -553,7 +589,13 @@ class Product:
                 self.store.save(task_id, state)
             if response["action"] != "candidate":
                 stop = "ABORTED" if (response.get("process") or {}).get("status") == "ABORTED" else response["action"].upper()
-                return {**self.status(task_id), "stop_reason": stop, "aborted": stop == "ABORTED", "agent_response": response}
+                result = {**self.status(task_id), "stop_reason": stop, "aborted": stop == "ABORTED",
+                          "agent_response": response}
+                if publication:
+                    result.update(workspace_publication=publication, delivery_eligible=False)
+                if missing:
+                    result["recording_missing"] = missing
+                return result
             result = self.verify(task_id, channels=channels, permission=check_permission, operator_key=operator_key,
                                  assignment_id=directory.name if flow else None)
             if channels is not None:

@@ -28,6 +28,37 @@ _THREAD_LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_GUARD = threading.Lock()
 _HELD = threading.local()
 
+# Committed state and consumed authority are prerequisites for future actions.
+# The chronological log also contains observations (including optional sidecars).
+# A reader can audit that whole log without making it an execution prerequisite.
+_FORMAL = frozenset({"_STATE_COMMITTED", "CONTRACT_CONFIRMATION_CONSUMED",
+                     "PERMISSION_CONSUMED", "DELIVERY_ID_RESERVED"})
+_EVENT_FILE = re.compile(r"([0-9]{8,})-[0-9a-f]{32}\.json")
+
+
+def committed_events(task: Path) -> list[dict] | None:
+    """Read only the authoritative chain. None identifies a legacy single log."""
+    index = task / "commits"
+    if not index.exists():
+        return None
+    rows, previous, last = [], None, 0
+    for number, path in enumerate(sorted(checked_path(index).glob("*.json")), 1):
+        link = read_json(path)
+        if (path.name != f"{number:08d}.json" or not isinstance(link, dict)
+                or link.get("task_id") != task.name or link.get("previous") != previous
+                or not _EVENT_FILE.fullmatch(str(link.get("event")))):
+            raise StoreError("Formal commit chain is incomplete or inconsistent")
+        event = read_json(task / "events" / link["event"])
+        if (not isinstance(event, dict) or event.get("kind") not in _FORMAL
+                or event.get("schema_version") != 1 or event.get("commit") != number
+                or type(event.get("sequence")) is not int or event["sequence"] <= last
+                or link["event"] != f"{event['sequence']:08d}-{event.get('id')}.json"
+                or link.get("sha256") != sha256_json(event)):
+            raise StoreError("Formal event is missing, reordered or inconsistent")
+        previous, last = link["sha256"], event["sequence"]
+        rows.append(event)
+    return rows
+
 
 def read_json(path: Path):
     return json_values.loads(checked_path(path).read_bytes(), legacy=True)
@@ -144,9 +175,11 @@ class TaskStore:
                         import fcntl
                         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
             finally:
-                if stream is not None:
-                    stream.close()
-                thread_lock.release()
+                try:
+                    if stream is not None:
+                        stream.close()
+                finally:
+                    thread_lock.release()
 
     def _events(self, task_id: str) -> list[dict]:
         directory = checked_path(self.task_dir(task_id) / "events")
@@ -162,13 +195,47 @@ class TaskStore:
             previous = sha256_json(value)
         return result
 
+    def authority_events(self, task_id: str) -> list[dict]:
+        events = committed_events(self.task_dir(task_id))
+        if events is None:
+            # Old histories have no independent commitment for the formal subset.
+            events = self._events(task_id)
+            if any("commit" in row for row in events):
+                raise StoreError("Formal commit directory is missing")
+        return events
+
     def _append(self, task_id: str, kind: str, data: dict) -> dict:
-        events = self._events(task_id)
-        event = {"schema_version": 1, "sequence": len(events) + 1, "id": uuid.uuid4().hex,
-                 "previous_sha256": sha256_json(events[-1]) if events else None,
+        task = self.task_dir(task_id)
+        directory = checked_path(task / "events")
+        separate = (task / "commits").exists()
+        if separate:
+            # Maintain the original timeline for readers. Never overwrite a damaged
+            # observation, fill a gap, or use its contents to restore control state.
+            last = max(((int(m[1]), p) for p in directory.glob("*.json")
+                        if (m := _EVENT_FILE.fullmatch(p.name))), default=(0, None))
+            sequence, tail = last
+            try:
+                previous = sha256_json(read_json(tail)) if tail else None
+            except (OSError, ValueError, RecursionError):
+                previous = None  # The break remains visible to chronological readers.
+        else:
+            events = self.authority_events(task_id)
+            sequence = len(events)
+            previous = sha256_json(events[-1]) if events else None
+        event = {"schema_version": 1, "sequence": sequence + 1, "id": uuid.uuid4().hex,
+                 "previous_sha256": previous,
                  "kind": kind, "data": copy.deepcopy(data),
                  "created_at": datetime.now(timezone.utc).isoformat()}
-        write_json(self.task_dir(task_id) / "events" / f"{event['sequence']:08d}-{event['id']}.json", event)
+        name = f"{event['sequence']:08d}-{event['id']}.json"
+        if separate and kind in _FORMAL:
+            chain = self.authority_events(task_id)
+            number = event["commit"] = len(chain) + 1
+            # Reserve the required event first. Interruption cannot turn a missing
+            # mandatory write into a harmless gap in the observation timeline.
+            write_json(task / "commits" / f"{number:08d}.json", {
+                "task_id": task_id, "event": name, "sha256": sha256_json(event),
+                "previous": sha256_json(chain[-1]) if chain else None})
+        write_json(directory / name, event)
         return event
 
     def append_event(self, task_id: str, kind: str, data: dict) -> dict:
@@ -213,7 +280,7 @@ class TaskStore:
             raise StoreError("contract.open_questions must be a list")
         directory = self.task_dir(task_id)
         directory.mkdir()
-        for name in ("contracts", "events", "attempts"):
+        for name in ("contracts", "events", "attempts", "commits"):
             (directory / name).mkdir()
         write_json(directory / "contracts" / "0001.json", contract)
         state = {"schema_version": 1, "id": task_id, "revision": 1,
@@ -229,7 +296,8 @@ class TaskStore:
 
     def load(self, task_id: str) -> dict:
         task_id = _task_id(task_id)
-        states = [event["data"]["state"] for event in self._events(task_id) if event["kind"] == "_STATE_COMMITTED"]
+        states = [event["data"]["state"] for event in self.authority_events(task_id)
+                  if event["kind"] == "_STATE_COMMITTED"]
         if not states:
             raise StoreError("Task creation has no committed state")
         projection_path = self.task_dir(task_id) / "state.json"
@@ -287,11 +355,17 @@ class TaskStore:
         state.pop("delivery", None)
         return self._commit(task_id, state)
 
-    def new_attempt(self, task_id: str) -> tuple[str, Path]:
+    @staticmethod
+    def attempt_id(state: dict) -> str:
+        return f"attempt-{len(state['attempts']) + 1:04d}-{uuid.uuid4().hex[:8]}"
+
+    def new_attempt(self, task_id: str, *, attempt_id=None) -> tuple[str, Path]:
         state = self.load(task_id)
         if state["questions"]:
             raise StoreError("Open questions must be resolved before starting an attempt")
-        attempt = f"attempt-{len(state['attempts']) + 1:04d}-{uuid.uuid4().hex[:8]}"
+        attempt = attempt_id or self.attempt_id(state)
+        if not re.fullmatch(rf"attempt-{len(state['attempts']) + 1:04d}-[a-f0-9]{{8}}", attempt):
+            raise StoreError("Invalid next attempt identity")
         path = self.task_dir(task_id) / "attempts" / attempt
         path.mkdir()
         state["attempts"].append(attempt)

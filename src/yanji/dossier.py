@@ -421,35 +421,47 @@ def _handoffs(root, output, modules, pins, store, *, inventories=True, prefix=""
             findings.append(_omitted(relative, row["task_id"]))
             continue
         ref = {**row, "name": prefix + '/' + relative if prefix else relative, "path": _relative(path, output),
+               "collection": "native" if prefix else "selected",
                "task_id_in_selection": row["task_id"] in tasks,
                "attachments": _attachments(doc, path.parent, output, row, findings)}
         run = runs.get((row["task_id"], row["run_id"]))
         if run is not None:
             _match(ref, run, findings)
         records.append(ref)
-    summaries = _handoff_inventories(tasks, runs, records, findings, store) if inventories else []
+    summaries = _handoff_inventories(tasks, runs, records, findings, store, selected=not prefix) if inventories else []
     if unverified:
         report["unverified"] = unverified
     return {**report, "records": records, "findings": findings, "pins": list(pins),
             "contract_inventories": summaries}
 
 
-def _handoff_inventories(tasks, runs, records, findings, store):
+def _handoff_inventories(tasks, runs, records, findings, store, *, selected=False):
     from .check_channels import check_inventories, match_check_files
     inventories = []
     for task_id in tasks:
         ids = {run for owner, run in runs if owner == task_id and runs[owner, run]["kind"] == "attempt"}
-        summaries, gaps = check_inventories(store / task_id, task_id, ids, records)
-        findings.extend(gaps)
-        for item in summaries:
-            run = runs[task_id, item["run_id"]]
-            run["contract_inventory"] = item
-            originals = tasks[task_id]["sections"]["01-contract"]
-            for ref in originals:
-                if ref["name"] == item["contract_file"] and item.get("contract_sha256"):
-                    run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
-            inventories.append(item)
-        findings.extend(match_check_files(store / task_id, task_id, ids, records))
+        # Two physical journals can cover the same attempt. Neither can
+        # satisfy a missing entry in the other, or make its plan a duplicate.
+        for origin in (("selected", "native") if selected else ("native",)):
+            group = [r for r in records if r["collection"] == origin and r["task_id"] == task_id]
+            scope = ids
+            if selected and origin == "native":
+                scope = ids & ({r["run_id"] for r in group} |
+                               {i for i in ids if (store / task_id / "expected" / (i + ".json")).is_file()})
+            summaries, gaps = check_inventories(store / task_id, task_id, scope, group)
+            findings.extend({**gap, "collection": origin} for gap in gaps)
+            for item in summaries:
+                item["collection"] = origin
+                run = runs[task_id, item["run_id"]]
+                inventories.append(item)
+                if "contract_inventory" in run:
+                    continue
+                run["contract_inventory"] = item
+                originals = tasks[task_id]["sections"]["01-contract"]
+                for ref in originals:
+                    if ref["name"] == item["contract_file"] and item.get("contract_sha256"):
+                        run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
+            findings.extend(match_check_files(store / task_id, task_id, ids, group))
     return inventories
 
 
@@ -501,7 +513,7 @@ def _all_handoffs(channels, output, modules, pins, store):
             if run['kind'] in ('attempt', 'delivery')}
     try:
         combined['contract_inventories'] = _handoff_inventories(
-            tasks, runs, combined['records'], combined['findings'], store)
+            tasks, runs, combined['records'], combined['findings'], store, selected=channels is not None)
     except (*_ERRORS, ImportError) as exc:
         combined['contract_inventories'] = []
         combined['findings'].append(dict(code='DOSSIER_COVERAGE_UNAVAILABLE', file='.', error=str(exc), task_id=None,

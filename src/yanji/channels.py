@@ -324,7 +324,12 @@ def review_channels(root: Path, *, pins=()):
                         plan_sha256=data.get("plan_sha256", msg["sha256"]))
             if "message" in data.get("payload", {}):
                 meta["public_message_sha256"] = sha256_json(data["payload"]["message"])
+            elif (msg["schema_version"] == exchange.HANDOFF_PROTOCOL
+                  and meta["channel"] in {"check_request", "checker_findings"}
+                  and "value" in data.get("payload", {})):
+                meta["public_message_sha256"] = sha256_json(data["payload"]["value"])
             if side == "plan":
+                meta["wire_protocol"] = msg["schema_version"]
                 meta["transfers"] = [{k: slot[k] for k in _SLOT} for slot in data["transfers"]]
             records.append(meta)
             last_read[msg["source"]] = _now()

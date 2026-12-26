@@ -186,11 +186,20 @@ def launch(files, cid, chosen, receipt, observation, request, object_id):
     try:
         current = process["cwd"]
         path = PureWindowsPath(current) if PureWindowsPath(current).drive else PurePosixPath(current)
-        command = expand_argv(chosen["spec"]["argv"], {
+        tokens = {
             "python": chosen["python"]["path"], "pack": chosen["pack"]["root"],
             "candidate": receipt["candidate"]["root"], "output": current,
-            "request": str(path / "request.json"), "response": str(path / "response.json")})
-        command[0] = chosen["executable"]["path"]
+            "request": str(path / "request.json"), "response": str(path / "response.json")}
+        # Only a native public run has a plan. Reconstruct the retained
+        # coordinate from the original cwd, including on a different OS.
+        plans = [""]
+        if "protocol" in chosen["spec"]:
+            plans.append(str(path.parents[3] / "expected" / (request["attempt_id"] + ".json")))
+        commands = []
+        for plan in plans:
+            command = expand_argv(chosen["spec"]["argv"], {**tokens, "handoff_plan": plan})
+            command[0] = chosen["executable"]["path"]
+            commands.append(command)
         question = (public_question(files, cid, request, object_id)
                     if "protocol" in chosen["spec"] else request)
         related = ["process/process.json", "process/stdin.json", "request.json"]
@@ -201,7 +210,7 @@ def launch(files, cid, chosen, receipt, observation, request, object_id):
                 or show(process) != show(observation.get("process"))
                 or show(question) != show(files.read(base + "request.json"))
                 or show(question) != show(files.read(base + "process/stdin.json"))
-                or process["argv"] != command):
+                or process["argv"] not in commands):
             return "unbound"
         return "recorded" if type(process["pid"]) is int and process["pid"] > 0 else "unobserved"
     except ERRORS:

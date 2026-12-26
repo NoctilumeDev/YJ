@@ -37,11 +37,16 @@ def _request_id(store, state, missing):
     identifier = attempt(missing, "delivery request ID", propose)
     if not isinstance(identifier, str) or not re.fullmatch(r"delivery-[0-9a-f]{32}", identifier):
         identifier = "delivery-" + uuid.uuid4().hex
+    # Identity is consumed even by a refused request. Legacy logs have request
+    # and finish events instead of a dedicated reservation. A new task never
+    # needs a healthy observer, or any of its previous payloads, for this test.
+    owners = {"DELIVERY_ID_RESERVED", "PERMISSION_CONSUMED", "DELIVERY_REQUESTED",
+              "DELIVERY_EXPORTED", "DELIVERY_FINISHED"}
     if (any(d.get("delivery_id") == identifier for d in state.get("deliveries", []))
-            or any(e["data"].get("delivery_id") == identifier for e in store._events(state["id"])
-                   if e["kind"] in {"DELIVERY_REQUESTED", "PERMISSION_CONSUMED",
-                                    "DELIVERY_EXPORTED", "DELIVERY_FINISHED"})):
+            or any(e["data"].get("delivery_id") == identifier for e in store.authority_events(state["id"])
+                   if e["kind"] in owners)):
         raise FileExistsError(f"Delivery ID already used for this task: {identifier}")
+    store.append_event(state["id"], "DELIVERY_ID_RESERVED", {"delivery_id": identifier})
     return identifier
 
 
@@ -71,6 +76,10 @@ def export(store: TaskStore, task_id: str, destination: Path, verifier, *, captu
                 status = "INTERRUPTED"
             elif isinstance(exc, (DeliveryError, FileExistsError, permissions.PermissionError)) and not trace.published:
                 status = "BLOCKED"
+                if not trace.verification_requested:
+                    attempt(missing, "entry rejection", lambda: store.append_event(task_id, "DELIVERY_BLOCKED", {
+                        "phase": "before_verifier", "delivery_id": delivery_id,
+                        "attempt_id": state["latest_attempt"], "reason": type(exc).__name__}))
             else:
                 status = "ERROR"
             try:
@@ -98,11 +107,12 @@ def _export_locked(store, state, destination, verifier, trace, capture_source,
         raise FileExistsError(f"Export destination already exists: {destination}")
     if state["latest_attempt"] is None:
         raise DeliveryError("No attempt exists to independently verify")
+    trace.verification_requested = True
     verified = verifier(task_id, trace=trace) if capture_source else verifier(task_id)
     trace.received(verified)
     if verified.get("delivery_eligible") is not True or verified.get("m_verdict") != "PASS":
-        store.append_event(task_id, "DELIVERY_BLOCKED", {"reasons": verified.get("reasons", []),
-                                                      "m_verdict": verified.get("m_verdict")})
+        attempt(trace.missing, "delivery rejection", lambda: store.append_event(task_id, "DELIVERY_BLOCKED", {
+            "reasons": verified.get("reasons", []), "m_verdict": verified.get("m_verdict")}))
         raise DeliveryError("Independent current verification did not authorize delivery")
     current = store.load(task_id)
     if any(current[key] != state[key] for key in ("revision", "contract_sha256", "latest_attempt", "workspace")):

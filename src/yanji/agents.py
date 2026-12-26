@@ -24,6 +24,14 @@ def agent_reply(request: dict, response: dict) -> dict:
     return response["data"]
 
 
+class WorkspaceReceiptError(OSError):
+    """A completed publication must not be retried as an unstarted command."""
+
+    def __init__(self, receipt):
+        self.receipt = receipt
+        super().__init__("Workspace operation finished, but its publication receipt could not be saved")
+
+
 def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None,
            authorized_candidate=None) -> dict:
     if authorized_candidate is None:
@@ -40,7 +48,11 @@ def invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, jour
              "authorized_candidate": initial}
     response = _invoke(spec, order, Path(working["root"]), output, journal=journal)
     if response["process"]["status"] == "COMPLETED":
-        _publish_workspace(Path(working["root"]), workspace, initial["sha256"], output)
+        try:
+            _publish_workspace(Path(working["root"]), workspace, initial["sha256"], output)
+        except WorkspaceReceiptError as exc:
+            exc.response = response
+            raise
     return response
 
 
@@ -76,9 +88,15 @@ def _publish_workspace(working, workspace, initial_sha256, output):
             receipt["status"] = "APPLIED"
     except Exception as exc:
         receipt.update(status="NOT_APPLIED", error=str(exc))
+        try:
+            processes.write_json(output / "workspace-publication.json", receipt)
+        except (OSError, ValueError) as failure:
+            raise exc from failure
         raise
-    finally:
+    try:
         processes.write_json(output / "workspace-publication.json", receipt)
+    except (OSError, ValueError) as exc:
+        raise WorkspaceReceiptError(receipt) from exc
 
 
 def _invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, journal=None) -> dict:
