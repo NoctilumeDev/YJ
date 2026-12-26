@@ -22,10 +22,15 @@ from veritrail.acceptance_reporting import create_acceptance_bundle
 from veritrail.canonical import sha256_json
 from veritrail.evidence import import_evidence_document
 
-from testlab import ledger
-
-
 DOMAINS = {"ledger", "distributed", "compiler", "operating_system"}
+
+
+def __getattr__(name):
+    # Older callers may select ledger through this module attribute. Merely
+    # loading the harness must not load an unselected experiment.
+    if name == 'ledger':
+        return importlib.import_module('testlab.ledger')
+    raise AttributeError(name)
 
 
 def observer_for(domain: str):

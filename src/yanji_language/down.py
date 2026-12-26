@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from veritrail.acceptance_evaluation import _apply_operator
 from veritrail.canonical import sha256_json
-from yanji import exchange, handoffs
+from yanji import exchange
+from yanji import recording as handoffs
 from yanji.contract import contract_digest, is_operand
 
 from .profile import validate

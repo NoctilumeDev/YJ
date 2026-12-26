@@ -82,6 +82,10 @@ class _Reader:
 
 
 def _inventory(reader, req, selection, receipt, bundle):
+    if receipt.get('recording_missing'):
+        reader.issue('RECORDING_MISSING', 'receipt.json',
+                     '验收保留了旁路记录未完成的事实，请核对所列缺口。',
+                     'Verification recorded incomplete optional records. Inspect the listed gaps.')
     inventory = reader.files.copy()
     inventory.pop("receipt.json", None)
     recorded = receipt.get("files")

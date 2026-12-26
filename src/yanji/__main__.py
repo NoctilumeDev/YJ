@@ -8,9 +8,29 @@ import sys
 from pathlib import Path
 
 from . import __version__, json_values
-from .human import (HumanArgumentParser, add_display_arguments, choose, render_error,
-                    render_attempt, render_file, render_report, requested_language, utf8_output)
+from .cli_options import (HumanArgumentParser, add_display_arguments, choose, requested_language, utf8_output)
 from .records import describe, dumps as format_record
+
+
+
+def render_error(*args, **kwargs):
+    from .human import render_error as render
+    return render(*args, **kwargs)
+
+
+def render_attempt(*args, **kwargs):
+    from .human import render_attempt as render
+    return render(*args, **kwargs)
+
+
+def render_file(*args, **kwargs):
+    from .human import render_file as render
+    return render(*args, **kwargs)
+
+
+def render_report(*args, **kwargs):
+    from .human import render_report as render
+    return render(*args, **kwargs)
 
 
 def dumps(value):
@@ -202,7 +222,7 @@ def _show_run_handoffs(captures, args):
     for capture in captures:
         attempt = args.store / args.task / "attempts" / capture["attempt_id"]
         print(t("本轮原件 ", "Attempt records ") + str(attempt))
-        print(t("交接清单摘要 ", "Handoff plan digest ") + capture["plan_sha256"])
+        print(t("交接清单摘要 ", "Handoff plan digest ") + (capture.get("plan_sha256") or t("未知", "unknown")))
         if capture["missing"]:
             print(t("宿主缺少以下记录 ", "Missing host records ") + ", ".join(capture["missing"]))
 
@@ -435,7 +455,9 @@ def main(argv: list[str] | None = None) -> int:
         return 130
     except Exception as exc:
         value = {"error": type(exc).__name__, "detail": str(exc)}
-        if args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
+        if args.command == "deliver" and getattr(exc, "delivery", {}).get("published") is True:
+            value.update(exc.delivery)
+        elif args.command not in {"records", "reconcile", "message", "channels", "dossier", "trace", "watch"}:
             value["delivery_eligible"] = False
         print(render_error(value, language=args.lang) if args.human or args.command == "explain" else dumps(value))
         return 1

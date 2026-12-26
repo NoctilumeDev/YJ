@@ -23,6 +23,15 @@ from . import json_values
 from .artifacts import checked_path
 
 
+def verify_command_input(output: Path, request: dict) -> None:
+    """Check the actual file argument and stdin retained by a command runner."""
+    expected = (json.dumps(request, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    for name in ("request.json", "process/stdin.json"):
+        actual = read_stable_bytes(checked_path(output / name), label=name, max_bytes=len(expected))
+        if actual != expected:
+            raise ValueError(f"Command input changed: {name}")
+
+
 def base_python() -> str:
     # A Windows venv python.exe can be a redirector, not the real child process.
     return str(Path(getattr(sys, "_base_executable", sys.executable)).resolve(strict=True))

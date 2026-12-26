@@ -76,6 +76,32 @@ When `verify` and `run` return a decision, 0 means the files qualify for export 
 
 The [reconciliation report](reconcile.md) compares the saved decisions for a task. Supply `--delivery release` to check the export directory too. For multiple exports, repeat `--delivery` for each directory. Without it the report covers only the task records. An exit code of 0 from `reconcile` means it produced a report. The report may still show discrepancies. A report can flag an inconsistency, but it cannot approve a release, block delivery or rewrite a decision.
 
+### When an optional service is unavailable
+
+Drafting and confirming requirements do not load the reconciliation service. A saved dossier can be read without loading the live dossier builder or reconciliation service. Machine commands such as `status`, and command help, do not load the report formatters.
+
+If reconciliation cannot run, a business-language report can still explain the selected attempt after checking its original contract, messages, evidence and verdict. Both languages say that whole-task reconciliation is unavailable and retain the error details. Missing or conflicting attempt records still prevent an explanation of their readings. This partial report does not claim that the task history or deliveries were reconciled.
+
+If reconciliation succeeds but its text formatter fails, the explanation retains the full JSON review, including every finding, beside the original verdict.
+
+The checker can still return its business evidence if its optional journal fails. Reconciliation reports gaps. Invalid request or response messages are still rejected.
+
+### Check a delivery
+
+Each export has its own `delivery_id`. A controlled task requires permission from creation, even after an interrupted setup. The exporter checks the contract, attempt, authorized version, actual files and destination. If it cannot write the receipt with the files, it stops before publication.
+
+Check `recording_missing` and `handoff_missing` for missing copies of decisions, receipts or outcomes. Select the destination with `reconcile --delivery` to check the files and receipt. A match leaves those gaps visible. A missing outcome still has an unknown publication status in that record.
+
+If the files were published but the destination check or task update failed, the command exits with code 1 and returns `published: true`, `failed_step` and the destination. Check the files and receipt before retrying. Older receipts lack a delivery ID. They still use the original task, attempt, version and destination records.
+
+### Which code versions are frozen
+
+New authority selections use verification identity version 2. It covers the host code that handles acceptance values, permissions and export, the unchanged M package, the selected built-in observers and their support files, Python, and the frozen external checker packages. Changes to these selected tools still require an authorized revision and new verification.
+
+Updating a dossier view, MCP reader, report wording, reconciliation reader or optional journal no longer changes this verification identity. Each new attempt retains the selected code under `tool-sources/`. Other top-level host sources are retained under `host-sources/` for inspection, and the receipt covers both sets of files. Changing those retained files still produces an inventory mismatch.
+
+Existing unversioned selections keep their original, broader freeze. To use the new scope for an existing task, follow the authorized revision process and verify again. Historical verdicts and evidence stay unchanged.
+
 ## Agree on requirements
 
 Write the requirements in `contract.json`. You can ask an agent to draft them with you.

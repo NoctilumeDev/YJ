@@ -14,7 +14,7 @@ import sys
 site, candidate, target, journal, mode = sys.argv[1:]
 sys.path.insert(0, site)
 from yanji import exchange
-from yanji.check_channels import checker_record
+from yanji.recording import checker_record
 
 question = exchange.validate(json.loads(sys.stdin.buffer.read()), event="check_request")
 if mode != "silent":

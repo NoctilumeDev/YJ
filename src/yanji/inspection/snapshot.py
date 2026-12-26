@@ -193,7 +193,7 @@ class Snapshot:
         data = json_values.loads(raw)
         self.sha256 = expected
         self.review = data["review"]
-        from ..dossier import _json
+        from ..dossier_format import _json
         self.review_sha256 = sha256(_json(self.review)).hexdigest()
         if data.get("review_sha256", self.review_sha256) != self.review_sha256:
             raise ValueError("review digest")

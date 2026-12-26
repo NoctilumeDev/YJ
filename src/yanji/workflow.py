@@ -14,13 +14,12 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import testlab
 import veritrail
-from testlab.harness import observer_for, projected_facts
 from veritrail.canonical import sha256_json
 
-from . import agents, attempt_messages, command_adapter, delivery, exchange, handoffs, permissions, revision
-from .artifacts import checked_path, snapshot_tree, tree_identity, verify_snapshot
+from . import attempt_messages, command_adapter, delivery, exchange, permissions, revision
+from . import recording as handoffs
+from .artifacts import checked_path, snapshot_tree, tree_identity, verify_snapshot, _file_hash
 from .contract import validate_contract
 from .proof import evaluate
 from .store import TaskStore, read_json, write_json
@@ -30,10 +29,45 @@ def digest_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def observer_for(domain):
+    from testlab.harness import observer_for as selected
+    return selected(domain)
+
+
+def __getattr__(name):
+    # Preserve the former public module attribute without loading an Agent for
+    # commands that only verify or deliver an existing candidate.
+    if name == 'agents':
+        from importlib import import_module
+        return import_module('yanji.agents')
+    raise AttributeError(name)
+
+
+def projected_facts(observed, domain):
+    from testlab.harness import projected_facts as project
+    return project(observed, domain)
+
+
+def _attempt_inventory(path, missing):
+    """Keep optional copies in the audit inventory when they can be read."""
+    files = tree_identity(path, exclude=('host-sources', 'messages/verdict.json'))['files']
+    sources = path / 'host-sources'
+    if sources.exists():
+        archived = handoffs.attempt(missing, 'source inventory', lambda: tree_identity(sources)['files'])
+        if archived is not None:
+            files.update({'host-sources/' + k:v for k,v in archived.items()})
+    verdict = path / 'messages/verdict.json'
+    if verdict.exists():
+        digest = handoffs.attempt(missing, 'verdict inventory', lambda: _file_hash(verdict)[0])
+        if digest is not None:
+            files['messages/verdict.json'] = digest
+    return dict(sorted(files.items()))
+
+
 def host_sources() -> dict[str, Path]:
     result = {}
     for name, root in (("yanji", Path(__file__).parent),
-                       ("testlab", Path(testlab.__file__).parent),
+                       ("testlab", Path(__file__).parents[1] / "testlab"),
                        ("veritrail", Path(veritrail.__file__).parent)):
         for path in sorted(root.glob("*")):
             if path.suffix in {".py", ".c"}:
@@ -41,11 +75,45 @@ def host_sources() -> dict[str, Path]:
     return result
 
 
-def identity(contract: dict, authorities: dict) -> dict:
+def verification_sources(contract: dict) -> dict[str, Path]:
+    """Code that can determine accepted values, execution authority or export.
+
+    Read-only views and optional journals are retained separately as provenance;
+    their version is not a condition of delivery. New decisive modules must be
+    added here together with their source-identity regression coverage.
+    """
+    host = Path(__file__).parent
+    names = ("__init__", "agents", "artifacts", "attempt_messages", "command_adapter",
+             "contract", "delivery", "exchange", "json_values", "method", "peer", "permissions",
+             "processes", "proof", "raw_bindings", "record_io", "recording", "revision", "store", "workflow")
+    result = {"yanji/" + name + ".py": host / (name + ".py") for name in names}
+    result.update({"veritrail/" + p.name: p for p in sorted(Path(veritrail.__file__).parent.glob("*.py"))})
+    tools = Path(__file__).parents[1] / "testlab"
+    domains = {c["adapter"]["domain"] for c in contract["checks"] if c["adapter"]["kind"] == "builtin"}
+    if domains:
+        for name in ("__init__", "harness"):
+            result["testlab/" + name + ".py"] = tools / (name + ".py")
+    for domain in sorted(domains):
+        result["testlab/" + domain + ".py"] = tools / (domain + ".py")
+        for name, path in getattr(observer_for(domain), "support_files", lambda: {})().items():
+            path = Path(path)
+            if Path(name).name != name or path.resolve().parent != tools.resolve():
+                raise ValueError("Observer support files must be packaged local files")
+            result["testlab/" + name] = path
+    return result
+
+
+def identity(contract: dict, authorities: dict, *, schema_version=2) -> dict:
+    if schema_version not in (None, 2):
+        raise ValueError("Unsupported verification identity version")
     domains = {c["adapter"]["domain"] for c in contract["checks"]
                if c["adapter"]["kind"] == "builtin"}
+    # Unversioned selections keep their original, broader contract. Never
+    # silently reinterpret an old approval using the narrower version 2 scope.
+    sources = host_sources() if schema_version is None else verification_sources(contract)
     return {
-        "sources": {name: digest_file(path) for name, path in host_sources().items()},
+        **({"schema_version": schema_version} if schema_version is not None else {}),
+        "sources": {name: digest_file(path) for name, path in sources.items()},
         "python": {"version": platform.python_version(), "binary": digest_file(Path(sys.executable))},
         "platform": sys.platform,
         "domain_tools": {d: getattr(observer_for(d), "identity", lambda: {})() for d in sorted(domains)},
@@ -105,7 +173,8 @@ class Product:
             if revision_key is None:
                 authority = revision.bind_authority(operator_key, forbidden)
         with self.store.locked(task_id):
-            state = self.store.create(task_id, contract, workspace, revision_authority=authority)
+            state = self.store.create(task_id, contract, workspace, revision_authority=authority,
+                                      control_required=confirmed is not None)
             try:
                 self._freeze_authorities(task_id, contract, state["revision"])
                 if confirmed is not None:
@@ -166,7 +235,7 @@ class Product:
         selection = read_json(self._authority_file(task_id, state["revision"]))
         if sha256_json(selection["identity"]) != selection["sha256"]:
             raise ValueError("Authority selection record changed")
-        if identity(contract, selection["authorities"]) != selection["identity"]:
+        if identity(contract, selection["authorities"], schema_version=selection["identity"].get("schema_version")) != selection["identity"]:
             raise ValueError("Host or selected verification tools changed; revise and reverify")
         for check in contract["checks"]:
             if check["adapter"]["kind"] == "command":
@@ -181,13 +250,13 @@ class Product:
                 raise ValueError("Resolve pending questions before verification; contract questions require revision")
             journal = None
             if channels is not None:
-                from .check_channels import CheckJournal
-                journal = CheckJournal(channels, contract, self.root, Path(state["workspace"]))
+                journal = handoffs.check_journal(channels, contract, self.root, Path(state["workspace"]))
             authorized_candidate = tree_identity(Path(state["workspace"]))["sha256"]
             permissions.require(self.store, state, "verify", permission=permission, key_path=operator_key,
                                 candidate_sha256=authorized_candidate)
             attempt_id, attempt = self.store.new_attempt(task_id)
             observations = {}
+            recording_missing = []
             try:
                 snapshot = snapshot_tree(Path(state["workspace"]), attempt / "candidate")
                 if snapshot["sha256"] != authorized_candidate:
@@ -221,12 +290,18 @@ class Product:
                                "selection": handoffs.optional_reference(attempt / "selection.json")}, external_applicable=True)
                     handoffs.note(self.store, task_id, flow)
                 for name, source in host_sources().items():
-                    target = attempt / "tool-sources" / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    data = source.read_bytes()
-                    if hashlib.sha256(data).hexdigest() != selection["identity"]["sources"][name]:
-                        raise ValueError("Host source changed during snapshot")
-                    target.write_bytes(data)
+                    decisive = name in selection["identity"]["sources"]
+                    target = attempt / ("tool-sources" if decisive else "host-sources") / name
+                    def retain():
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        data = source.read_bytes()
+                        if decisive and hashlib.sha256(data).hexdigest() != selection["identity"]["sources"][name]:
+                            raise ValueError("Host source changed during snapshot")
+                        target.write_bytes(data)
+                    if decisive:
+                        retain()
+                    else:
+                        handoffs.attempt(recording_missing, 'source archive ' + name, retain)
                 checks_root = attempt / "checks"
                 checks_root.mkdir()
                 questions = attempt_messages.begin(attempt, contract, request)
@@ -277,7 +352,7 @@ class Product:
                 attempt_messages.observed(attempt, observations, questions)
                 frozen, received = attempt_messages.inputs(attempt, contract, request, observations)
                 result = evaluate(frozen, request, received, attempt / "acceptance", **({"journal": flow} if flow else {}))
-                attempt_messages.decided(attempt, contract, request)
+                handoffs.attempt(recording_missing, 'verdict message', lambda: attempt_messages.decided(attempt, contract, request))
                 write_json(attempt / "result.json", result)
                 if flow:
                     flow.available("verdict_report", {"m_verdict": result["m_verdict"], "coverage": result["coverage"]},
@@ -287,19 +362,23 @@ class Product:
                 receipt = {"message_protocol": exchange.PROTOCOL, "request": request, "candidate": snapshot,
                            "contract_sha256": request["contract_sha256"], "tools_sha256": request["tools_sha256"],
                            "execution_status": result["execution_status"], "m_verdict": result["m_verdict"],
-                           "files": tree_identity(attempt)["files"]}
+                           "files": _attempt_inventory(attempt, recording_missing),
+                           "recording_missing": recording_missing}
                 write_json(attempt / "receipt.json", receipt)
                 checked = self._recheck(task_id)
                 state = self.store.load(task_id)
                 state["status"] = ("PASSED" if checked["delivery_eligible"] else
                                    "NEEDS_REPAIR" if checked["m_verdict"] == "FAIL" else "PENDING")
                 self.store.save(task_id, state)
-                self.store.append_event(task_id, "VERIFIED", {"attempt_id": attempt_id,
-                                        "m_verdict": checked["m_verdict"], "delivery_eligible": checked["delivery_eligible"]})
+                handoffs.attempt(recording_missing, "verification event", lambda: self.store.append_event(
+                    task_id, "VERIFIED", {"attempt_id": attempt_id, "m_verdict": checked["m_verdict"],
+                                          "delivery_eligible": checked["delivery_eligible"]}))
                 if journal:
                     checked["channel_capture"] = journal.summary()
                 if flow:
                     checked["handoffs"] = {**flow.descriptor(), "missing": flow.missing}
+                if recording_missing:
+                    checked['recording_missing'] = recording_missing
                 return checked
             except (Exception, KeyboardInterrupt) as exc:
                 state = self.store.load(task_id)
@@ -321,9 +400,12 @@ class Product:
                 return checked
             attempt = self.store.task_dir(task_id) / "attempts" / state["latest_attempt"]
             receipt = read_json(attempt / "receipt.json")
-            files = tree_identity(attempt)["files"]
+            optional_files = ('host-sources', 'messages/verdict.json') if selection['identity'].get('schema_version') == 2 else ()
+            files = tree_identity(attempt, exclude=optional_files)["files"]
             files.pop("receipt.json", None)
-            if files != receipt["files"]:
+            retained = {k:v for k,v in receipt['files'].items()
+                        if not any(k == p or k.startswith(p + '/') for p in optional_files)}
+            if files != retained:
                 checked["reasons"].append("RETAINED_EVIDENCE_CHANGED_OR_MISSING")
             request = read_json(attempt / "request.json")
             if request != receipt["request"] or request["task_id"] != task_id or request["attempt_id"] != state["latest_attempt"]:
@@ -348,7 +430,8 @@ class Product:
             try:
                 contract, observations = attempt_messages.inputs(
                     attempt, contract, request, observations,
-                    source=read_json(attempt / "acceptance" / "acceptance-report.json"))
+                    source=read_json(attempt / "acceptance" / "acceptance-report.json"),
+                    check_verdict_copy=not optional_files)
             except ValueError:
                 if observations != {}:
                     raise
@@ -439,8 +522,7 @@ class Product:
             if channels is not None and not captures:
                 # Reject an unusable configuration before the agent edits the workspace.
                 # Only verify() starts a journal, once the candidate has an attempt ID.
-                from .check_channels import CheckJournal
-                CheckJournal(channels, order["contract"], self.root, Path(order["workspace"]))
+                handoffs.check_journal(channels, order["contract"], self.root, Path(order["workspace"]))
             directory = self.store.task_dir(task_id) / "agent-runs" / ("agent-" + uuid.uuid4().hex)
             authorization = permissions.require(self.store, self.store.load(task_id), "agent_work",
                 permission=work_permission, key_path=operator_key,
@@ -456,6 +538,7 @@ class Product:
             options = {"journal": flow} if flow else {}
             if authorization and authorization["permission"]["version_scope"]["kind"] == "exact":
                 options["authorized_candidate"] = authorization["candidate_sha256"]
+            from . import agents
             response = agents.invoke(spec, order, Path(order["workspace"]), directory, **options)
             with self.store.locked(task_id):
                 state = self.store.load(task_id)

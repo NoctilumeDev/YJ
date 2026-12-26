@@ -248,7 +248,9 @@ def validate_application(store, task_id, proposal_id, authorization, key_path) -
     selection = read_json(directory / "selection.json")
     if sha256_json(selection) != proposal["selection_sha256"]:
         raise RevisionError("Proposed verification selection changed")
-    if sha256_json(selection["identity"]) != selection["sha256"] or sha256_json(identity(contract, selection["authorities"])) != sha256_json(selection["identity"]):
+    if (sha256_json(selection["identity"]) != selection["sha256"]
+            or sha256_json(identity(contract, selection["authorities"], schema_version=selection["identity"].get("schema_version")))
+            != sha256_json(selection["identity"])):
         raise RevisionError("Host or proposed verification identity changed; create a new proposal")
     for check in contract["checks"]:
         if check["adapter"]["kind"] == "command" and not command_adapter.verify(selection["authorities"][check["id"]]):

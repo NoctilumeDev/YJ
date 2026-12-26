@@ -8,10 +8,8 @@ import sys
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "checker":
     sys.path.insert(0, sys.argv[2])
 
-from yanji import channels, exchange
-from yanji.check_channels import checker_record
-from yanji.dossier import build_dossier
-from yanji.workflow import Product
+from yanji import exchange
+from yanji.recording import checker_record
 
 
 def checker(directory, candidate, response, mode):
@@ -34,6 +32,7 @@ def checker(directory, candidate, response, mode):
 
 
 def create(root, mode):
+    from yanji.workflow import Product
     tool, candidate = root / "tool", root / "candidate"
     tool.mkdir(parents=True)
     candidate.mkdir()
@@ -60,6 +59,8 @@ def create(root, mode):
 
 
 def demo(root):
+    from yanji import channels
+    from yanji.dossier import build_dossier
     root = root.resolve()
     root.mkdir(parents=True)
     rows = []

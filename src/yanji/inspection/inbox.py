@@ -14,7 +14,7 @@ from veritrail.jsonio import read_stable_bytes
 
 from .. import json_values
 from ..artifacts import checked_path, paths_overlap
-from ..dossier import build_dossier, _FOLDERS, _TASK_FILES
+from ..dossier_format import _FOLDERS, _TASK_FILES
 from ..store import TaskStore, write_json
 from . import all_tasks
 from .bindings import ERRORS, digest
@@ -113,6 +113,7 @@ class Inbox:
         return tasks, rows
 
     def _publish(self, tasks, before):
+        from ..dossier import build_dossier
         inbox = self.directory
         marker = inbox / "current.json"
         owner = _key(self.store)

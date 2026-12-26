@@ -10,10 +10,10 @@ import os
 
 from yanji import exchange
 from yanji.artifacts import checked_path
-from yanji.human import HumanArgumentParser, requested_language, utf8_output
+from yanji.cli_options import HumanArgumentParser, requested_language, utf8_output
 from yanji.processes import write_json
 from yanji.record_io import load_record
-from . import down, profile, up
+from . import down, profile
 
 
 def parser(language):
@@ -84,20 +84,25 @@ def _run(args):
     def t(zh, en):
         return en if args.lang == "en" else zh
     if args.command == "report":
+        from . import up
         from veritrail.canonical import sha256_json
         draft = exchange.load(args.agreement / "draft.json", event="draft")
         confirmation = exchange.load(args.agreement / "confirmation.json", event="confirmation", parent=draft)
         if sha256_json(load_record(args.agreement / "contract.json", legacy=True)) != draft["contract_sha256"]:
             raise ValueError("Contract differs from the confirmed draft")
-        if args.output:
-            result = up.save_reports(args.store, args.task, args.attempt, draft, confirmation, args.output,
-                                     deliveries=args.delivery, details=args.details, focus=args.focus,
-                                     channels=args.channels, pins=args.pin)
-            print(result[args.lang])
-            return 0
-        print(up.render(args.store, args.task, args.attempt, draft, confirmation,
-                        args.lang, deliveries=args.delivery, details=args.details, focus=args.focus,
-                        channels=args.channels, pins=args.pin))
+        try:
+            if args.output:
+                result = up.save_reports(args.store, args.task, args.attempt, draft, confirmation, args.output,
+                                         deliveries=args.delivery, details=args.details, focus=args.focus,
+                                         channels=args.channels, pins=args.pin)
+                print(result[args.lang])
+            else:
+                print(up.render(args.store, args.task, args.attempt, draft, confirmation,
+                                args.lang, deliveries=args.delivery, details=args.details, focus=args.focus,
+                                channels=args.channels, pins=args.pin))
+        except up.ReportError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         return 0
 
     answers = {}
@@ -142,8 +147,6 @@ def main(argv=None):
         args.lang = "en"
     try:
         return _run(args)
-    except up.ReportError as exc:
-        print(str(exc), file=sys.stderr)
     except (ValueError, OSError, TypeError, AttributeError, KeyError, IndexError, RecursionError) as exc:
         messages = [
             ("Answer the open", "还有问题没回答。请先读草案，补上答案。", "Answer the open questions before confirming."),

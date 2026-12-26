@@ -13,7 +13,8 @@ from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
-from . import agents, exchange, json_values
+from . import exchange, json_values
+from .processes import verify_command_input
 from .artifacts import checked_path, tree_identity
 
 _AGENT = re.compile(r"agent-[0-9a-f]{32}")
@@ -193,7 +194,7 @@ def _messages(reader, agent_id, saved, assignment, response):
                 or assignment["task_id"] != reader.root.name or saved.get("protocol") != exchange.PROTOCOL
                 or saved.get("request_sha256") != assignment["sha256"]):
             raise ValueError
-        agents.verify_command_input(reader.root / reader.base, assignment)
+        verify_command_input(reader.root / reader.base, assignment)
     except _ERRORS:
         reader.issue("MESSAGE_REQUEST", "request.json", "任务消息和这次调用的记录对不上。",
                      "The assignment does not match this agent call.")
@@ -202,7 +203,10 @@ def _messages(reader, agent_id, saved, assignment, response):
     if response is None:
         return order, None  # The reader already identified the missing or unreadable file.
     try:
-        data = agents.agent_reply(assignment, response)
+        exchange.validate(response, event='agent_reply', parent=assignment)
+        if response['data']['action'] == 'candidate' and response['missing']:
+            raise ValueError('Candidate reply has unresolved missing information')
+        data = response['data']
         if saved.get("response_sha256") != response["sha256"]:
             raise ValueError
         return order, data

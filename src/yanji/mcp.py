@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 from . import json_values
-from .human import HumanArgumentParser, requested_language
+from .cli_options import HumanArgumentParser, requested_language
 from .inspection import page
 from .inspection.bindings import ERRORS
 from .inspection.snapshot import Snapshot

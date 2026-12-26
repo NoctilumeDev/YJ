@@ -14,7 +14,7 @@ from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
 
 from . import artifacts, exchange, processes
-from .agents import verify_command_input
+from .processes import verify_command_input
 from .contract import validate_command_shape
 
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 
-from ..channels import describe_changes
 from ..exchange import ROUTES
 from .catalog import ROUTE_COMPONENTS
 from .bindings import digest, endpoint_values, obj, show, text
@@ -157,13 +156,14 @@ def finding_record(issue):
             if key in issue:
                 event[key] = issue[key]
     if issue.get("changes"):
+        from ..channels import describe_changes
         event["changes"] = [{key: show(change[key]) if key in ("sent", "received") else change[key]
                              for key in ("field", "sent", "received") if key in change}
                             for change in issue["changes"]]
-    for language in ("zh", "en"):
-        changes = describe_changes(issue, language)
-        if changes:
-            event[language] += " " + changes
+        for language in ("zh", "en"):
+            changes = describe_changes(issue, language)
+            if changes:
+                event[language] += " " + changes
     return event
 
 
@@ -183,7 +183,7 @@ def attach_checker_notes(review, inventory, output, paths):
     from veritrail.jsonio import read_stable_bytes
     from veritrail.canonical import sha256_bytes
     from ..artifacts import checked_path, _name
-    from ..dossier import _relative
+    from ..dossier_format import _relative
     from .. import json_values
     from .bindings import ERRORS
 

@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from veritrail.canonical import sha256_json
 from veritrail.errors import VeriTrailError
-from yanji import attempt_messages, exchange, handoffs, json_values, message_io
+from yanji import attempt_messages, exchange, json_values, message_io
+from yanji import recording as handoffs
 from yanji.artifacts import checked_path
 from yanji.attempt_review import review_attempt
 from yanji.contract import is_operand
 from yanji.proof import _id
-from yanji.reconcile import load_record, reconcile, render_reconciliation
-from yanji.reconciliation_text import attention_lines
+from yanji.record_io import load_record
+from yanji.store import _task_id
 
 from .down import validate_draft
 
@@ -26,6 +28,12 @@ _RELATION = {
     "lt": ("应小于", "Expected less than"), "lte": ("不能超过", "Expected at most"),
     "gt": ("应大于", "Expected more than"), "gte": ("至少应为", "Expected at least"),
 }
+
+
+def reconcile(*args, **kwargs):
+    """Review is optional to explaining an independently retained verdict."""
+    from yanji.reconcile import reconcile as review
+    return review(*args, **kwargs)
 
 
 def _read_attempt(path, row, contract, journal=None):
@@ -144,14 +152,33 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     try:
         report = reconcile(store, task_id, deliveries, channels=channels, pins=pins,
                            **({"journal": journal, "readback_journals": readback_journals} if journal else {}))
-        if journal:
+    except (ImportError, RuntimeError, *_ERRORS) as exc:
+        report = None
+        histories = {lang: (("Whole-task reconciliation is unavailable. This view covers only the selected attempt."
+                            if lang == "en" else "整项任务的对账未完成。此处只核对所选轮次的原件。")
+                           + f"\n{type(exc).__name__}: {exc}") for lang in languages}
+
+    if report is not None:
+        try:
+            from yanji.reconciliation_text import render_reconciliation
+            histories = {lang: render_reconciliation(report, lang, details) for lang in languages}
+        except (ImportError, RuntimeError, *_ERRORS) as exc:
+            # Review succeeded: retain every finding even if its formatter fails.
+            raw = json_values.dumps(report, indent=2)
+            histories = {lang: (("Reconciliation text is unavailable. Full review record follows."
+                                if lang == "en" else "对账文字说明不可用，完整对账记录如下。")
+                               + f"\n{type(exc).__name__}: {exc}\n{raw}") for lang in languages}
+
+    if journal and report is not None:
+        journal.emit("received", "difference_explanation", report)
+        journal.emit("read", "difference_explanation", report)
+        try:
             from yanji.reconcile import publish_base
             publish_base(report, journal.expected.parent, journal, prefix="reconciliation.")
-            journal.emit("received", "difference_explanation", report)
-            journal.emit("read", "difference_explanation", report)
-        histories = {lang: render_reconciliation(report, lang, details) for lang in languages}
-    except _ERRORS as exc:
-        raise ReportError(say("无法读取这项任务的记录，暂时无法核对。", "Could not read the task records.")) from exc
+        except (ImportError, *_ERRORS) as exc:
+            for lang in languages:
+                histories[lang] += ("\nReconciliation publication failed." if lang == "en"
+                                    else "\n对账报告发布失败。") + f"\n{type(exc).__name__}: {exc}"
 
     def with_history(text, lang=languages[0]):
         heading = "Review of the whole task" if lang == "en" else "整个任务的对账结果"
@@ -163,10 +190,11 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     # The public copy must retain all of the findings before any translation.
     # Keep the native report for both languages, including original Chinese notes.
     try:
-        expected = json_values.sha256_json(message_io.technical_review(report))
-        message = exchange.validate(message_io.wrap_review(report), event="reconciliation")
-        if json_values.sha256_json(message["data"]["report"]) != expected:
-            raise ValueError
+        if report is not None:
+            expected = json_values.sha256_json(message_io.technical_review(report))
+            message = exchange.validate(message_io.wrap_review(report), event="reconciliation")
+            if json_values.sha256_json(message["data"]["report"]) != expected:
+                raise ValueError
     except _ERRORS as exc:
         raise ReportError(with_history(say("发出的消息与原始对账记录对不上，请看原记录。",
                                            "The public message differs from the original task review."))) from exc
@@ -174,7 +202,7 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     try:
         validate_draft(draft)
         exchange.validate(confirmation, event="confirmation", parent=draft)
-        if draft["task_id"] != task_id or report["task_id"] != task_id:
+        if draft["task_id"] != task_id or (report is not None and report["task_id"] != task_id):
             raise ValueError
         contract = draft["data"]["contract"]
         profile = draft["data"]["context"]["profile"]
@@ -182,7 +210,23 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
         raise ReportError(with_history(say("合同草案、确认记录和任务对不上。请核对原件。",
                                            "The draft, confirmation and task do not match. Check the originals."))) from exc
 
-    selected = [row for row in report["attempts"] if row["attempt_id"] == attempt_id]
+    if report is None:
+        # Validate coordinates before any file access. Never substitute a latest
+        # attempt or treat this local read as a completed whole-task review.
+        try:
+            if not isinstance(attempt_id, str) or not re.fullmatch(r"attempt-[0-9]{4,}-[0-9a-f]{8}", attempt_id):
+                raise ValueError("Invalid attempt identifier")
+            path = checked_path(Path(store) / _task_id(task_id) / "attempts" / attempt_id)
+            if not path.is_dir():
+                raise ValueError("Attempt not found")
+            selected = [review_attempt(path, task_id)]
+            for lang in languages:
+                for issue in selected[0]["issues"]:
+                    histories[lang] += f"\n{issue['code']}: {issue['file']}"
+        except _ERRORS as exc:
+            raise ReportError(with_history(say("找不到对应的检查原件。", "The selected check records could not be read."))) from exc
+    else:
+        selected = [row for row in report["attempts"] if row["attempt_id"] == attempt_id]
     if len(selected) != 1:
         raise ReportError(with_history(say("找不到唯一对应的检查记录。", "Could not identify a single matching check.")))
     row = selected[0]
@@ -202,14 +246,14 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
     if row.get("includes_diagnosis"):
         return notice("这轮检查包含原因排查，不能据此认定程序已修好。",
                       "This check includes a diagnosis. It does not prove a fix.")
-    if any(issue["code"] in {"HISTORY_CHANGED", "EVENT_CHAIN_MISMATCH", "CONTRACT_MISMATCH",
+    if report is not None and any(issue["code"] in {"HISTORY_CHANGED", "EVENT_CHAIN_MISMATCH", "CONTRACT_MISMATCH",
                              "STATE_VERSION_MISMATCH", "SELECTION_MISMATCH"}
            for issue in report["findings"]):
         return unavailable()
 
     relative = f"attempts/{attempt_id}"
     try:
-        # Only open a directory named by the checked task history.
+        # Read the exact selected directory; _read_attempt rechecks its originals.
         path = checked_path(Path(store) / task_id / relative)
         observations, verdict = _read_attempt(path, row, contract, journal)
         rules = {r["id"]: r for r in verdict["data"]["rule_results"]}
@@ -221,7 +265,8 @@ def _reports(store, task_id, attempt_id, draft, confirmation, languages, deliver
             text = _describe(report, row, profile, contract, checks, observations, verdict, lang, details, focus)
             result[lang] = with_history(text, lang)
         if journal:
-            journal.emit("adopted", "difference_explanation", {"report": report, "languages": list(languages)})
+            if report is not None:
+                journal.emit("adopted", "difference_explanation", {"report": report, "languages": list(languages)})
             journal.emit("adopted", "verdict_explanation", {"verdict": verdict, "languages": list(languages)})
         return result
     except _ERRORS:
@@ -245,7 +290,7 @@ def save_reports(store, task_id, attempt_id, draft, confirmation, output, *, del
         [("verdict_explanation", None), ("difference_explanation", None), ("differences", None), ("explanation", None)],
         basis={"operation": "explain", "attempt": handoffs.reference(attempt / "request.json"),
                "draft_sha256": draft["sha256"], "selected_destinations": [str(p) for p in deliveries]})
-    readbacks = handoffs.plan_readbacks(store, task_id, output / "readbacks", deliveries)
+    readbacks = handoffs.plan_readbacks(store, task_id, output / "readbacks", deliveries, missing=journal.missing)
     try:
         result = _reports(store, task_id, attempt_id, draft, confirmation, ("zh", "en"), deliveries, details,
                           focus, channels, pins, journal, readbacks)
@@ -270,13 +315,22 @@ def _describe(report, row, profile, contract, checks, observations, verdict, lan
              "PENDING": ("还缺检查结果", "Some results are still missing"),
              "INCONCLUSIVE": ("本轮无法判断", "No reliable verdict for this run")}[row["source_verdict"]]
     lines = [say(*title), summary]
-    lines.extend(attention_lines(report, language))
+    if report is not None:
+        try:
+            from yanji.reconciliation_text import attention_lines
+            lines.extend(attention_lines(report, language))
+        except (ImportError, *_ERRORS):
+            lines.append(say("对账文字说明不可用，完整对账记录见下方。",
+                             "Reconciliation text is unavailable; the full review record is below."))
+    else:
+        lines.append(say("整项任务的对账未完成；下方是本轮原始裁决与记录。",
+                         "Whole-task reconciliation is unavailable; the original verdict and records for this attempt follow."))
     for missing in sorted(focus.difference(item["id"] for item, _ in checks)):
         lines.append(say(f"你关注的 {missing} 不在这份合同的检查清单里。",
                          f"The contract does not list your requested check {missing}."))
     if any(not observations.get(c["id"], {}).get("execution_complete") for c in contract["checks"]):
         lines.append(say("有些检查结果不完整。", "Some check results are incomplete."))
-    if report["state"]["latest_attempt"] and attempt_id != report["state"]["latest_attempt"]:
+    if report is not None and report["state"]["latest_attempt"] and attempt_id != report["state"]["latest_attempt"]:
         lines.append(say("这是以前的检查结果。", "This is an earlier check."))
     lines.append(say("检查范围　", "Scope · ") + profile["scope"][language])
     # Matching a reply to its attachments does not verify what they mean.

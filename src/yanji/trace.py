@@ -16,41 +16,19 @@ from veritrail.canonical import sha256_bytes, sha256_json
 from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 
-from . import exchange, handoffs, json_values
+from . import exchange, json_values
+from . import recording as handoffs
 from .artifacts import checked_path, tree_identity
 from .proof import ReportTarget
 from .store import TaskStore, read_json, write_json
 
 
-DELIVERY_FILES = {"verdict": "source/acceptance-report.json", "received": "received.json",
-                  "export": "outcome.json"}
+from .delivery_format import DELIVERY_FILES, delivery_message
 
 
-def delivery_message(event, request, originals, hashes, recorded_at):
-    """Keep M's verdict and the value seen by delivery in separate messages."""
-    name = DELIVERY_FILES[event]
-    original = originals[name]
-    evidence = [{"path": name, "sha256": hashes[name]}]
-    missing = []
-    if event == "verdict":
-        version = original["subject"]["version"]
-        data = {k: original[k] for k in ("verdict", "execution_status", "rule_results")}
-        missing = original["missing_evidence"]
-    elif event == "received":
-        version = original["candidate_sha256"]
-        data = {k: original[k] for k in ("attempt_id", "m_verdict", "execution_status",
-                                         "delivery_eligible", "reasons")}
-    else:
-        version = original["candidate_sha256"]
-        # A rejected delivery can have a checked version but no staged copy.
-        if version is None and originals.get("received.json", {}).get("candidate_sha256"):
-            version = originals["received.json"]["candidate_sha256"]
-            evidence.append({"path": "received.json", "sha256": hashes["received.json"]})
-        data = {k: original[k] for k in ("attempt_id", "status", "published", "destination", "receipt_sha256")}
-    return exchange.make(event, task_id=request["task_id"], object_id=request["object_id"],
-                         contract_sha256=request["contract_sha256"], run_id=request["delivery_id"],
-                         version=version, recorded_at=recorded_at,
-                         data=data, missing=missing, evidence=evidence)
+def new_delivery_id():
+    """Propose the request's correlation ID before creating any records."""
+    return "delivery-" + uuid.uuid4().hex
 
 
 def _save_messages(directory, request, recorded_at):
@@ -79,13 +57,15 @@ def _save_messages(directory, request, recorded_at):
 class DeliveryTrace:
     """Use exclusive writes. A stopped process may leave only the first records."""
 
-    def __init__(self, store: TaskStore, state: dict, destination: Path):
+    def __init__(self, store: TaskStore, state: dict, destination: Path, *, delivery_id=None):
         self.store = store
         self.task_id = state["id"]
-        self.delivery_id = "delivery-" + uuid.uuid4().hex
-        self.directory = checked_path(
-            store.task_dir(self.task_id) / "deliveries" / self.delivery_id, exists=False)
-        self.directory.mkdir(parents=True)
+        self.delivery_id = delivery_id or new_delivery_id()
+        self.missing = []
+        self.directory = store.task_dir(self.task_id) / "deliveries" / self.delivery_id
+        # The caller isolates observer initialization failures. Do not continue
+        # writing into an existing namespace or one we could not create.
+        checked_path(self.directory, exists=False).mkdir(parents=True)
         try:
             # Use the same path as the export event, including Windows aliases.
             requested = str(checked_path(destination, exists=False))
@@ -110,18 +90,18 @@ class DeliveryTrace:
                 handoffs.scope(self.task_id, contract, self.delivery_id, tree_identity(Path(state["workspace"]))["sha256"]),
                 [("verdict", None), ("delivery", None)], basis={"request": self.request})
             handoffs.note(store, self.task_id, self.journal)
-        store.append_event(self.task_id, "DELIVERY_REQUESTED", {
+        handoffs.attempt(self.missing, 'delivery request history', lambda: store.append_event(self.task_id, "DELIVERY_REQUESTED", {
             "delivery_id": self.delivery_id, "request_sha256": sha256_json(self.request),
-        })
+        }))
 
     def _record(self, name: str, **values) -> dict:
         record = {**self.fields, "created_at": datetime.now(timezone.utc).isoformat(), **values}
-        write_json(self.directory / name, record)
+        handoffs.attempt(self.missing, name, lambda: write_json(self.directory / name, record))
         return record
 
     def capture_source(self) -> ReportTarget:
         self.verification_started = True
-        return ReportTarget(self.directory / "source", self.delivery_id, self.journal)
+        return ReportTarget(self.directory / "source", self.delivery_id, self.journal, self.missing)
 
     def received(self, verified: dict) -> None:
         # Capture the delivery input before any gate or export code acts on it.
@@ -138,9 +118,9 @@ class DeliveryTrace:
 
     def staged(self, receipt: dict, receipt_sha256: str) -> None:
         # Staging may succeed even if the final rename or a later check fails.
-        write_json(self.directory / "receipt.json", receipt)
         self.receipt_sha256 = receipt_sha256
         self.candidate_sha256 = receipt["candidate"]["sha256"]
+        handoffs.attempt(self.missing, 'receipt copy', lambda: write_json(self.directory / "receipt.json", receipt))
 
     def finish(self, status: str, error: BaseException | None = None) -> None:
         failure = {"error": type(error).__name__, "detail": str(error)} if error is not None else {}
@@ -151,10 +131,11 @@ class DeliveryTrace:
         if self.journal:
             self.journal.available("delivery", outcome, originals=[self.directory / "outcome.json"])
         recorded_at = datetime.now(timezone.utc).isoformat()
-        hashes, messages = _save_messages(self.directory, self.request, recorded_at)
-        self.store.append_event(self.task_id, "DELIVERY_FINISHED", {
+        copies = handoffs.attempt(self.missing, 'delivery message copies', lambda: _save_messages(self.directory, self.request, recorded_at))
+        hashes, messages = copies if copies is not None else ({}, {})
+        handoffs.attempt(self.missing, 'delivery outcome history', lambda: self.store.append_event(self.task_id, "DELIVERY_FINISHED", {
             "delivery_id": self.delivery_id, "outcome_sha256": sha256_json(outcome),
             "source_sha256": hashes.get(DELIVERY_FILES["verdict"]),
             "received_sha256": hashes.get(DELIVERY_FILES["received"]),
             "message_sha256": messages, "messages_recorded_at": recorded_at,
-        })
+        }))

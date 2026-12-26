@@ -67,9 +67,16 @@ def _originals(node, row, saved):
                     "task_id", "delivery_id", "attempt_id", "contract_sha256", "contract_revision",
                     "destination") if k in row})
     digest = row.get("receipt_sha256")
-    if (digest is not None and "DELIVERY_RECEIPT_MISMATCH" not in differences
-            and saved.sha("receipt.json") != digest):
-        raise ValueError("Delivery receipt digest")
+    if "DELIVERY_RECEIPT_MISMATCH" not in differences:
+        receipt = saved.read("receipt.json")
+        if "delivery_id" in receipt:
+            _expect(receipt, "Delivery receipt", delivery_id=node["run_id"])
+        if digest is not None and saved.sha("receipt.json") != digest:
+            # Only an explicitly reported gap in this file can explain its absence.
+            missing = any(r.get("code") == "DELIVERY_MISSING_FILE" and r.get("file") == "receipt.json"
+                          for r in rows(row.get("issues")))
+            if saved.sha("receipt.json") is not None or not missing or "DELIVERY_MISSING_FILE" not in differences:
+                raise ValueError("Delivery receipt digest")
 
 
 def _summary(node, saved):
