@@ -562,9 +562,11 @@ def _all_handoffs(channels, output, modules, pins, store):
             except (*_ERRORS, KeyError, TypeError):
                 pass  # No independently retained digest; the report states this.
             sources.append((root, selected, root.relative_to(store).as_posix()))
-    # An explicitly opened historical collection retains its own pins and
-    # coordinates. Keep native journals separately reachable by their runs.
+    # A separately supplied v1 collection has its own pins and record
+    # coordinates. Native v2 runs still participate in the task inventories.
+    from .exchange import HANDOFF_PROTOCOL
     combined = None
+    archived = False
     native = []
     for root, selected, prefix in sources:
         try:
@@ -576,11 +578,14 @@ def _all_handoffs(channels, output, modules, pins, store):
                     code='DOSSIER_CHANNELS_UNAVAILABLE', file=prefix or '.', error=str(exc), task_id=None,
                     zh='这部分交接记录无法读取，不能据此认为没有交接或没有差异。',
                     en='These handoff records are unavailable; absence of handoffs or differences is not established.')])
-        if channels is not None and prefix:
+        if archived and prefix:
             native.append(report)
             continue
         if combined is None:
             combined = report
+            plans = [r for r in report["records"] if r["side"] == "plan"]
+            archived = bool(channels is not None and plans and
+                            all(r.get("wire_protocol") != HANDOFF_PROTOCOL for r in plans))
             continue
         for name in ('records', 'findings', 'comparisons', 'unverified', 'pins'):
             combined.setdefault(name, []).extend(report.get(name, []))
