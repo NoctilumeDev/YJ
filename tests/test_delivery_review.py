@@ -34,8 +34,8 @@ class DeliveryReviewTests(unittest.TestCase):
         product.create("task", read_json(Path(example["contract"])), workspace)
         task = product.store.task_dir("task")
 
-        def change_return(contract, request, observations, output):
-            return {**evaluate(contract, request, observations, output), "m_verdict": "PASS"}
+        def change_return(contract, request, observations, output, *, journal=None):
+            return {**evaluate(contract, request, observations, output, journal=journal), "m_verdict": "PASS"}
 
         with patch("yanji.workflow.evaluate", side_effect=change_return):
             product.verify("task")
