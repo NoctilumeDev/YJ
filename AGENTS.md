@@ -4,6 +4,12 @@
 
 Readers must be able to tell what happened, what the checks established, what remains uncertain, and what they need to decide. This is a release requirement for both English and Chinese.
 
+## Start with the current architecture
+
+Use the [seven diagrams frozen on 26 December 2026](docs/architecture/README.en.md) for work on Yanji. Identify responsibilities, information flows, dependencies and failure boundaries from the diagrams before examining code. Record implemented behavior, deviations and pending design work separately. Preserve the original references for earlier diagrams and contracts.
+
+The acceptance contract sets the scope and criteria for the current round. When applying [architecture-audit](skills/architecture-audit/SKILL.md), use the diagrams as the design reference and the skill for review methods. M evaluates eligible evidence against the contract. Do not infer the intended design from the implementation.
+
 ## Write for one reader at a time
 
 - Keep each language usable on its own, from the [home page](README.en.md) through setup, command help, reports, error messages, and evidence. Link to the other language once. Avoid alternating translations.

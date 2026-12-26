@@ -1,6 +1,6 @@
 # Yanji
 
-[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Architecture](https://noctilumedev.github.io/YJ/#en10) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
+[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Current architecture](docs/architecture/README.en.md) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
 
 **An agent says the fix works. You can both open the same run and check what you asked for, what the program did, what the checker reported and which files reached the destination.**
 
@@ -33,11 +33,11 @@ Open `runs/orders/guide/index.html` and select **stock → Run 1 → Checker**. 
 
 ## Follow the evidence
 
-[Interactive walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Full map](https://noctilumedev.github.io/YJ/#en10) · [Ten screenshots](#ten-screenshots) · [Casebook and 82 exercises](casebook/README.en.md)
+[Current architecture · Seven diagrams](docs/architecture/README.en.md) · [Scalable overview](docs/architecture/2026-12-26/01-Overview.svg) · [Casebook and 82 exercises](casebook/README.en.md)
 
-[![The agent, both reports and the original records reach you separately. You decide what to accept.](docs/architecture/yanji-en.png)](https://noctilumedev.github.io/YJ/#en10)
+[![Yanji overview. People can inspect originals, decisions and reports directly or through a dossier.](docs/architecture/2026-12-26/01-Overview.png)](docs/architecture/README.en.md)
 
-[Full-size image](docs/architecture/yanji-en.png) · [Scalable diagram](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html). The 39 checks and the refund policy are examples.
+The seven diagrams define the current design. The English guide explains each diagram. For a specific release, check its contract, implementation and original records.
 
 **The payer requested a transfer of 125. The program debited 250.** In another test, the payer lost 125 and the recipient got nothing. Yanji found both problems in a local transfer example. After the fix, the same checks passed. [See the reports and records](results/language-review/2026-12-12/README.md).
 
@@ -131,6 +131,15 @@ For earlier work, see the [experiment archive](docs/en/examples/history.md), the
 
 [Writing guide](docs/LANGUAGE.md) · [Contributor instructions](AGENTS.md)
 
+## Historical architecture
+
+<details>
+<summary>View the ten earlier diagrams and two extensions</summary>
+
+These records accompany earlier versions and their acceptance evidence. [See the seven diagrams for the current design](docs/architecture/README.en.md).
+
+[Historical walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Previous overview](docs/architecture/yanji-en.png) · [Scalable image](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html)
+
 ## Ten screenshots
 
 Select a picture to see it full size, or open the corresponding step in the interactive diagram.
@@ -186,3 +195,5 @@ The two additional pages extend the design without changing the ten original dia
 ### [12 · Extended system design](https://noctilumedev.github.io/YJ/#en12)
 
 [![Extended system design · Lessons, skills, channels and the existing architecture](docs/architecture/en/12.png)](docs/architecture/en/12.png)
+
+</details>

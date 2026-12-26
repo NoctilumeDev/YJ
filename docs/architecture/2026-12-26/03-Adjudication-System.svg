@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="1520" viewBox="0 0 1600 760" lang="zh-CN" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img"><title>验迹 · 裁决系统</title><desc>三个区域：输入、裁决、输出。根据合同和可用检查证据及执行状态进行逐项判断，产生原始裁决、逐项结果与证据依据和缺失。</desc><defs><marker id="arrow" viewBox="0 0 12 12" markerWidth="12" markerHeight="12" refX="10.5" refY="6" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L10.8 6 L1 11" fill="none" stroke="#203A44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0" y="0" width="1600" height="760" rx="0" fill="#FFFFFF"/>
+<circle cx="54" cy="51" r="23" fill="#12333F"/>
+<circle cx="54" cy="51" r="15" fill="none" stroke="#B4E3D5" stroke-width="2.4"/>
+<circle cx="54" cy="51" r="6" fill="#B4E3D5"/>
+<text x="92" y="66" font-size="42" fill="#12333F" font-weight="700" text-anchor="start">验迹 · 裁决系统</text>
+<text x="1552" y="61" font-size="20" fill="#607680" font-weight="500" text-anchor="end">组件内部架构</text>
+<path d="M48 103 H1552" fill="none" stroke="#E2EAED" stroke-width="1.1"/>
+<rect x="48" y="143" width="342" height="470" rx="18" fill="#F6F9FA" stroke="#CCD9DE" stroke-width="1.7"/>
+<text x="72" y="187" font-size="32" fill="#12333F" font-weight="700" text-anchor="start">输入区</text>
+<rect x="449" y="143" width="619" height="470" rx="18" fill="#F6F9FA" stroke="#CCD9DE" stroke-width="1.7"/>
+<text x="473" y="187" font-size="32" fill="#12333F" font-weight="700" text-anchor="start">裁决区 M</text>
+<rect x="1127" y="143" width="425" height="470" rx="18" fill="#F6F9FA" stroke="#CCD9DE" stroke-width="1.7"/>
+<text x="1151" y="187" font-size="32" fill="#12333F" font-weight="700" text-anchor="start">输出区</text>
+<rect x="67" y="218" width="304" height="96" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="89" cy="246" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="89" y="251" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">1</text>
+<text x="112" y="255" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">验收合同</text>
+<text x="112" y="282" font-size="19" fill="#607680" font-weight="400" text-anchor="start">约定的全部要求与规则</text>
+<rect x="67" y="343" width="304" height="96" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="89" cy="371" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="89" y="376" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">2</text>
+<text x="112" y="380" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">检查证据</text>
+<text x="112" y="407" font-size="19" fill="#607680" font-weight="400" text-anchor="start">实际观察及可用记录</text>
+<rect x="67" y="468" width="304" height="96" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="89" cy="496" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="89" y="501" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">3</text>
+<text x="112" y="505" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">执行状态</text>
+<text x="112" y="532" font-size="19" fill="#607680" font-weight="400" text-anchor="start">本轮检查是否完成</text>
+<rect x="488" y="213" width="541" height="104" rx="13" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="512" cy="241" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="512" y="246" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">1</text>
+<text x="765.5" y="249" font-size="26" fill="#12333F" font-weight="700" text-anchor="middle">按合同列出必查项目</text>
+<text x="758.5" y="280" font-size="20" fill="#607680" font-weight="400" text-anchor="middle">不漏项，不重复</text>
+<text x="758.5" y="304" font-size="19" fill="#607680" font-weight="400" text-anchor="middle">每次验收重新按合同列出</text>
+<rect x="488" y="340" width="541" height="104" rx="13" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="512" cy="368" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="512" y="373" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">2</text>
+<text x="765.5" y="376" font-size="26" fill="#12333F" font-weight="700" text-anchor="middle">核对证据</text>
+<text x="758.5" y="407" font-size="20" fill="#607680" font-weight="400" text-anchor="middle">任务、版本、轮次与工具是否对应</text>
+<text x="758.5" y="431" font-size="19" fill="#607680" font-weight="400" text-anchor="middle">检查缺失、重复与冲突</text>
+<rect x="488" y="467" width="541" height="112" rx="13" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="512" cy="495" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="512" y="500" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">3</text>
+<text x="765.5" y="503" font-size="26" fill="#12333F" font-weight="700" text-anchor="middle">逐项判断并汇总</text>
+<text x="758.5" y="534" font-size="20" fill="#607680" font-weight="400" text-anchor="middle">证据是否足够，要求是否满足</text>
+<text x="758.5" y="558" font-size="19" fill="#607680" font-weight="400" text-anchor="middle">已证实的失败不因其他项目缺证而消失</text>
+<path d="M758.5 317 V340" fill="none" stroke="#203A44" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M758.5 444 V467" fill="none" stroke="#203A44" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="1146" y="218" width="387" height="80" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="1168" cy="246" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="1168" y="251" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">1</text>
+<text x="1191" y="255" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">逐项裁决</text>
+<text x="1191" y="282" font-size="19" fill="#607680" font-weight="400" text-anchor="start">每项要求的判断结果</text>
+<rect x="1146" y="314" width="387" height="80" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="1168" cy="342" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="1168" y="347" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">2</text>
+<text x="1191" y="351" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">裁决依据与缺失项</text>
+<text x="1191" y="378" font-size="19" fill="#607680" font-weight="400" text-anchor="start">采用的证据、未确认的内容</text>
+<rect x="1146" y="410" width="387" height="179" rx="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.7"/>
+<circle cx="1168" cy="438" r="12" fill="#FFFFFF" stroke="#CCD9DE" stroke-width="1.6"/>
+<text x="1168" y="443" font-size="14" fill="#607680" font-weight="700" text-anchor="middle">3</text>
+<text x="1191" y="447" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">总体裁决</text>
+<rect x="1164" y="460" width="171" height="55" rx="8" fill="#FBF8F4"/>
+<text x="1174" y="484" font-size="20" fill="#9A7148" font-weight="700" text-anchor="start">无法可靠裁决</text>
+<text x="1174" y="504" font-size="13" fill="#9A7148" font-weight="600" text-anchor="start">INCONCLUSIVE</text>
+<rect x="1344" y="460" width="171" height="55" rx="8" fill="#FAEEEE"/>
+<text x="1354" y="484" font-size="20" fill="#AB4946" font-weight="700" text-anchor="start">未通过</text>
+<text x="1354" y="504" font-size="13" fill="#AB4946" font-weight="600" text-anchor="start">FAIL</text>
+<rect x="1164" y="524" width="171" height="55" rx="8" fill="#EEF3F7"/>
+<text x="1174" y="548" font-size="20" fill="#557789" font-weight="700" text-anchor="start">待补证</text>
+<text x="1174" y="568" font-size="13" fill="#557789" font-weight="600" text-anchor="start">PENDING</text>
+<rect x="1344" y="524" width="171" height="55" rx="8" fill="#EDF7F2"/>
+<text x="1354" y="548" font-size="20" fill="#267F67" font-weight="700" text-anchor="start">通过</text>
+<text x="1354" y="568" font-size="13" fill="#267F67" font-weight="600" text-anchor="start">PASS</text>
+<path d="M390 378 H449" fill="none" stroke="#203A44" stroke-width="2.8" marker-end="url(#arrow)"/>
+<path d="M1068 378 H1127" fill="none" stroke="#203A44" stroke-width="2.8" marker-end="url(#arrow)"/>
+<rect x="48" y="639" width="1504" height="65" rx="12" fill="#EDF3F5"/>
+<text x="72" y="680" font-size="25" fill="#12333F" font-weight="700" text-anchor="start">原始输入独立保留；裁决产生新的信息。</text>
+<text x="1528" y="680" font-size="22" fill="#607680" font-weight="500" text-anchor="end">M 只负责裁决，不采证、不授权、不执行交付。</text>
+</svg>
