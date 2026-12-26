@@ -163,6 +163,11 @@ def _authority(store, state):
     confirmation = read_json(store.task_dir(state["id"]) / "control" / "confirmation-received.json")
     if sha256_json(confirmation) != authority["confirmation_sha256"]:
         raise PermissionError("Retained confirmation changed")
+    consumed = [row["data"] for row in store.authority_events(state["id"])
+                if row["kind"] == "CONTRACT_CONFIRMATION_CONSUMED"]
+    if consumed != [{"confirmation_sha256": authority["confirmation_sha256"],
+                     "source": confirmation["source"], "contract_sha256": confirmation["contract_sha256"]}]:
+        raise PermissionError("Incomplete operator confirmation history")
     return authority
 
 
@@ -172,6 +177,7 @@ def _live(record):
             or not 0 < record["expires_at"] - record["issued_at"] <= 86400
             or not record["issued_at"] <= now < record["expires_at"]):
         raise PermissionError("Operator record expired or is not yet valid")
+    return now
 
 
 def issue(store, task_id, operation, *, key_path, output, destination=None,
@@ -216,6 +222,7 @@ def issue(store, task_id, operation, *, key_path, output, destination=None,
         channel = "delivery_permission" if operation == "deliver" else "execution_permission"
         journal = handoffs.operator_journal(output, handoffs.scope(task_id, contract, record["permission_id"], candidate),
             channel, {"confirmation_sha256": authority["confirmation_sha256"], "operation": operation,
+                      "authority": handoffs.optional_reference(store.task_dir(task_id) / "control" / "authority.json"),
                       "contract_sha256": state["contract_sha256"], "run_scope": run_scope, "destination": target})
         write_json(Path(output), record)
         journal.emit("sent", channel, record, originals=[output])
@@ -238,6 +245,24 @@ def revoke(store, task_id, permission, *, key_path):
                           "permission_sha256": sha256_json(grant), "revoked_at": int(time.time())}, key_path)
         write_json(store.task_dir(task_id) / "control" / "revocations" / (grant["permission_id"] + ".json"), record)
         return record
+
+
+def _prior_uses(store, task_id, grant, directory):
+    """A damaged counter or an interrupted write cannot restore a spent use."""
+    digest = sha256_json(grant)
+    commits = [e["data"] for e in store.authority_events(task_id)
+               if e["kind"] == "PERMISSION_CONSUMED" and e["data"]["permission_sha256"] == digest]
+    paths = sorted(directory.glob("*.json"))
+    if len(paths) != len(commits):
+        raise PermissionError("Incomplete permission consumption history")
+    for i, (path, committed) in enumerate(zip(paths, commits), 1):
+        use = read_json(path)
+        if (path.name != f"{i:04d}.json" or type(use["use_number"]) is not int or use["use_number"] != i
+                or sha256_json(use["permission"]) != digest
+                or any(use[k] != v for k, v in committed.items() if k != "use_sha256")
+                or ("use_sha256" in committed and sha256_json(use) != committed["use_sha256"])):
+            raise PermissionError("Permission usage history changed")
+    return len(commits)
 
 
 def consume(store, state, operation, *, permission, key_path, candidate_sha256,
@@ -275,7 +300,6 @@ def consume(store, state, operation, *, permission, key_path, candidate_sha256,
     selection = read_json(store.task_dir(task_id) / "authorities" / f"{state['revision']:04d}" / "selection.json")
     if grant["tools_sha256"] != selection["sha256"]:
         raise PermissionError("Permission does not cover the selected checking tools")
-    _live(grant)
     if grant["decision"] != "allow":
         raise PermissionError("The operator denied this action")
     version = grant["version_scope"]
@@ -307,26 +331,29 @@ def consume(store, state, operation, *, permission, key_path, candidate_sha256,
             raise PermissionError("Revocation record does not match the permission")
         raise PermissionError("Permission was revoked")
     uses = store.task_dir(task_id) / "control" / "uses" / identifier
-    previous = sorted(uses.glob('*.json')) if uses.exists() else []
-    if type(grant["max_uses"]) is not int or not 1 <= grant["max_uses"] <= 100 or len(previous) >= grant["max_uses"]:
+    count = _prior_uses(store, task_id, grant, uses)
+    if type(grant["max_uses"]) is not int or not 1 <= grant["max_uses"] <= 100 or count >= grant["max_uses"]:
         raise PermissionError("Permission has no remaining uses")
-    for path in previous:
-        if read_json(path).get("permission_sha256") != sha256_json(grant):
-            raise PermissionError("Permission usage history changed")
+    consumed_at = _live(grant)
     record = {"schema_version": "yanji-permission-use/1", "permission_sha256": sha256_json(grant),
               "permission": grant, "source": str(checked_path(Path(permission))), "task_id": task_id,
               "operation": operation, "attempt_id": attempt_id, "candidate_sha256": candidate_sha256,
               "next_attempt_number": len(state["attempts"]) + 1 if operation != "deliver" else None,
               "destination": str(destination) if destination is not None else None,
-              "use_number": len(previous) + 1, "consumed_at": int(time.time()), "status": "AUTHORIZED_TO_START"}
+              "use_number": count + 1, "consumed_at": consumed_at, "status": "AUTHORIZED_TO_START"}
     fields = ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number")
     if operation == "deliver" and delivery_id is not None:
         record["delivery_id"] = delivery_id
         fields += ("delivery_id",)
-    write_json(uses / f"{len(previous)+1:04d}.json", record)
-    store.append_event(task_id, "PERMISSION_CONSUMED", {k: record[k] for k in fields})
+    original = uses / f"{count+1:04d}.json"
+    write_json(original, record)
+    commitment = {k: record[k] for k in fields}
+    commitment["use_sha256"] = sha256_json(record)
+    store.append_event(task_id, "PERMISSION_CONSUMED", commitment)
+    if _prior_uses(store, task_id, grant, uses) != count + 1:
+        raise PermissionError("Permission consumption was not committed")
     if journal:
-        journal.emit("adopted", channel, record, originals=[uses / f"{len(previous)+1:04d}.json"])
+        journal.emit("adopted", channel, record, originals=[original])
         handoffs.archive_operator(journal, store.task_dir(task_id))
     return record
 
@@ -339,6 +366,7 @@ def require(store, state, operation, **kwargs):
         try:
             store.append_event(state["id"], "PERMISSION_REJECTED", {
                 "operation": operation, "attempt_id": kwargs.get("attempt_id"),
+                "delivery_id": kwargs.get("delivery_id"),
                 "permission": str(kwargs.get("permission")) if kwargs.get("permission") is not None else None,
                 "error": str(exc), "action_started": False})
         except (OSError, ValueError):

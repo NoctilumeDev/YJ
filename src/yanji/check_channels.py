@@ -223,6 +223,11 @@ def match_check_files(task, task_id, run_ids, records):
             continue
         run = row["run_id"]
         digest = row["plan_sha256"]
+        if (row.get("wire_protocol") == exchange.HANDOFF_PROTOCOL and not run.startswith("attempt-")
+                and not any(t["channel"] in {"check_request", "checker_findings"} for t in row["transfers"])):
+            # Native grants, Agent assignments and exports have their own
+            # action coordinates. They do not claim to be verifier attempts.
+            continue
 
         def issue(code, zh, en, **extra):
             findings.append(dict(task_id=task_id, run_id=run, code=code, file=row["path"],

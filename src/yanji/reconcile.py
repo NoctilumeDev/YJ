@@ -16,8 +16,9 @@ from .agent_review import review_agents
 from .artifacts import checked_path
 from .attempt_review import review_attempt
 from .delivery_review import destination_names, review_delivery
+from .delivery_format import recorded_exports
 from .record_io import load_record
-from .store import _task_id
+from .store import _task_id, committed_events
 
 
 __all__ = ["load_record", "reconcile", "render_reconciliation"]
@@ -71,6 +72,14 @@ class _History:
         self.revisions = {}
         self.started = {}
         self._read_events()
+        try:
+            formal = committed_events(task)
+            if ((formal is None and any("commit" in e for e in self.events))
+                    or (formal is not None and (not formal or formal != [e for e in self.events if "commit" in e]))):
+                raise ValueError("Formal history differs from the timeline")
+        except _ERRORS:
+            self.issue("FORMAL_HISTORY_INCOMPLETE", "commits", "正式提交记录与任务历史对不上。",
+                       "The formal commitments do not match the task history.")
 
     def issue(self, *args):
         self.findings.append(_issue(*args))
@@ -295,11 +304,22 @@ def _deliveries(history, attempts, destinations, readback_journals=None):
                       "The task's delivery list and the export events disagree.")
     positions = {id(event): i for i, event in enumerate(history.events)}
     matched, rows = set(), []
-    for name in dict.fromkeys([*starts, *ends, *names]):
+    # A formal export can survive a lost or never-created observation directory.
+    # The trace, when present, is checked independently against this witness.
+    published = {}
+    for event in history.by_kind["_STATE_COMMITTED"] + history.by_kind["DELIVERY_EXPORTED"]:
+        for export in recorded_exports(event):
+            prior = published.setdefault(export["delivery_id"], export)
+            if not _same(prior, export):
+                history.issue("EXPORT_HISTORY_MISMATCH", "events", "同一交付编号有不同的导出记录。",
+                              "The same delivery ID has conflicting export records.")
+    traced = dict.fromkeys([*starts, *ends, *names])
+    for name in dict.fromkeys([*traced, *published]):
         start = starts[name][0] if len(starts[name]) == 1 else None
         end = ends[name][0] if len(ends[name]) == 1 else None
         row = review_delivery(history.task / "deliveries" / name, history.task.name, attempts,
                               start and start["data"], end and end["data"], destinations,
+                              export=published.get(name),
                               **({"journal": readback_journals[name]} if readback_journals and name in readback_journals else {}))
         rows.append(row)
         issues = row["issues"]
@@ -326,7 +346,8 @@ def _deliveries(history, attempts, destinations, readback_journals=None):
                     or (end and positions[id(exported[0])] > positions[id(end)])):
                 issues.append(_issue("DELIVERY_EXPORT_MISMATCH", "outcome.json", "这次交付与任务历史里的导出记录对不上。",
                                      "This delivery disagrees with the export events in task history."))
-            matched.update(map(id, exported))
+            if name in traced:
+                matched.update(map(id, exported))
     # Early hosts saved only an export event. Do not invent a delivery ID or
     # treat the receipt's PASS as the missing source and receiver records.
     unmatched = [e["data"] for e in history.by_kind["DELIVERY_EXPORTED"] if id(e) not in matched]
@@ -371,11 +392,25 @@ def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=
         "limits": ["local-records-only", "explicit-delivery-paths-only", "same-account", "no-authorization-decision"],
     }
     if channels is not None:
-        from .check_channels import append_findings
-        append_findings(report, task, channels, pins)
+        try:
+            from .check_channels import append_findings
+            append_findings(report, task, channels, pins)
+        except (ImportError, AttributeError, IndexError, RuntimeError, *_ERRORS) as exc:
+            report["findings"].append({"code": "CHANNEL_UNAVAILABLE", "file": str(channels),
+                "zh": "所选信道记录无法完整核对。", "en": "Selected channel records could not be fully reviewed.",
+                "error": f"{type(exc).__name__}: {exc}"})
         report["generated_at"] = _now()
     elif pins:
         raise ValueError("Provide --channels with --pin")
+    try:
+        from .authorization_review import controlled, control_records
+        if controlled(task, history.events):
+            report["control_records"] = control_records(task, history.events)
+            report["findings"].extend(report["control_records"]["findings"])
+    except (ImportError, AttributeError, IndexError, *_ERRORS) as exc:
+        report["findings"].append({"code": "AUTHORIZATION_REVIEW_UNKNOWN", "file": "control",
+            "zh": "授权与实际动作未能完整核对。", "en": "Action and authorization coverage is unknown.",
+            "error": f"{type(exc).__name__}: {exc}"})
     try:
         from .handoffs import append_task_review
         append_task_review(report, task, history.events)
@@ -420,16 +455,28 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
         raise ValueError("Publish reports outside the original task store")
     output.mkdir(parents=True, exist_ok=False)
     task = checked_path(root / _task_id(task_id))
-    latest = _History(task).latest
-    contract_path = task / "contracts" / f"{latest['revision']:04d}.json"
-    contract = load_record(contract_path)
-    journal = handoffs.Journal.begin(output / "handoffs", output / "expected.json",
-        handoffs.scope(task_id, contract, "review-" + uuid4().hex), [("differences", None)],
-        basis={"operation": "publish-base-review", "contract": handoffs.reference(contract_path),
-               "selected_destinations": [str(p) for p in destinations]})
+    destinations = tuple(destinations or ())
+
+    def publication_journal():
+        # These coordinates identify an optional transmission. Missing historical
+        # inputs are themselves reportable observations, not publication gates.
+        from .handoffs import Journal, reference
+        latest = _History(task).latest
+        contract_path = task / "contracts" / f"{latest['revision']:04d}.json"
+        contract = load_record(contract_path)
+        if sha256_json(contract) != latest["contract_sha256"]:
+            raise ValueError("Cannot establish the report's contract identity")
+        return Journal.begin(output / "handoffs", output / "expected.json",
+            handoffs.scope(task_id, contract, "review-" + uuid4().hex), [("differences", None)],
+            basis={"operation": "publish-base-review", "contract": reference(contract_path),
+                   "selected_destinations": [str(p) for p in destinations]})
+
+    journal = handoffs.Recorder(publication_journal, output / "expected.json")
     readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations, missing=journal.missing)
     report = reconcile(root, task_id, destinations, channels=channels, pins=pins,
                        journal=journal, readback_journals=readbacks)
+    for record in readbacks.values():
+        journal.missing.extend(record.missing)
     if journal.missing:
         report['findings'].append(dict(code='REPORT_RECORDING_MISSING', file='handoffs',
             zh='报告的旁路交接记录不完整。', en='Optional handoff records for this report are incomplete.',
