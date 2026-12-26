@@ -13,7 +13,7 @@ import uuid
 
 from veritrail.jsonio import read_stable_bytes
 from . import channels, exchange, json_values
-from .artifacts import checked_path
+from .artifacts import checked_path, staging_path
 from .record_io import load_record, write_record as write_json
 from .recording import scope
 
@@ -64,18 +64,34 @@ def catalog(active=(), *, external_applicable=False, local_only=()):
             if name in CHANNEL_IDS or name in active]
 
 
-def _peer_enabled(config):
-    """Only a protocol participant can keep its own endpoint journal.
+def _peer_mode(config, root, expected, wire=None):
+    """Message support and independent recording are distinct capabilities.
 
-    A message adapter can explicitly declare the host-only boundary.
-    A public message is an expectation, never evidence of a peer action.
+    A declared recorder remains responsible even when it is silent. For older
+    public adapters, reconstruct the supported peer inputs at dispatch.
+    A chosen directory is not itself evidence that a process received it.
     """
-    return (config.get("protocol") == exchange.PROTOCOL
-            and config.get("peer_recording") != "host_only")
+    if not config:
+        return "unknown"
+    if config.get("protocol") != exchange.PROTOCOL:
+        return "host_only"
+    if "peer_recording" in config:
+        return config["peer_recording"]
+    # Legacy command adapters have no separate capability field. Check the
+    # actual supported recording coordinates passed to this public process.
+    # Keep both host observations and mark undeclared coverage unknown.
+    from .processes import expand_argv
+    address = Path(wire) if wire is not None else root / "wire"
+    bindings = {"handoff_plan": str(expected.absolute()), "handoff_wire": str(address.absolute())}
+    arguments = expand_argv(config["argv"], bindings)
+    if any(value in arg for value in bindings.values() for arg in arguments):
+        return "independent"
+    return "unknown"
 
 
 def verification(task, expected, attempt, request, contract, selected):
     """Select a wire location once, retaining the same obligations."""
+    root = task / "communication" / attempt.name
     checks = contract["checks"]
     routes = [("requirements", None), ("verdict_report", None), ("original", None)]
     local_only = set()
@@ -84,14 +100,14 @@ def verification(task, expected, attempt, request, contract, selected):
         if check["adapter"]["kind"] == "command":
             for name in ("check_request", "checker_findings"):
                 routes.append((name, key))
-                if not _peer_enabled(check["adapter"]):
+                if _peer_mode(check["adapter"], root, expected, selected) != "independent":
                     local_only.add((name, key))
         for option, stage in (("qualification", "m1"), ("output", "m2")):
             if check.get("review", {}).get(option):
                 routes.extend([(stage + "_input", key), (stage + "_report", key)])
     basis = {"request": request, "contract": optional_reference(attempt / "contract.json"),
                                 "selection": optional_reference(attempt / "selection.json")}
-    return Journal.begin(task / "communication" / attempt.name, expected,
+    return Journal.begin(root, expected,
         scope(request["task_id"], contract, attempt.name, request["candidate_sha256"]), routes,
         basis=basis, external_applicable=True, wire=selected, local_only=local_only)
 
@@ -114,7 +130,8 @@ class Journal:
         expected is outside the endpoint journal. Deleting both endpoint copies
         and their wire manifest therefore cannot erase this denominator.
         """
-        if "agent_configuration" in basis and not _peer_enabled(basis["agent_configuration"]):
+        if ("agent_configuration" in basis
+                and _peer_mode(basis["agent_configuration"], root, expected) != "independent"):
             local_only = set(routes)
         slots = [channels.transfer(name if key is None else name + "/" + key, name,
                     check_id=key if name in {"check_request", "checker_findings"} | exchange.REVIEW_ROUTES.keys() else None,
@@ -393,13 +410,14 @@ def _frozen_contract(task, state):
     return contract
 
 
-def _required_checks(contract):
+def _required_checks(contract, expected, wire=None):
     """The authoritative task contract supplies the denominator, even without a wire plan."""
     required = [channels.transfer(name, name) for name in ("requirements", "verdict_report", "original")]
     for check in contract["checks"]:
         key, adapter = check["id"], check["adapter"]
         if adapter["kind"] == "command":
-            peer = {} if _peer_enabled(adapter) else {"peer": "NOT_INTEGRATED"}
+            root = expected.parent.parent / "communication" / expected.stem
+            peer = {} if _peer_mode(adapter, root, expected, wire) == "independent" else {"peer": "NOT_INTEGRATED"}
             required.extend(channels.transfer(name + "/" + key, name, check_id=key, required=peer)
                             for name in ("check_request", "checker_findings"))
         review = check.get("review", {})
@@ -416,6 +434,27 @@ def _attempt_requirements(expected):
     return _frozen_contract(task, state)
 
 
+def _local_path(journal, path):
+    """Read a task-owned original from this snapshot, not a previous store."""
+    origin = journal.root.parent.parent
+    path = Path(path)
+    if journal.expected is not None and journal.expected.parent.name == "expected" and path.is_relative_to(origin):
+        return journal.expected.parent.parent / path.relative_to(origin)
+    return path
+
+
+def _same_ref(journal, ref):
+    actual = reference(_local_path(journal, ref["path"]))
+    return actual["sha256"] == ref["sha256"] and set(actual) == set(ref)
+
+
+def _verify_ref(journal, ref):
+    target = _local_path(journal, ref["path"])
+    if {**reference(target), "path": ref["path"]} != ref:
+        raise ValueError("Changed handoff original")
+    return target
+
+
 def _verification_scope(source, journal, findings):
     """Derive required check routes from originals, independently of writer slots."""
     manifest = journal.manifest
@@ -425,20 +464,18 @@ def _verification_scope(source, journal, findings):
     try:
         if journal.expected.parent.name == "expected":
             current = _attempt_requirements(journal.expected)
-            required = _required_checks(current)
+            required = _required_checks(current, journal.expected, source.get("selected_wire"))
             if json_values.sha256_json(current) != manifest["contract_sha256"]:
                 raise ValueError("Verification plan differs from the contract at attempt start")
         basis = source['basis']
         records = {}
         for name in ("contract", "selection"):
             ref = basis[name]
-            if reference(ref["path"]) != ref:
-                raise ValueError("Verification basis is unavailable or changed: " + name)
-            records[name] = load_record(Path(ref["path"]), legacy=True)
+            records[name] = load_record(_verify_ref(journal, ref), legacy=True)
         contract, selection, request = records["contract"], records["selection"], basis["request"]
         if journal.expected.parent.name == "expected":
             attempt = journal.expected.parent.parent / "attempts" / manifest["run_id"]
-            if (any(Path(basis[name]["path"]) != attempt / (name + ".json") for name in records)
+            if (any(_local_path(journal, basis[name]["path"]) != attempt / (name + ".json") for name in records)
                     or json_values.sha256_json(request) != json_values.sha256_json(
                         load_record(attempt / "request.json", legacy=True))):
                 raise ValueError("The plan points outside its original attempt or changes its request")
@@ -450,7 +487,7 @@ def _verification_scope(source, journal, findings):
                 or request["tools_sha256"] != selection["sha256"]
                 or json_values.sha256_json(selection["identity"]) != selection["sha256"]):
             raise ValueError("Verification basis does not match this attempt")
-        return _planned(source, journal, required or _required_checks(contract), True, findings)
+        return _planned(source, journal, required or _required_checks(contract, journal.expected, source.get("selected_wire")), True, findings)
     except channels.RECORD_ERRORS as exc:
         findings.append({"code": "UNKNOWN_SCOPE", "error": str(exc)})
         coverage = [{**row, "applicability": "UNKNOWN"} for row in catalog(s["channel"] for s in required)]
@@ -496,7 +533,7 @@ def _other_scope(source, journal, findings):
                     or source["basis"]["agent_configuration"].get("protocol") != (exchange.PROTOCOL if public else None)):
                 raise ValueError("The assignment input differs from its selected task")
             required = [channels.transfer(name, name, call_id=run_id if name in {'assignment','claim'} else None,
-                        required={} if _peer_enabled(source["basis"]["agent_configuration"]) else {"peer": "NOT_INTEGRATED"})
+                        required={} if _peer_mode(source["basis"]["agent_configuration"], journal.root, journal.expected) == "independent" else {"peer": "NOT_INTEGRATED"})
                         for name in ('assignment', 'claim', 'agent_report')]
             external = True
         else:
@@ -570,7 +607,7 @@ def _review(expected):
         path = Path(expected)
         if path.parent.name == "expected" and path.stem.startswith("attempt-"):
             try:
-                slots = _required_checks(_attempt_requirements(path))
+                slots = _required_checks(_attempt_requirements(path), path)
                 result["required_transfers"] = [s["transfer_id"] for s in slots]
                 result["coverage"] = catalog((s["channel"] for s in slots), external_applicable=True,
                     local_only={s["channel"] for s in slots if channels.host_only(s)})
@@ -583,8 +620,10 @@ def _review(expected):
         return {'scope':'UNKNOWN', 'stages':[], 'findings':[dict(
             code='UNKNOWN_SCOPE', error='Manifest run differs from its actual task record location')]}
     review_slots, coverage, scope_status = _verification_scope(source, journal, findings)
+    adapters = {}
     inactive = {}
     if scope_status == "PLANNED" and manifest["run_id"].startswith("attempt-"):
+        adapters = {c["id"]: c["adapter"] for c in _attempt_requirements(expected)["checks"]}
         inactive = check_activity(expected.parent.parent / "attempts" / manifest["run_id"], review_slots)
     refused = (scope_status == "PLANNED" and manifest["run_id"].startswith("delivery-")
                and refused_before_verification(journal))
@@ -599,7 +638,7 @@ def _review(expected):
         findings.append({"code": "WIRE_UNAVAILABLE", "error": str(exc)})
     # Read the real records, not a summary generated by the writer.
     messages = []
-    for path in sorted(journal.wire.glob("*/*/record.json")):
+    for path in sorted(staging_path(journal.wire).glob("*/*/record.json")):
         try:
             message = exchange.load(path)
             if message["source"] != path.parent.parent.name:
@@ -610,7 +649,7 @@ def _review(expected):
     staged = []
     references = []
     message_ids = {message["sha256"] for _, message in messages}
-    for path in sorted((journal.root / "references").glob("*.json")):
+    for path in sorted(staging_path(journal.root / "references").glob("*.json")):
         try:
             value = load_record(path)
             if (value["schema_version"] != "yanji-handoff-reference/1"
@@ -622,12 +661,12 @@ def _review(expected):
                         or value["source"] != receiver["source"]):
                     raise ValueError("Wrong independent read binding")
             for ref in value["originals"]:
-                if reference(ref["path"]) != ref:
+                if not _same_ref(journal, ref):
                     findings.append({"code": "ORIGINAL_CHANGED", "file": ref["path"]})
             references.append(value)
         except channels.RECORD_ERRORS:
             findings.append({"code": "ORIGINAL_UNAVAILABLE", "file": str(path)})
-    uses = list((journal.root / "uses").glob("*.json"))
+    uses = list(staging_path(journal.root / "uses").glob("*.json"))
     for path, message in messages:
         if (message["event"] == "channel_received" and message["data"].get("channel") == "check_request"
                 and message["data"]["plan_sha256"] == manifest["sha256"]):
@@ -647,7 +686,7 @@ def _review(expected):
             if value["source"] != exchange.HANDOFF_ROUTES[slot["channel"]][1] or value["source"] == "operator":
                 raise ValueError("Wrong use owner")
             for ref in value["originals"]:
-                if reference(ref["path"]) != ref:
+                if not _same_ref(journal, ref):
                     findings.append({"code": "ORIGINAL_CHANGED", "file": ref["path"]})
             staged.append(value)
         except channels.RECORD_ERRORS:
@@ -693,6 +732,9 @@ def _review(expected):
             if channels.peer_side(slot) == side:
                 row[side] = "UNKNOWN"
                 row["peer_integration"] = "NOT_INTEGRATED"
+                config = source.get("basis", {}).get("agent_configuration") or adapters.get(slot["check_id"], {})
+                if scope_status != "PLANNED" or _peer_mode(config, journal.root, journal.expected, source.get("selected_wire")) == "unknown":
+                    row["peer_integration"] = "UNKNOWN"
                 continue
             row[side] = "RECORDED" if len(copies) == 1 else "MISSING" if not copies else "DUPLICATE"
             if len(copies) != 1:
@@ -730,6 +772,10 @@ def _review(expected):
     for finding in findings:
         if finding["code"] in descriptions:
             finding["zh"], finding["en"] = descriptions[finding["code"]]
+    unknown = {r["channel"] for r in rows if r.get("peer_integration") == "UNKNOWN"}
+    for route in coverage:
+        if route["channel"] in unknown:
+            route["integration"] = "UNKNOWN"
     return {"scope": scope_status, "expected": reference(expected), "coverage": coverage,
             "stages": rows, "references": references, "findings": findings, "limits": ["same-local-account", "hashes-not-identity",
                      "no-external-anchor-does-not-detect-all-rewrites", "report-only"] +

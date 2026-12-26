@@ -307,6 +307,9 @@ def check_agent_command(task, run, order, basis, expected, findings):
     from .processes import expand_argv
     folder = task / "agent-runs" / run
     try:
+        # Reconstruct the invocation at its recorded location, even when
+        # independently inspecting an offline copy of the whole store.
+        launch = Path(load_record(expected)["wire_root"])
         process = load_record(folder / "process" / "process.json")
         workspace = order["workspace"]
         spec = basis["agent_configuration"]
@@ -316,10 +319,14 @@ def check_agent_command(task, run, order, basis, expected, findings):
         # Old plans have no separate executable witness. Compare their
         # retained argument template without resolving today's executable.
         python = runtime["python"] if runtime else process["argv"][0]
+        if launch.parts[-3:] != (task.name, "communication", run):
+            raise ValueError("The launch root does not identify this Agent run")
+        original = launch.parent.parent
+        arguments = original / "agent-runs" / run
         command = expand_argv(spec["argv"], {
-            "python": python, "request": str(folder / "request.json"),
-            "response": str(folder / "response.json"), "workspace": workspace,
-            "handoff_plan": str(expected)})
+            "python": python, "request": str(arguments / "request.json"),
+            "response": str(arguments / "response.json"), "workspace": workspace,
+            "handoff_plan": str(original / "expected" / expected.name)})
         if runtime:
             if runtime["requested"] != command[0]:
                 findings.append({"code": "AGENT_CONFIGURATION_MISMATCH", "run_id": run})
@@ -500,9 +507,18 @@ def _relation(journal, basis, slot, row, endpoints):
     raise ValueError("No local operation original for this route")
 
 
-def _matches(value, payload, refs):
+def _retained_paths(journal, value):
+    """A copied store preserves original path identities, not its current mount."""
+    if journal.expected is None or journal.expected.parent.name != "expected":
+        return value.paths
+    task = journal.expected.parent.parent
+    return tuple(journal.root.parent.parent / p.relative_to(task) if p.is_relative_to(task) else p
+                 for p in value.paths)
+
+
+def _matches(journal, value, payload, refs):
     return (_same(value.payload, payload)
-            and value.paths == tuple(Path(ref["path"]) for ref in refs))
+            and _retained_paths(journal, value) == tuple(Path(ref["path"]) for ref in refs))
 
 
 def compare(journal, basis, scope, slot, row, endpoints, references, findings):
@@ -524,7 +540,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
             value = relation.sent if side == "sent" else relation.received
             links = [r["originals"] for r in references if r["message_sha256"] == msg["sha256"]]
             if (len(links) != int(bool(value.paths))
-                    or not _matches(value, msg["data"]["payload"]["value"], links[0] if links else ())):
+                    or not _matches(journal, value, msg["data"]["payload"]["value"], links[0] if links else ())):
                 issue("ENDPOINT_MISMATCH", side=side, file=str(path))
         reads = row["read_records"]
         if relation.read is None:
@@ -538,7 +554,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
                 row["read"] = "DUPLICATE"
                 issue("DUPLICATE_READ")
             for use in reads:
-                if not _matches(relation.read, use["payload"], use["originals"]):
+                if not _matches(journal, relation.read, use["payload"], use["originals"]):
                     issue("READ_MISMATCH")
         wanted = list(relation.adoptions)
         actual = row["adopted_records"]
@@ -553,7 +569,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
                 if isinstance(payload.get("qualified_fact_names"), list):
                     payload = {**payload, "qualified_fact_names": sorted(payload["qualified_fact_names"])}
             for n, value in enumerate(wanted):
-                if _matches(value, payload, use["originals"]):
+                if _matches(journal, value, payload, use["originals"]):
                     wanted.pop(n)
                     break
             else:
@@ -563,7 +579,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
         row["comparison"] = "MATCH" if (before == len(findings)
             and all(row.get(side) in (None, "RECORDED") for side in ("sent", "available", "received"))
             and "DUPLICATE" not in (row["read"], row["adopted"])) else "DIFFERENCE"
-        if before == len(findings) and (row.get("peer_integration") == "NOT_INTEGRATED" or
+        if before == len(findings) and (row.get("peer_integration") in {"NOT_INTEGRATED", "UNKNOWN"} or
                 slot["channel"] in {"m1_input", "m2_input"} and not relation.adoptions):
             row["comparison"] = "UNKNOWN"
     except (*channels.RECORD_ERRORS, AttributeError, IndexError) as exc:

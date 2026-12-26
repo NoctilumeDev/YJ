@@ -562,7 +562,10 @@ def _all_handoffs(channels, output, modules, pins, store):
             except (*_ERRORS, KeyError, TypeError):
                 pass  # No independently retained digest; the report states this.
             sources.append((root, selected, root.relative_to(store).as_posix()))
+    # An explicitly opened historical collection retains its own pins and
+    # coordinates. Keep native journals separately reachable by their runs.
     combined = None
+    native = []
     for root, selected, prefix in sources:
         try:
             report = _handoffs(checked_path(root), output, modules, selected, prefix=prefix)
@@ -573,6 +576,9 @@ def _all_handoffs(channels, output, modules, pins, store):
                     code='DOSSIER_CHANNELS_UNAVAILABLE', file=prefix or '.', error=str(exc), task_id=None,
                     zh='这部分交接记录无法读取，不能据此认为没有交接或没有差异。',
                     en='These handoff records are unavailable; absence of handoffs or differences is not established.')])
+        if channels is not None and prefix:
+            native.append(report)
+            continue
         if combined is None:
             combined = report
             continue
@@ -593,8 +599,14 @@ def _all_handoffs(channels, output, modules, pins, store):
                         scope="UNAVAILABLE", records=[], comparisons=[], pins=[], plans=0, expected_transfers=0,
                         last_read_at={}, limits=["missing-channel-source"], findings=[])
     try:
+        records = list(combined['records'])
+        if native:
+            combined['native'] = native
+            for item in native:
+                records.extend(item['records'])
+                combined['findings'].extend(item['findings'])
         combined['contract_inventories'] = _handoff_inventories(
-            tasks, runs, combined['records'], combined['findings'], store, channels)
+            tasks, runs, records, combined['findings'], store, channels)
     except (*_ERRORS, ImportError) as exc:
         combined['contract_inventories'] = []
         combined['findings'].append(dict(code='DOSSIER_COVERAGE_UNAVAILABLE', file='.', error=str(exc), task_id=None,

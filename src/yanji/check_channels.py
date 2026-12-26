@@ -75,9 +75,16 @@ def append_findings(report, task, root, pins):
     runs = {item["attempt_id"] for item in report["attempts"]}
     # An explicit cross-check concerns this address. The task review reads
     # the plans for the other runs from their own locations.
-    observed = {r["run_id"] for r in rows}
-    selected = {run for run in runs if run in observed or not (route := run_route(task, run))
-                or route[0] == Path(root).absolute()}
+    selected = set()
+    for run in runs:
+        route = run_route(task, run)
+        if route and route[0] != Path(root).absolute():
+            # An archived plan for the same run at another address is not the
+            # active plan. Its own originals still undergo endpoint comparison.
+            if not any(r.get("run_id") == run and r.get("plan_sha256") == route[1]["sha256"]
+                       for r in rows):
+                continue
+        selected.add(run)
     inventories, gaps = check_inventories(task, task_id, selected, rows)
     for item in review["findings"] + gaps + match_check_files(task, task_id, runs, rows):
         if item.get("task_id") in (None, task_id):
