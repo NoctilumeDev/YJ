@@ -12,6 +12,7 @@ from veritrail.jsonio import read_stable_bytes
 from . import exchange, json_values
 from .artifacts import checked_path, tree_identity
 from .proof import _id
+from .record_io import read_bundle_plan
 from .delivery_format import DELIVERY_FILES, delivery_message
 
 
@@ -275,12 +276,17 @@ def _compare(records, report, attempt, source, received, started):
                   "No saved check matches the delivery request.")
     if source:
         records.source_bundle()
-        subject, plan = source.get("subject"), source.get("plan")
+        subject = source.get("subject")
+        try:
+            plan = read_bundle_plan(records.path / "source", source, expected=attempt.get("plan_sha256"))
+            digest = plan["seal"]["digest"]
+        except _ERRORS:
+            digest = None
         if (started is False or not v or source.get("acceptance_id") != report["delivery_id"]
                 or not isinstance(subject, dict) or subject.get("version") != expected
                 or subject.get("source_ref") != "sha256:" + str(expected)
-                or not isinstance(plan, dict) or plan.get("sha256") != attempt.get("plan_sha256")
-                or not _digest(plan.get("sha256")) or source.get("execution_status") != attempt.get("execution_status")
+                or digest != attempt.get("plan_sha256") or not _digest(digest)
+                or source.get("execution_status") != attempt.get("execution_status")
                 or v != attempt.get("source_verdict")):
             issue("SOURCE_MISMATCH", _SOURCE, "交付前的验收报告与这次交付或原来的验收记录对不上。",
                   "The pre-delivery report does not match this delivery or the original check.")

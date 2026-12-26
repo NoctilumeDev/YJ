@@ -62,9 +62,6 @@ class Recorder:
     def receive_grant(self, *args, **kwargs):
         return self._call('receive_grant', *args, **kwargs)
 
-    def begin(self, *args, **kwargs):
-        return self._call('begin', *args, **kwargs)
-
     def descriptor(self):
         return self._call('descriptor') or dict(expected=str(self.expected), plan_sha256=None)
 
@@ -97,6 +94,7 @@ def agent_basis(order, spec):
 
 
 def check_journal(root, contract, store, workspace):
+    """Validate a requested output directory before any command can run."""
     from .artifacts import checked_path, paths_overlap
     from .exchange import PROTOCOL
     # Caller configuration must never direct optional writes into business input.
@@ -107,7 +105,27 @@ def check_journal(root, contract, store, workspace):
         raise ValueError('Select a public-message command checker to record handoffs')
     if any(paths_overlap(target, p) for p in [store, workspace, *(Path(c['pack']) for c in selected)]):
         raise ValueError('Keep the handoff folder separate from the workspace, store and checker')
-    return Recorder(lambda: import_module('yanji.check_channels').CheckJournal(root, contract, store, workspace))
+    return target
+
+
+def uses_current_channels(state, contract):
+    """Keep the unconfirmed, built-in demonstration on its original path."""
+    return bool(state.get("control_authority") or any(
+        c["adapter"]["kind"] == "command" or c.get("review") for c in contract["checks"]))
+
+
+def verification(store, task_id, attempt, request, contract, selected=None, *, state=None):
+    task = store.task_dir(task_id)
+    if state is None:
+        state = {"control_authority": (task / "control").exists()}
+    if not uses_current_channels(state, contract):
+        return None
+    expected = task / "expected" / (attempt.name + ".json")
+    journal = Recorder(lambda: import_module("yanji.handoffs").verification(
+        task, expected, attempt, request, contract, selected, bool(state.get("control_authority"))), expected)
+    if journal.delegate is not None and journal.delegate.expected is not None:
+        note(store, task_id, journal)
+    return journal
 
 
 def checker_record(root, request, *, reply=None):
@@ -118,7 +136,7 @@ def checker_record(root, request, *, reply=None):
         exchange.validate(reply, event='observation', parent=request)
     missing = []
     return attempt(missing, 'checker journal', lambda: import_module(
-        'yanji.check_channels').checker_record(root, request, reply=reply))
+        'yanji.check_channels')._checker_record(root, request, reply=reply))
 
 
 def operator_journal(path, *args, **kwargs):

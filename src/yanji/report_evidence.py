@@ -12,6 +12,7 @@ from pathlib import Path
 from veritrail.canonical import sha256_json
 from . import json_values
 from .artifacts import checked_path, tree_identity
+from .record_io import bound_plan
 
 
 class RecordMismatch(ValueError):
@@ -174,7 +175,7 @@ def _load_attempt(directory, live):
              == report["subject"]["version"]
              and candidate["files"] == {k[10:]: v for k, v in reader.files.items() if k.startswith("candidate/")},
              "candidate")
-    _require(report["plan"]["sha256"] == result["plan"]["seal"]["digest"], "acceptance plan")
+    bound_plan(report, reader.read("acceptance/sealed-acceptance-plan.json"), recorded=result["plan"])
     for spec in result["plan"]["observation_specs"]:
         _require(all(spec["coordinates"][key] == request[key] for key in
                      ("task_id", "attempt_id", "contract_sha256", "candidate_sha256", "tools_sha256")), "coordinates")

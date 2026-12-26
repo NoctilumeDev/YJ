@@ -34,6 +34,7 @@ def _copy(source: Path, destination: Path, expected: str) -> str:
 
 def _links(index):
     # Iterate only references the writer created. Never follow nested paths from user JSON.
+    yield from index.get("unassociated_reports", ())
     for module in index["modules"]:
         for task in module["tasks"]:
             for node in [task, *task["runs"]]:

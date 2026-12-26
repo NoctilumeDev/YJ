@@ -5,7 +5,7 @@ import json
 import shutil
 from pathlib import Path
 
-from .contract import DOMAINS
+from testlab.harness import DOMAINS
 from .sample_text import english_sample
 
 

@@ -4,85 +4,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import channels, exchange
-from .artifacts import checked_path, paths_overlap
+from .artifacts import checked_path
+from .record_io import load_record
+from .recording import checker_record  # compatibility import for existing checker programs
 
-
-def _scope(request):
-    return {k: request[k] for k in ("task_id", "object_id", "version", "contract_sha256", "run_id")}
-
-
-def _save(root, manifest, side, check, direction, value):
-    slot = channels.transfer(direction + "/" + check, direction, check_id=check)
-    entry = channels.endpoint(side, **_scope(value), plan_sha256=manifest["sha256"],
-                              route=slot, payload={"message": value})
-    return channels.record(root, entry)
-
-
-class CheckJournal:
-    """Only the host's ends. A silent peer leaves visible gaps."""
-
-    def __init__(self, root, contract, store, workspace):
-        self.root = checked_path(Path(root), exists=False)
-        self.checks = []
-        reserved = [store, workspace]
-        for check in contract["checks"]:
-            adapter = check["adapter"]
-            if adapter["kind"] == "command":
-                reserved.append(Path(adapter["pack"]))
-                if adapter.get("protocol") == exchange.PROTOCOL:
-                    self.checks.append(check["id"])
-        if not self.checks:
-            raise ValueError("Select a public-message command checker to record handoffs")
-        if any(paths_overlap(self.root, path) for path in reserved):
-            raise ValueError("Keep the handoff folder separate from the workspace, store and checker")
-        self.manifest = None
-        self.pending = {"plan"} | {side + "/" + key for key in self.checks for side in ("sent", "received")}
-
-    def begin(self, questions):
-        first = questions[self.checks[0]]
-        slots = []
-        for check in self.checks:
-            slots.append(channels.transfer("check_request/" + check, "check_request",
-                                           check_id=check, required={"message": questions[check]}))
-            slots.append(channels.transfer("checker_findings/" + check, "checker_findings", check_id=check))
-        self.manifest = channels.plan(**_scope(first), transfers=slots, by_host=True)
-        try:
-            channels.record(self.root, self.manifest)
-            self.pending.remove("plan")
-        except channels.RECORD_ERRORS:
-            pass  # A failed journal must not change the verification result.
-
-    def capture(self, side, check, message):
-        direction = "check_request" if side == "sent" else "checker_findings"
-        try:
-            _save(self.root, self.manifest, side, check, direction, message)
-            self.pending.discard(side + "/" + check)
-        except channels.RECORD_ERRORS:
-            pass
-
-    def summary(self):
-        return {"plan_sha256": self.manifest["sha256"], "missing": sorted(self.pending),
-                "scope": "host-ends-only", "checks": self.checks}
-
-
-def checker_record(root, request, *, reply=None):
-    """The checker calls this after reading stdin and again when handing off its response.
-
-    Only consult the host's plans for the address. Never use a saved copy of
-    the host's request or a receiver's response in place of the actual message.
-    """
-    exchange.validate(request, event="check_request")
-    if reply is not None:
-        exchange.validate(reply, event="observation", parent=request)
-    try:
-        return _checker_record(root, request, reply=reply)
-    except channels.RECORD_ERRORS:
-        # The missing endpoint remains a reconciliation gap. Do not manufacture
-        # a plan or let this optional observer prevent the real checker reply.
-        return None
 
 
 def _checker_record(root, request, *, reply=None):
+    """A checker addresses its actual input or output to one matching plan."""
+    from .handoffs import Journal, SCOPE
+
     root = checked_path(Path(root))
     check = request["data"]["check_id"]
     plans = []
@@ -94,13 +25,14 @@ def _checker_record(root, request, *, reply=None):
             plan = exchange.load(path, event="channel_host_plan")
         except ValueError:
             continue
-        if _scope(plan) == _scope(request):
+        if all(plan[key] == request[key] for key in SCOPE):
             plans.append(plan)
     if len(plans) != 1:
         raise ValueError("Expected one handoff plan for this check")
+    journal = Journal(root, None, plans[0], wire=root)
     if reply is None:
-        return _save(root, plans[0], "received", check, "check_request", request)
-    return _save(root, plans[0], "sent", check, "checker_findings", reply)
+        return journal.emit("received", "check_request", request, key=check)
+    return journal.emit("sent", "checker_findings", reply, key=check)
 
 
 def append_findings(report, task, root, pins):
@@ -141,9 +73,9 @@ def check_inventories(task, task_id, run_ids, records):
     """
     from veritrail.canonical import sha256_json
     from .contract import validate_contract
-    from .reconcile import _History, load_record
+    from .store import inspect_history
 
-    starts = _History(task).started
+    starts = inspect_history(task).started
     inventories, gaps = [], []
     for run in sorted(run_ids):
         state = starts.get(run, {})
@@ -170,8 +102,9 @@ def check_inventories(task, task_id, run_ids, records):
             inventories.append(dict(task_id=task_id, run_id=run, contract_file=original,
                                     required_checks=None, plan_sha256=None))
             continue
-        keys = [check["id"] for check in contract["checks"]
-                if check["adapter"].get("protocol") == exchange.PROTOCOL]
+        native = any(p.get("wire_protocol") == exchange.HANDOFF_PROTOCOL for p in plans)
+        keys = [check["id"] for check in contract["checks"] if check["adapter"]["kind"] == "command"
+                and (native or check["adapter"].get("protocol") == exchange.PROTOCOL)]
         if not keys and not plans:
             continue
         item = dict(task_id=task_id, run_id=run, contract_file=original, contract_sha256=digest,
@@ -215,7 +148,6 @@ def match_check_files(task, task_id, run_ids, records):
     """Compare the journals with the saved attempt, even if both journals agree."""
     from veritrail.canonical import sha256_json
     from .contract import validate_contract
-    from .reconcile import load_record
 
     findings = []
     for row in records:
@@ -251,10 +183,12 @@ def match_check_files(task, task_id, run_ids, records):
                   "The host's plan does not match a recorded check.")
             continue
         for check in contract["checks"]:
-            if check["adapter"].get("protocol") != exchange.PROTOCOL:
+            if check["adapter"]["kind"] != "command":
                 continue
             key = check["id"]
-            for route, side, filename in (("check_request", "sent", f"messages/request-{key}.json"),
+            public = check["adapter"].get("protocol") == exchange.PROTOCOL
+            request_file = f"messages/request-{key}.json" if public else "request.json"
+            for route, side, filename in (("check_request", "sent", request_file),
                                           ("checker_findings", "received", f"checks/{key}/response.json")):
                 if not any(t["channel"] == route and t["check_id"] == key for t in row["transfers"]):
                     continue  # The comparison with the original contract identifies missing plan entries.

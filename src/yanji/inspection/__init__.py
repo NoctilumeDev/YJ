@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ..exchange import ROUTES
+from ..exchange import HANDOFF_ROUTES
 from .bindings import ERRORS, Originals, inspect_contract
 from .catalog import catalogue, route_catalogue
 from .records import Inventory, attach_checker_notes, finding_record
@@ -42,7 +42,7 @@ def _route_rows(node, item, pins):
     def locate(sha, ref):
         key = (sha, *(ref.get(f) for f in fields))
         if key not in slots:
-            target = ROUTES[ref["channel"]][1]
+            target = HANDOFF_ROUTES[ref["channel"]][1]
             slots[key] = dict(plan_sha256=sha, pinned=sha in pins, plan=[], sent=[], received=[], available=[],
                               recipient_side="available" if target == "operator" else "received",
                               **{f: ref.get(f) for f in fields})
@@ -105,6 +105,8 @@ def build_review(index, output, sections, checker_notes=()):
     project = _node("project", "project", index["project"])
     nodes = [project]
     refs = Inventory()
+    for ref in index.get("unassociated_reports", ()):
+        refs.record(project, "06", ref)
     by_dir = {}
     selected = []
     for part in index["modules"]:
@@ -118,6 +120,10 @@ def build_review(index, output, sections, checker_notes=()):
             state = entry.get("state") or {}
             node = _node("task", "task/" + task, task, folder["id"], **scope, directory=entry["directory"],
                          **{k: state.get(k) for k in ("revision", "status", "contract_sha256", "latest_attempt")})
+            node.update({k: entry[k] for k in ("reconciliation", "reports", "history", "task_files_sha256")})
+            if node["reconciliation"] == "STALE":
+                node["notes"].append(dict(code="STALE_REPORT", zh="仅有其他轮次或范围的报告，无法确认本轮对账结果。",
+                    en="Saved reports cover a different scope or run. Reconciliation for this scope is unknown."))
             nodes.append(node)
             changed = entry.get("changed_during_indexing", False)
             task_files = _review_node(output, refs, None, node, entry, changed)
@@ -145,7 +151,7 @@ def build_review(index, output, sections, checker_notes=()):
     _attach_handoffs(index["channels"], refs, nodes, by_dir)
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)
     review = dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
-                selected_tasks=selected, components=catalogue(), routes=route_catalogue(), files=refs.files, nodes=nodes,
+                selected_tasks=selected, components=catalogue(), routes=route_catalogue(nodes), files=refs.files, nodes=nodes,
                 handoff_details="yanji-handoff-details/1", store_paths=refs.store_paths,
                 sections=[dict(id=k[:2], zh=zh, en=en) for k, (zh, en) in sections.items()],
                 reverse=reverse_index(nodes), channels_selected=index["channels"] is not None,

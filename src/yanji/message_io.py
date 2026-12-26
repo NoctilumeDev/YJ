@@ -86,7 +86,7 @@ def render(message, language, *, paired=False, details=False):
     if event == "channel_plan":
         lines.append(text("交接次数 ", "Handoffs ") + str(len(data["transfers"])))
     if event in {"channel_sent", "channel_received", "channel_available"}:
-        lines.append(data["transfer_id"] + " · " + " → ".join(exchange.ROUTES[data["channel"]]))
+        lines.append(data["transfer_id"] + " · " + " → ".join(exchange.HANDOFF_ROUTES[data["channel"]]))
         lines.append(json_values.dumps(data["payload"], ensure_ascii=False))
     if event in {"requirements", "draft", "assignment"}:
         contract = (data["order"] if event == "assignment" else data)["contract"]

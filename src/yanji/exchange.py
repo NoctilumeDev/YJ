@@ -54,6 +54,14 @@ ROUTES = {
     "agent_report": ("agent", "operator"),
 }
 
+# Only the native journal carries checker reviews. Keep the published v1
+# route enumeration and its schema intact for existing writers and readers.
+REVIEW_ROUTES = {
+    "m1_input": ("host", "m1"), "m1_report": ("m1", "operator"),
+    "m2_input": ("host", "m2"), "m2_report": ("m2", "operator"),
+}
+HANDOFF_ROUTES = ROUTES | REVIEW_ROUTES
+
 
 def _object(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
@@ -129,12 +137,20 @@ def _shape(event, protocol=PROTOCOL):
                                     or protocol == HANDOFF_PROTOCOL and event in _HANDOFF_EVENTS):
         raise ValueError("Unsupported message format for this event")
     kind, source, payload = _EVENTS[event]
+    routes = ROUTES
+    if protocol == HANDOFF_PROTOCOL:
+        routes = HANDOFF_ROUTES
+        payload = copy.deepcopy(payload)
+        slot = payload["properties"]
+        if event == "channel_host_plan":
+            slot = slot["transfers"]["items"]["properties"]
+        slot["channel"] = {"enum": list(routes)}
     return _object(
         schema_version=_constant(protocol), kind=_constant(kind), event=_constant(event),
         task_id=_TEXT, object_id=_TEXT,
         version=_HASH if event in {"check_request", "observation", "findings", "verdict"} else _optional(_HASH),
         contract_sha256=_optional(_HASH) if event == "reconciliation" or protocol == HANDOFF_PROTOCOL else _HASH, run_id=_TEXT,
-        source=_constant(source) if source else {"enum": sorted({s for pair in ROUTES.values() for s in pair})},
+        source=_constant(source) if source else {"enum": sorted({s for pair in routes.values() for s in pair})},
         recorded_at=_TIME, reply_to=_HASH if event in _REPLIES else _NULL,
         missing=_array(_TEXT), evidence=_array(_object(path=_TEXT, sha256=_HASH)), data=payload, sha256=_HASH)
 
@@ -305,7 +321,7 @@ _IDENTITY = ("task_id", "object_id", "version", "contract_sha256", "run_id")
 
 
 def channel_writer(event, channel):
-    sender, recipient = ROUTES[channel]
+    sender, recipient = HANDOFF_ROUTES[channel]
     if event == "channel_sent":
         return sender
     if event != ("channel_available" if recipient == "operator" else "channel_received"):

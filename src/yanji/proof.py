@@ -206,7 +206,7 @@ def evaluate(contract: dict, request: dict, observations: dict, output: Path | R
             journal.emit("adopted", "requirements", {"contract": contract, "plan": plan}, originals=[original])
             for check in contract["checks"]:
                 qualified = [name for name, valid in observations.get(check["id"], {}).get("fact_validity", {}).items() if valid is True]
-                if check["adapter"].get("protocol") == "yanji-message/1" and qualified:
+                if check["adapter"]["kind"] == "command" and qualified:
                     journal.emit("adopted", "checker_findings", {"observation": observations[check["id"]],
                         "qualified_fact_names": qualified, "rule_results": decision["rule_results"]}, key=check["id"], originals=[original])
     rule_results = {row["id"]: row for row in decision["rule_results"]}

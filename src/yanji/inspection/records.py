@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from ..exchange import ROUTES
+from ..exchange import HANDOFF_ROUTES
 from .catalog import ROUTE_COMPONENTS
 from .bindings import digest, endpoint_values, obj, show, text
 
@@ -11,7 +11,7 @@ from .bindings import digest, endpoint_values, obj, show, text
 def check_id(name, ref):
     if ref.get("origin") == "channels":
         return ref.get("check_id")
-    match = re.fullmatch(r"checks/([^/]+)/.+|messages/(?:request|findings)-(.+)\.json", name)
+    match = re.fullmatch(r"checks/([^/]+)/.+|messages/(?:request|findings)-(.+)\.json|checker-reviews/[^/]+/([^/]+)/.+", name)
     return next((part for part in match.groups() if part), None) if match else None
 
 
@@ -37,7 +37,13 @@ def roles(kind, section, ref):
             "repair_permission": {"authorization": "output", "agent": "basis"},
             "delivery_decision": {"authorization": "output", "delivery": "basis"},
         }.get(ref.get("role"), {"authorization": "unmatched"})
-    if ref.get("generated"):
+    if name.startswith("checker-reviews/"):
+        return {"m": "input" if name.endswith("/input.json") else "output", "checker": "basis"}
+    if name.startswith("rechecks/"):
+        return {"m": "output", "host": "context"}
+    if name == "destination-readback.json":
+        return {"delivery": "basis", "dossier": "output"}
+    if ref.get("generated") or ref.get("report_status"):
         return {"reconciliation": "output", "dossier": "basis"}
     if name.startswith(("communication/", "expected/")):
         return {"channels": "basis", "reconciliation": "basis"}
@@ -116,7 +122,7 @@ class Inventory:
     def record(self, node, section, ref):
         name = ref["name"]
         item = dict(file=self.register(ref), name=name, section=section, roles=roles(node["kind"], section, ref))
-        for key in ("origin", "role", "pointer", "decision", "matched", "generated", "contract_sha256",
+        for key in ("origin", "role", "pointer", "decision", "matched", "generated", "contract_sha256", "report_status",
                     "previous_attempt", "attempt_id", "draft_sha256", "candidate_sha256", "source",
                     "channel", "side", "plan_sha256", "transfer_id", "call_id", "case_id", "delivery_id", "field"):
             if key in ref:
@@ -124,8 +130,8 @@ class Inventory:
         cid = check_id(name, ref)
         if cid:
             item["check_id"] = cid
-        if ref.get("channel") in ROUTES:
-            item["sender"], item["recipient"] = ROUTES[ref["channel"]]
+        if ref.get("channel") in HANDOFF_ROUTES:
+            item["sender"], item["recipient"] = HANDOFF_ROUTES[ref["channel"]]
         item["attachments"] = [dict(name=f["name"], file=self.register(f)) for f in ref.get("attachments", [])]
         node["records"].append(item)
         return item

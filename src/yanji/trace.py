@@ -84,7 +84,7 @@ class DeliveryTrace:
         contract = read_json(store.task_dir(self.task_id) / "contracts" / f"{state['revision']:04d}.json")
         self.request = self._record("request.json", object_id=contract["id"], message_protocol=exchange.PROTOCOL)
         self.journal = None
-        if state.get("control_authority"):
+        if handoffs.uses_current_channels(state, contract):
             self.journal = handoffs.Journal.begin(store.task_dir(self.task_id) / "communication" / self.delivery_id,
                 store.task_dir(self.task_id) / "expected" / (self.delivery_id + ".json"),
                 handoffs.scope(self.task_id, contract, self.delivery_id, tree_identity(Path(state["workspace"]))["sha256"]),

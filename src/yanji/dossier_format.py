@@ -4,9 +4,7 @@ from pathlib import Path
 
 from . import json_values
 
-_FOLDERS = {"attempts": "attempts", "agent-runs": "agent_runs", "deliveries": "deliveries"}
-_TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities",
-               "control", "expected", "communication", "commits"}
+from .original_index import _FOLDERS, _TASK_FILES
 
 
 def _relative(path, root):

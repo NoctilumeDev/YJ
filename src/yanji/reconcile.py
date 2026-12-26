@@ -18,7 +18,7 @@ from .attempt_review import review_attempt
 from .delivery_review import destination_names, review_delivery
 from .delivery_format import recorded_exports
 from .record_io import load_record
-from .store import _task_id, committed_events
+from .store import _task_id, inspect_history, state_summary
 
 
 __all__ = ["load_record", "reconcile", "render_reconciliation"]
@@ -72,14 +72,6 @@ class _History:
         self.revisions = {}
         self.started = {}
         self._read_events()
-        try:
-            formal = committed_events(task)
-            if ((formal is None and any("commit" in e for e in self.events))
-                    or (formal is not None and (not formal or formal != [e for e in self.events if "commit" in e]))):
-                raise ValueError("Formal history differs from the timeline")
-        except _ERRORS:
-            self.issue("FORMAL_HISTORY_INCOMPLETE", "commits", "正式提交记录与任务历史对不上。",
-                       "The formal commitments do not match the task history.")
 
     def issue(self, *args):
         self.findings.append(_issue(*args))
@@ -112,9 +104,10 @@ class _History:
     def _read_events(self):
         previous, ids, consecutive = None, set(), True
         self.event_names = self.entries("events", _EVENT)
+        timeline = {}
         for index, name in enumerate(self.event_names, 1):
             file = f"events/{name}"
-            event = self.read(file)
+            event = timeline[name] = self.read(file)
             seq, eid, created = (event.get(k) for k in ("sequence", "id", "created_at"))
             actual = (isinstance(eid, str) and eid not in ids and type(seq) is int and seq == index
                       and name == f"{index:08d}-{eid}.json" and _same(event.get("schema_version"), 1)
@@ -132,17 +125,28 @@ class _History:
                 continue
             if isinstance(eid, str):
                 ids.add(eid)
+        self.progress["events_seen"] = len(timeline)
+        view = inspect_history(self.task, timeline=timeline)
+        self.history = view.history
+        if not self.history["complete"]:
+            self.issue("FORMAL_HISTORY_INCOMPLETE", "commits", "正式历史与现有记录不完全对应。只列出可验证的已提交状态。",
+                       "Some records cannot be matched to a formal commit. Only verified states are shown as committed.")
+        for item in self.history["uncommitted"]:
+            self.issue("UNCOMMITTED_EVENT", item["file"], "这条记录在正式指针之外，未计入已提交状态。",
+                       "This record lies beyond the published head and is excluded from committed state.")
+        for name, event in view.events.items():
             self.before[id(event)] = self.states[-1] if self.states else {}
             self.events.append(event)
             self.by_kind[event["kind"]].append(event)
             if event["kind"] == "_STATE_COMMITTED":
-                self._state(_object(event["data"].get("state")), file)
-        self.progress["events_seen"] = len(self.events)
-        self.latest = self.states[-1] if self.states else {}
-        projection = self.read("state.json")
-        if not self.states or not _same(projection, self.latest):
-            self.issue("STATE_MISMATCH", "state.json", "当前任务记录与历史中最后一次保存的状态对不上。",
-                       "The current task record differs from the last saved state.")
+                self._state(event["data"]["state"], "events/" + name)
+        self.latest = view.latest
+        if not self.states:
+            self.issue("STATE_UNKNOWN", "commits", "无法确认当前已提交状态。以下核对仍保留可读的原件。",
+                       "The committed state is unknown. Readable originals are still included below.")
+        elif self.history["projection"] != "MATCH":
+            self.issue("STATE_MISMATCH", "state.json", "状态副本缺失或与正式提交不符，以下采用正式历史。",
+                       "The state copy is missing or out of date. This report uses the formal history.")
 
     def _state(self, state, file):
         prev = self.states[-1] if self.states else {}
@@ -386,7 +390,7 @@ def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=
     report = {
         "schema_version": "yanji-reconciliation/1", "task_id": task_id, "generated_at": _now(),
         "scope": "local-task-history", "progress": history.progress,
-        "state": {k: history.latest.get(k) for k in ("status", "revision", "latest_attempt", "contract_sha256")},
+        "state": state_summary(history.latest), "history": history.history,
         "attempts": list(attempts.values()), "deliveries": deliveries, "unmatched_exports": unmatched,
         "agent_runs": agents, "findings": history.findings,
         "limits": ["local-records-only", "explicit-delivery-paths-only", "same-account", "no-authorization-decision"],
@@ -450,18 +454,20 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
     from uuid import uuid4
     from . import recording as handoffs
     from .artifacts import paths_overlap
+    from .original_index import inventory_digest
     root, output = checked_path(Path(root)), checked_path(Path(output), exists=False)
     if paths_overlap(root, output):
         raise ValueError("Publish reports outside the original task store")
     output.mkdir(parents=True, exist_ok=False)
     task = checked_path(root / _task_id(task_id))
+    before = inventory_digest(task)
     destinations = tuple(destinations or ())
 
     def publication_journal():
         # These coordinates identify an optional transmission. Missing historical
         # inputs are themselves reportable observations, not publication gates.
         from .handoffs import Journal, reference
-        latest = _History(task).latest
+        latest = inspect_history(task).latest
         contract_path = task / "contracts" / f"{latest['revision']:04d}.json"
         contract = load_record(contract_path)
         if sha256_json(contract) != latest["contract_sha256"]:
@@ -475,6 +481,11 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
     readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations, missing=journal.missing)
     report = reconcile(root, task_id, destinations, channels=channels, pins=pins,
                        journal=journal, readback_journals=readbacks)
+    after = inventory_digest(task)
+    report["task_files_sha256"] = after if before == after else None
+    if before != after:
+        report["findings"].append(_issue("HISTORY_CHANGED", ".", "核对期间原件有变动，无法确定报告对应的版本。",
+                                         "Records changed during review. The report version cannot be confirmed."))
     for record in readbacks.values():
         journal.missing.extend(record.missing)
     if journal.missing:

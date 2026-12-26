@@ -19,6 +19,7 @@ from . import json_values
 from .artifacts import checked_path, tree_identity
 from .method import compiled_obligations, report as method_report
 from .proof import _id, build_evidence, make_plan
+from .record_io import bound_plan
 
 
 _SOURCE = "acceptance/acceptance-report.json"
@@ -254,11 +255,12 @@ def review_attempt(path: Path, task_id: str) -> dict:
             reader.issue("MESSAGE_MISMATCH", "messages", "本轮消息不全，或与原始记录对不上。",
                          "Some messages are missing or disagree with the original records.")
     review["includes_diagnosis"] = bool(contract.get("diagnoses"))
-    review["plan_sha256"] = plan["seal"]["digest"]
-    if (not _same(plan, saved) or not _same(plan, result.get("plan"))
-            or source.get("acceptance_id") != _id("attempt-", path.name)
-            or not _same(source.get("subject"), plan["subject"]) or not isinstance(source.get("plan"), dict)
-            or source["plan"].get("sha256") != review["plan_sha256"]):
+    try:
+        bound_plan(source, saved, recorded=result["plan"], expected=plan["seal"]["digest"])
+        if not _same(plan, saved) or source.get("acceptance_id") != _id("attempt-", path.name):
+            raise ValueError("Unexpected plan or attempt")
+        review["plan_sha256"] = plan["seal"]["digest"]
+    except _ERRORS:
         reader.issue("PLAN_MISMATCH", _PLAN, "原始报告、程序版本或保存的检查规则与合同和请求不一致。",
                      "The saved report, program version or check plan differs from the contract and request.")
     try:
