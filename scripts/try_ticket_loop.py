@@ -13,7 +13,7 @@ from yanji import exchange
 from yanji.artifacts import checked_path, paths_overlap
 from yanji.dossier import build_dossier
 from yanji.human import render_attempt, utf8_output
-from yanji.reconcile import load_record, reconcile
+from yanji.reconcile import load_record, save_report
 from yanji.reconciliation_text import render_reconciliation
 from yanji.store import write_json
 from yanji.workflow import Product
@@ -210,16 +210,17 @@ def review(root, output, explain):
     pins = [item["plan_sha256"] for item in plans]
     destinations = [root / "export"] if (root / "export").exists() or (root / "delivery.json").exists() else []
     args = dict(channels=root / "channels", pins=pins)
-    report = reconcile(store, TASK, destinations, **args)
     output.mkdir(parents=True)
-    write_json(output / "review.json", report)
+    report = save_report(store, TASK, output / "report", destinations, **args)
+    shutil.copyfile(output / "report/reconciliation.json", output / "review.json")
     records = [(TASK, root / name) for name in ("draft.json", "confirmation.json", "check-permission.json",
                                                 "repair-permission.json", "decision.json")
                if (root / name).exists()]
     indexes = {}
     for lang in ("zh", "en"):
         indexes[lang] = build_dossier(store, output / lang, {TASK: "Tickets" if lang == "en" else "订票"},
-                                      lang=lang, operator_records=records, **args)
+                                      lang=lang, operator_records=records, reports=[output / "review.json"],
+                                      deliveries=[(TASK, path) for path in destinations], **args)
         (output / f"review-{lang}.txt").write_text(render_reconciliation(report, lang, True), encoding="utf-8")
     for row in report["attempts"]:
         run = row["attempt_id"]

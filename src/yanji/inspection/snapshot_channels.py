@@ -39,9 +39,10 @@ def _check_endpoint(node, ref, text):
         outer = json_values.as_legacy(outer)
     exchange.validate(outer, event=event)
     context = ref if unrelated else node
+    version = node.get("candidate_sha256") or node.get("reviewed_candidate_sha256")
     if (any(outer[k] != context[k] for k in ("task_id", "run_id", "contract_sha256"))
             or outer["source"] != ref["source"] or not unrelated and (
-                outer["object_id"] != node["object_id"] or outer["version"] != node["candidate_sha256"])):
+                outer["object_id"] != node["object_id"] or outer["version"] != version)):
         raise ValueError("handoff run")
     data = outer["data"]
     if is_plan:

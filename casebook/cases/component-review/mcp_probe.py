@@ -84,7 +84,8 @@ async def probe(path, output, language, *, bind_rows=False):
             endpoint = await find(retry["id"], "record", lambda r: r.get("channel") == "checker_findings"
                                   and r["side"] == side)
             ends.append((endpoint["plan_sha256"], endpoint["transfer_id"]))
-            pointer = "/data/payload/message/data/facts/notifications"
+            pointer, = [p for p in endpoint["field_pointers"] if p in (
+                "/data/payload/value/data/facts/notifications", "/data/payload/message/data/facts/notifications")]
             value = await call("read_record", dict(node=retry["id"], file_id=endpoint["file_id"],
                                sha256=endpoint["sha256"], pointer=pointer, snapshot_sha256=pin))
             require(json.loads(value)["text"]["items"] == expected, side)

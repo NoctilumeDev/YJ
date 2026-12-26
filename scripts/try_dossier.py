@@ -10,6 +10,7 @@ import shutil
 from yanji import exchange
 from yanji.artifacts import tree_identity
 from yanji.dossier import build_dossier
+from yanji.reconcile import save_report
 from yanji.store import write_json
 from yanji.workflow import Product
 from yanji_language import compile_draft, confirm
@@ -122,7 +123,12 @@ if __name__ == "__main__":
     parser.add_argument("--portable", action="store_true", help="Keep copies of the originals with the page")
     args = parser.parse_args()
     path = args.output.resolve()
-    build_dossier(output=path / "guide", web=True, portable=args.portable,
-                  **example(path, args.lang, bind_rows=args.bind_rows))
+    options = example(path, args.lang, bind_rows=args.bind_rows)
+    reports = []
+    for task in options["tasks"]:
+        folder = path / "reports" / task
+        save_report(options["store"], task, folder)
+        reports.append(folder / "reconciliation.json")
+    build_dossier(output=path / "guide", web=True, portable=args.portable, reports=reports, **options)
     print(path / "guide/index.html")
     print(path / "guide/review.json")

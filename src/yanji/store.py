@@ -270,7 +270,17 @@ def write_json(path: Path, value, *, replace: bool = False) -> None:
             # Unlike POSIX rename, creating this hard link fails if the target
             # already exists. Remove only our temporary file name.
             os.link(temporary, path)
-            temporary.unlink()
+            # A live reader can still have the staging name open on Windows.
+            # Only retry removing that name. The record is already committed.
+            for attempt in range(WINDOWS_RENAME_ATTEMPTS):
+                try:
+                    temporary.unlink()
+                    break
+                except OSError as exc:
+                    if (os.name != "nt" or attempt + 1 == WINDOWS_RENAME_ATTEMPTS
+                            or getattr(exc, "winerror", None) not in WINDOWS_RETRYABLE_RENAME_ERRORS):
+                        raise
+                    time.sleep(WINDOWS_RENAME_RETRY_SECONDS)
         if os.name != "nt":
             directory_fd = os.open(path.parent, os.O_RDONLY)
             try:
