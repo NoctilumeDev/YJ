@@ -118,7 +118,8 @@ class RevisionTests(unittest.TestCase):
         proposal = self.product.propose_revision("task", changed)
         authorized = self.sign(proposal)
         revised = self.apply(proposal, authorized)
-        self.assertFalse(revised["delivery_eligible"])
+        self.assertIsNone(revised["delivery_eligible"])
+        self.assertIs(self.product.recheck("task")["delivery_eligible"], False)
         self.assertTrue(revised["original_commitments_changed"])
         self.assertEqual(revised["completion_scope"], "current_frozen_contract_only")
         passed = self.product.verify("task")
@@ -140,7 +141,8 @@ class RevisionTests(unittest.TestCase):
         changed["scope"] += "; operator-approved clarification"
         proposal = self.product.propose_revision("task", changed)
         revised = self.apply(proposal)
-        self.assertFalse(revised["delivery_eligible"])
+        self.assertIsNone(revised["delivery_eligible"])
+        self.assertIs(self.product.recheck("task")["delivery_eligible"], False)
         self.assertTrue(self.product.verify("task")["delivery_eligible"])
 
     def test_same_path_changed_observer_is_explicit_and_post_approval_source_edits_are_not_adopted(self):
@@ -219,7 +221,12 @@ class RevisionTests(unittest.TestCase):
             self.product.propose_revision("task", changed)
         state = self.product.status("task")
         self.assertEqual(state["revision"], 1)
-        self.assertTrue(state["delivery_eligible"])
+        self.assertIsNone(state["delivery_eligible"])
+        self.assertEqual(state["m_verdict"], "PASS")
+        self.assertIs(self.product.recheck("task")["delivery_eligible"], True)
+        target = self.fixture.root / "after-refusal"
+        self.product.deliver("task", target)
+        self.assertTrue((target / "artifact" / "main.py").exists())
 
     def test_operator_key_cannot_be_pinned_inside_candidate_or_storage(self):
         inside = self.fixture.workspace / "secret.key"

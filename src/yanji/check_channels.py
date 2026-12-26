@@ -31,7 +31,7 @@ def _checker_record(root, request, *, reply=None):
         raise ValueError("Expected one handoff plan for this check")
     journal = Journal(root, None, plans[0], wire=root)
     if reply is None:
-        return journal.emit("received", "check_request", request, key=check)
+        return journal.emit("received", "check_request", request, key=check, read_input=True)
     return journal.emit("sent", "checker_findings", reply, key=check)
 
 

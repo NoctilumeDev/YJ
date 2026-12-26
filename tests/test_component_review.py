@@ -113,15 +113,19 @@ class ComponentReview(unittest.TestCase):
         self.assertEqual((claim["reported"], claim["validity"], claim["adopted"]), ("2", False, None))
         changed, = self.attempts("retry")
         self.assertEqual([item["code"] for item in changed["findings"]], ["DIFFERENT"])
-        self.assertIn("/message/data/facts/notifications", changed["findings"][0]["en"])
+        self.assertIn("/value/data/facts/notifications", changed["findings"][0]["en"])
         endpoints = [r for r in changed["records"] if r.get("channel") == "checker_findings"]
         self.assertCountEqual([(r["side"], r["values"]["/facts/notifications"]) for r in endpoints],
                               [("sent", "2"), ("received", "1")])
-        self.assertIn({"field": "/message/data/facts/notifications", "sent": "2", "received": "1"},
+        self.assertIn({"field": "/value/data/facts/notifications", "sent": "2", "received": "1"},
                       changed["findings"][0]["changes"])
-        self.assertEqual(len(changed["handoffs"]), 2)
+        self.assertEqual(len(changed["handoffs"]), 5)
+        checks = [h for h in changed["handoffs"] if h["channel"] in ("check_request", "checker_findings")]
+        self.assertEqual(len(checks), 2)
+        self.assertEqual({h["channel"] for h in changed["handoffs"]},
+                         {"requirements", "check_request", "checker_findings", "verdict_report", "original"})
         self.assertTrue(all(len(h["sent"]) == len(h["received"]) == 1 and h["pinned"]
-                            for h in changed["handoffs"]))
+                            for h in checks))
 
     def test_snapshot_reconciles_each_end_and_decision_before_serving(self):
         previews = page._previews(self.out, self.review)

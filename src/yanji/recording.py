@@ -109,9 +109,8 @@ def check_journal(root, contract, store, workspace):
 
 
 def uses_current_channels(state, contract):
-    """Keep the unconfirmed, built-in demonstration on its original path."""
-    return bool(state.get("control_authority") or any(
-        c["adapter"]["kind"] == "command" or c.get("review") for c in contract["checks"]))
+    """A real contract always has a requirements and a result boundary."""
+    return bool(contract["checks"])
 
 
 def verification(store, task_id, attempt, request, contract, selected=None, *, state=None):
@@ -122,7 +121,7 @@ def verification(store, task_id, attempt, request, contract, selected=None, *, s
         return None
     expected = task / "expected" / (attempt.name + ".json")
     journal = Recorder(lambda: import_module("yanji.handoffs").verification(
-        task, expected, attempt, request, contract, selected, bool(state.get("control_authority"))), expected)
+        task, expected, attempt, request, contract, selected), expected)
     if journal.delegate is not None and journal.delegate.expected is not None:
         note(store, task_id, journal)
     return journal

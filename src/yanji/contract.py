@@ -78,6 +78,10 @@ def validate_command_shape(adapter: dict) -> None:
         if adapter["protocol"] != PROTOCOL:
             raise ContractError("Unsupported checker protocol")
         fields.add("protocol")
+        if "peer_recording" in adapter:
+            fields.add("peer_recording")
+            if adapter["peer_recording"] not in ("independent", "host_only"):
+                raise ContractError("Unsupported peer recording capability")
         if "raw_bindings" in adapter:
             from .raw_bindings import validate
             try:

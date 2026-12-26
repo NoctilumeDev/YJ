@@ -161,6 +161,7 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         command = processes.expand_argv(frozen["spec"]["argv"], {
             "python": frozen["python"]["path"], "pack": str(pack), "candidate": str(candidate),
             "output": str(output), "request": str(request_path), "response": str(response_path),
+            "handoff_wire": str(handoff.delegate.wire) if handoff and handoff.delegate else "",
             "handoff_plan": str(handoff.expected) if handoff and handoff.expected else ""})
         command[0] = frozen["executable"]["path"]
         process = processes.run(command, output, command_input, frozen["spec"]["timeout_seconds"],
