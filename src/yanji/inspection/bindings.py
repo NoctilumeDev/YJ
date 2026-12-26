@@ -503,9 +503,24 @@ def endpoint_values(node, ref, files):
         current = outer["schema_version"] == exchange.HANDOFF_PROTOCOL
         message = outer["data"]["payload"]["value" if current else "message"]
         if current and isinstance(message, dict) and message.get("schema_version") != exchange.PROTOCOL:
-            return {p: show(field(message, p)) for p in fields}
+            return "/data/payload/value", {p: show(field(message, p)) for p in fields}
         question = public_question(files, cid, files.read("request.json"), node["object_id"])
         exchange.validate(message, event="observation", parent=question)
-        return {p: show(field(message["data"], p)) for p in fields}
+        prefix = "/data/payload/value/data" if current else "/data/payload/message/data"
+        return prefix, {p: show(field(message["data"], p)) for p in fields}
     except ERRORS:
         return None
+
+
+def report_matches(report, history, state, inventory):
+    """Match a saved observation to a task snapshot without redoing the review."""
+    return bool(inventory and report.get("task_files_sha256") == inventory
+                and history.get("status") == "COMMITTED"
+                and show(report.get("history")) == show(history) and show(report.get("state")) == show(state))
+
+
+def delivery_observation(report, digest, position, row):
+    return dict(report_sha256=digest, generated_at=report["generated_at"], scope=report["scope"],
+                pointer=f"/deliveries/{position}", **{key: row.get(key) for key in (
+                    "delivery_id", "attempt_id", "destination", "candidate_sha256", "readback",
+                    "receipt_sha256", "actual_sha256", "actual_receipt_sha256")})

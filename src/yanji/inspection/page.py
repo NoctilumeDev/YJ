@@ -63,7 +63,7 @@ def _fields(review):
                 if ref.get(key):
                     pointers[ref["file"]].add(ref[key])
             for path in ref.get("values", {}):
-                pointers[ref["file"]].add("/data/payload/message/data" + path)
+                pointers[ref["file"]].add(ref.get("value_pointer", "/data/payload/message/data") + path)
         checks = {c["check_id"]: c for c in node["checks"]}
         report = local.get("acceptance/acceptance-report.json")
         for check in checks.values():
@@ -147,22 +147,44 @@ def _checker_sources(review):
                 yield record["file"]
 
 
+def basis_files(review):
+    """JSON needed for index validation even when its text will not be displayed."""
+    for node in review["nodes"]:
+        for ref in node["records"]:
+            name = ref["name"]
+            if (ref.get("report_status") or ref.get("origin") == "channels"
+                    or name == "commits/HEAD" or name.endswith(".json")
+                    and not name.startswith(("candidate/", "tool-sources/"))):
+                yield ref["file"]
+
+
 def _previews(root, review, *, include_checker_source=False):
     """No subprocess, database parser or URL fetch. Copy whole small text files only."""
     files = review["files"]
     pointers = _fields(review)
     remaining = MAX_TOTAL
+    basis = set(basis_files(review))
+    available = MAX_TOTAL  # separate bounded copy for validation, never displayed as a preview
     sources = set(_checker_sources(review)) if include_checker_source else set()
     output = {}
     for fid in sorted(files, key=lambda key: _priority(files[key])):
         ref = files[fid]
         entry = output[fid] = dict(href=_address(ref["path"]), state="link")
-        if _priority(ref) == 4 and fid not in sources:
+        display = _priority(ref) != 4 or fid in sources
+        if not display and fid not in basis:
             continue
         try:
             path = checked_path(root / ref["path"])
-            if path.stat().st_size > min(remaining, MAX_FILE):
-                entry["state"] = "large"
+            if not display or path.stat().st_size > min(remaining, MAX_FILE):
+                if display:
+                    entry["state"] = "large"
+                if fid in basis and path.stat().st_size <= available:
+                    raw = read_stable_bytes(path, label="validation source", max_bytes=available)
+                    if sha256(raw).hexdigest() != ref["sha256"]:
+                        entry["state"] = "changed"
+                        continue
+                    entry["basis"] = raw.decode("utf-8")
+                    available -= len(raw)
                 continue
             raw = read_stable_bytes(path, label="dossier preview", max_bytes=min(MAX_FILE, remaining))
             if sha256(raw).hexdigest() != ref["sha256"]:

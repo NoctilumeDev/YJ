@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-import os
 
 from .. import exchange
 from ..agent_review import _action
 from ..attempt_review import _Reader, _inventory, _SOURCE, _BUNDLE, _PLAN
 from ..delivery_format import recorded_exports
-from ..delivery_review import destination_names, review_delivery
+from ..delivery_review import recorded_delivery
 from ..record_io import bound_plan, load_record
 from .bindings import ERRORS, obj
 
@@ -53,8 +52,8 @@ def _agent(folder):
     return dict(agent_id=folder.name, action=_action(response), process_status=read("process/process.json").get("status"))
 
 
-def index_runs(task, files, view, destinations, findings):
-    """Use only local inventories and selected destinations. Preserve each export's identity."""
+def index_runs(task, files, view, findings):
+    """Use the writers' originals. A destination is outside this inventory."""
     names = defaultdict(dict)
     for path in files:
         parts = path.relative_to(task).parts
@@ -84,13 +83,8 @@ def index_runs(task, files, view, destinations, findings):
 
     deliveries = []
     for name in dict.fromkeys([*names["deliveries"], *exports]):
-        row = review_delivery(task / "deliveries" / name, task.name, attempts, single(name, "DELIVERY_REQUESTED"),
-                              single(name, "DELIVERY_FINISHED"), destinations, export=exports.get(name))
+        row, *_ = recorded_delivery(task / "deliveries" / name, task.name, attempts,
+                                    single(name, "DELIVERY_REQUESTED"), single(name, "DELIVERY_FINISHED"),
+                                    export=exports.get(name))
         deliveries.append(collect(row, "deliveries", "delivery_id"))
-    known = {os.path.normcase(r[k]) for r in deliveries for k in ("destination", "staging") if r.get(k)}
-    for target in destinations:
-        if known.isdisjoint(destination_names(target)):
-            findings.append(dict(task_id=task.name, code="UNMATCHED_DESTINATION", file="deliveries",
-                                 zh="指定目录与交付记录不符，未读该目录。",
-                                 en="The selected destination matches no delivery. It was not read."))
     return dict(attempts=list(attempts.values()), agent_runs=agents, deliveries=deliveries)

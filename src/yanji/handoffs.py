@@ -64,6 +64,12 @@ def catalog(active=(), *, external_applicable=False, local_only=()):
             if name in CHANNEL_IDS or name in active]
 
 
+def _peer_enabled(config, selected=False):
+    """Message format and access to the endpoint journal are separate capabilities."""
+    return config.get("protocol") == exchange.PROTOCOL and (
+        selected or any("{handoff_plan}" in arg for arg in config["argv"]))
+
+
 def verification(task, expected, attempt, request, contract, selected, controlled):
     """Choose the address once. An explicit wire directory replaces the default."""
     checks = contract["checks"]
@@ -80,7 +86,7 @@ def verification(task, expected, attempt, request, contract, selected, controlle
         if check["adapter"]["kind"] == "command":
             for name in ("check_request", "checker_findings"):
                 routes.append((name, key))
-                if "protocol" not in check["adapter"]:
+                if not _peer_enabled(check["adapter"], selected is not None):
                     local_only.add((name, key))
         for option, stage in (("qualification", "m1"), ("output", "m2")):
             if check.get("review", {}).get(option):
@@ -110,7 +116,7 @@ class Journal:
         expected is outside the endpoint journal. Deleting both endpoint copies
         and their wire manifest therefore cannot erase this denominator.
         """
-        if "agent_configuration" in basis and "protocol" not in basis["agent_configuration"]:
+        if "agent_configuration" in basis and not _peer_enabled(basis["agent_configuration"]):
             local_only = set(routes)
         slots = [channels.transfer(name if key is None else name + "/" + key, name,
                     check_id=key if name in {"check_request", "checker_findings"} | exchange.REVIEW_ROUTES.keys() else None,
@@ -401,13 +407,13 @@ def _frozen_contract(task, state):
     return contract
 
 
-def _required_checks(contract):
+def _required_checks(contract, selected=False):
     """The authoritative task contract supplies the denominator, even without a wire plan."""
     required = [channels.transfer(name, name) for name in ("requirements", "verdict_report", "original")]
     for check in contract["checks"]:
         key, adapter = check["id"], check["adapter"]
         if adapter["kind"] == "command":
-            peer = {} if adapter.get("protocol") == exchange.PROTOCOL else {"peer": "NOT_INTEGRATED"}
+            peer = {} if _peer_enabled(adapter, selected) else {"peer": "NOT_INTEGRATED"}
             required.extend(channels.transfer(name + "/" + key, name, check_id=key, required=peer)
                             for name in ("check_request", "checker_findings"))
         review = check.get("review", {})
@@ -433,7 +439,7 @@ def _verification_scope(source, journal, findings):
     try:
         if journal.expected.parent.name == "expected":
             current = _attempt_requirements(journal.expected)
-            required = _required_checks(current)
+            required = _required_checks(current, "selected_wire" in source)
             if json_values.sha256_json(current) != manifest["contract_sha256"]:
                 raise ValueError("Verification plan differs from the contract at attempt start")
         basis = source['basis']
@@ -458,7 +464,7 @@ def _verification_scope(source, journal, findings):
                 or request["tools_sha256"] != selection["sha256"]
                 or json_values.sha256_json(selection["identity"]) != selection["sha256"]):
             raise ValueError("Verification basis does not match this attempt")
-        return _planned(source, journal, required or _required_checks(contract), True, findings)
+        return _planned(source, journal, required or _required_checks(contract, "selected_wire" in source), True, findings)
     except channels.RECORD_ERRORS as exc:
         findings.append({"code": "UNKNOWN_SCOPE", "error": str(exc)})
         coverage = [{**row, "applicability": "UNKNOWN"} for row in catalog(s["channel"] for s in required)]
@@ -504,7 +510,7 @@ def _other_scope(source, journal, findings):
                     or source["basis"]["agent_configuration"].get("protocol") != (exchange.PROTOCOL if public else None)):
                 raise ValueError("The assignment input differs from its selected task")
             required = [channels.transfer(name, name, call_id=run_id if name in {'assignment','claim'} else None,
-                        required={} if public else {"peer": "NOT_INTEGRATED"})
+                        required={} if _peer_enabled(source["basis"]["agent_configuration"]) else {"peer": "NOT_INTEGRATED"})
                         for name in ('assignment', 'claim', 'agent_report')]
             external = True
         else:

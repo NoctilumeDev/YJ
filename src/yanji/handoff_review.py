@@ -276,14 +276,15 @@ def _verification(attempt, slot):
     check = slot["check_id"]
     folder = attempt / "checks" / check
     if channel == "check_request":
-        plain = channels.host_only(slot)
+        adapter = next(c["adapter"] for c in load_record(contract)["checks"] if c["id"] == check)
+        plain = adapter.get("protocol") != exchange.PROTOCOL
         sent = Value(load_record(attempt / "request.json" if plain else
                                  attempt / "messages" / f"request-{check}.json"))
         received = Value(load_record(folder / "process" / "stdin.json"))
         if (not _same(sent.payload, load_record(folder / "request.json"))
                 or not _same(sent.payload, received.payload)):
             raise ValueError("Command input does not match the original request and process stdin")
-        return Relation(sent, received, None if plain else received)
+        return Relation(sent, received, None if channels.host_only(slot) else received)
     path = folder / "response.json"
     response = load_record(path)
     observation = load_record(attempt / "observations.json")[check]
@@ -335,21 +336,27 @@ def check_agent_command(task, run, order, basis, expected, findings):
         findings.append({"code": "AGENT_CONFIGURATION_UNKNOWN", "run_id": run, "error": str(exc)})
 
 
-def _agent(folder, channel):
+def _agent(folder, slot):
+    from .agent_review import _action
+    channel = slot["channel"]
     request = load_record(folder / "request.json")
     if channel == "assignment":
         received = Value(load_record(folder / "process" / "stdin.json"))
-        return Relation(Value(request), received, received)
+        return Relation(Value(request), received, None if channels.host_only(slot) else received)
     path = folder / "response.json"
     response = load_record(path)
     if channel == "agent_report":
         return _offer(response, path)
     # A claim that failed protocol validation is still read, but not acted on.
     try:
-        exchange.validate(response, event="agent_reply", parent=request)
-        if response["data"]["action"] == "candidate" and response["missing"]:
-            raise ValueError("Candidate has unresolved inputs")
-        adopted = (Value({"dispatch_action": response["data"]["action"], "response": response}, (path,)),)
+        if request.get("event") == "assignment":
+            exchange.validate(response, event="agent_reply", parent=request)
+            action = response["data"]["action"]
+            if action == "candidate" and response["missing"]:
+                raise ValueError("Candidate has unresolved inputs")
+        else:
+            action = _action(response)
+        adopted = (Value({"dispatch_action": action, "response": response}, (path,)),) if action else ()
     except channels.RECORD_ERRORS:
         adopted = ()
     return Relation(Value(response), Value(response), Value(response, (path,)), adopted)
@@ -466,7 +473,7 @@ def _relation(journal, basis, slot, row, endpoints):
     if channel in {"requirements", "check_request", "checker_findings", "original", "verdict_report"}:
         return _verification(root.parent / "attempts" / run, slot)
     if channel in {"assignment", "claim", "agent_report"}:
-        return _agent(root.parent / "agent-runs" / run, channel)
+        return _agent(root.parent / "agent-runs" / run, slot)
     if channel in {"verdict", "delivery"}:
         return _delivery(root.parent, root.parent / "deliveries" / run, channel)
     if channel == "readback":

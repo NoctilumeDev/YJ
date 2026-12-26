@@ -212,6 +212,31 @@ def parser(language="zh") -> argparse.ArgumentParser:
     return result
 
 
+def _selected_reports(args, tasks):
+    """The CLI's explicit --delivery operation publishes an independent report first."""
+    if not args.delivery:
+        return args.report
+    from .artifacts import checked_path, paths_overlap
+    from .reconcile import save_report
+
+    root = checked_path(args.output, exists=False)
+    destination = root.with_name(root.name + ".readback")
+    if root.exists() or destination.exists():
+        raise FileExistsError("Choose a new location for the dossier and requested readback")
+    by_task = {}
+    for task, name in args.delivery:
+        path = checked_path(Path(name), exists=False)
+        if task not in tasks or any(paths_overlap(path, out) for out in (root, destination)):
+            raise ValueError("Select a task and a delivery separate from the output")
+        by_task.setdefault(task, []).append(path)
+    reports = list(args.report)
+    for i, (task, paths) in enumerate(by_task.items(), 1):
+        folder = destination / str(i)
+        save_report(args.store, task, folder, paths)
+        reports.append(folder / "reconciliation.json")
+    return reports
+
+
 def _show_run_handoffs(captures, args):
     def t(zh, en):
         return choose((zh, en), args.lang)
@@ -316,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
                                   lang=args.lang, pins=args.pin, operator_records=args.operator_record,
-                                  deliveries=args.delivery, reports=args.report,
+                                  deliveries=args.delivery, reports=_selected_reports(args, tasks),
                                    review=args.review, web=args.web, checker_notes=args.checker_note,
                                    portable=args.portable, include_checker_source=args.include_checker_source)
             entry = args.output / "README.md"

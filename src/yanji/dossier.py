@@ -36,7 +36,7 @@ _CHANNEL_SECTIONS = {
     1: {"intent", "draft_preview", "requirements"},
     2: {"assignment", "tool_request", "dispatch", "tool_result", "tool_reply", "tool_history", "claim", "agent_report"},
     3: {"execution", "business_evidence", "original"},
-    4: {"check_request", "checker_findings", "m1_input", "m1_report", "m2_input", "m2_report"},
+    4: {"check_request", "checker_findings"},
     5: {"verdict", "verdict_report", "verdict_explanation", "explanation"},
     6: {"differences", "difference_explanation"},
     7: {"confirmation", "execution_permission", "delivery_permission"},
@@ -133,7 +133,7 @@ def _sections():
     return {key: [] for key in _SECTIONS}
 
 
-def _task(task, directory, output, findings, destinations=()):
+def _task(task, directory, output, findings):
     page = output / directory
     page.mkdir()
     node = {"task_id": task.name, "directory": directory, "runs": [], "sections": _sections()}
@@ -152,7 +152,7 @@ def _task(task, directory, output, findings, destinations=()):
         findings.append(dict(code="STATE_MISMATCH", task_id=task.name, file="state.json",
             zh="状态副本缺失或与正式提交不符，以下采用正式历史。",
             en="The state copy is missing or stale. This index uses formal history."))
-    groups = index_runs(task, before, view, destinations, findings)
+    groups = index_runs(task, before, view, findings)
     for group, (kind, key) in _RUNS.items():
         for row in groups[group]:
             run = {"kind": kind, "run_id": row[key], "sections": _sections()}
@@ -160,8 +160,8 @@ def _task(task, directory, output, findings, destinations=()):
                         "includes_diagnosis", "action", "process_status", "status", "published",
                         "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
                         "reviewed_candidate_sha256", "receipt_sha256") if k in row})
-            if kind == "delivery" and destinations:
-                run.update({k: row[k] for k in ("actual_sha256", "actual_receipt_sha256")})
+            if kind == "delivery":
+                run["observations"] = []
             request = row.get("request") or {}
             if request.get("task_id") == task.name and request.get("attempt_id") == row[key]:
                 run.update({k: request[k] for k in ("contract_sha256", "candidate_sha256", "created_at")
@@ -209,21 +209,16 @@ def _task(task, directory, output, findings, destinations=()):
     for i, run in enumerate(node["runs"], 1):
         run["directory"] = directory + f"/R{i:03d}"
         (output / run["directory"]).mkdir()
-        if run["kind"] == "delivery" and destinations:
-            # This is the explicit directory readback, separate from any saved task report.
-            raw = _json({k: run[k] for k in ("delivery_id", "readback", "actual_sha256",
-                                              "actual_receipt_sha256", "receipt_sha256")})
-            target = run["directory"] + "/destination-readback.json"
-            _write(output / target, raw)
-            run["sections"]["08-delivery"].append(dict(path=target, sha256=sha256_bytes(raw),
-                name="destination-readback.json", pointer="/readback", generated=True))
     return node
 
 
-def _reports(modules, reports, output, findings):
+def _reports(modules, reports, output, findings, destinations):
     """Only a matching review of this exact task inventory can describe the current scope."""
+    from .inspection.bindings import delivery_observation, report_matches
+
     tasks = {node["task_id"]: node for module in modules for node in module["tasks"]}
     unmatched = []
+    seen = set()
     for i, path in enumerate(dict.fromkeys(map(Path, reports)), 1):
         try:
             path = checked_path(path)
@@ -246,18 +241,20 @@ def _reports(modules, reports, output, findings):
             findings.append(dict(code="DOSSIER_UNMATCHED_REPORT", file=str(path), task_id=None,
                 zh="这份报告与所选任务无法对应，原件另列。", en="The report could not be linked to a selected task."))
             continue
-        current = (task["task_files_sha256"] and report.get("task_files_sha256") == task["task_files_sha256"]
-                   and task["history"]["status"] == "COMMITTED"
-                   and json_values.sha256_json(report.get("history")) == json_values.sha256_json(task["history"])
-                   and json_values.sha256_json(report["state"]) == json_values.sha256_json(task["state"]))
+        if ref["sha256"] in seen:
+            continue
+        seen.add(ref["sha256"])
+        current = report_matches(report, task["history"], task["state"], task["task_files_sha256"])
         status = "CURRENT" if current else "STALE"
         task["reports"].append(dict(status=status, sha256=ref["sha256"], generated_at=report["generated_at"],
+                                    scope=report["scope"], task_files_sha256=report.get("task_files_sha256"),
                                     latest_attempt=report["state"].get("latest_attempt")))
         ref.update(report_status=status, pointer="/findings")
         if current:
+            if task["reconciliation"] != "CURRENT":
+                ref.update(name="reconciliation.json")
+                ref.pop("origin")
             task["reconciliation"] = status
-            ref.update(name="reconciliation.json")
-            ref.pop("origin")
             for finding in report["findings"]:
                 if (isinstance(finding, dict) and all(isinstance(finding.get(k), str) for k in ("code", "file", "en"))
                         and not any(f.get("code") == finding["code"] and f.get("file") == finding["file"]
@@ -269,10 +266,36 @@ def _reports(modules, reports, output, findings):
                     if isinstance(row, dict) and isinstance(row.get(key), str):
                         run = owners.get((kind, row[key]))
                         if run:
+                            if (row.get("task_id", task["task_id"]) != task["task_id"]
+                                    or any(row[k] != run[k] for k in ("attempt_id", "contract_sha256", "candidate_sha256",
+                                               "published", "receipt_sha256", "source_verdict", "received_verdict")
+                                           if k in row and k in run)):
+                                findings.append(dict(code="DOSSIER_REPORT_CONFLICT", task_id=task["task_id"],
+                                    run_id=run["run_id"], file=ref["name"], zh="报告与本轮原件不符，已保留报告供核对。",
+                                    en="The report disagrees with the run originals. See the saved report."))
+                                continue
                             run["sections"]["06-reconciliation"].append({**ref, "pointer": f"/{group}/{pos}"})
+                            if kind == "delivery":
+                                run["observations"].append(delivery_observation(report, ref["sha256"], pos, row))
         elif task["reconciliation"] != "CURRENT":
             task["reconciliation"] = "STALE"
         task["sections"]["06-reconciliation"].append(ref)
+    for owner, paths in destinations.items():
+        # This is a filter over saved observations. It gives no authority to open a target.
+        for run in tasks[owner]["runs"]:
+            selected = [o for o in run.get("observations", ()) if isinstance(o["destination"], str)
+                        and Path(o["destination"]) in paths and o["readback"] not in ("NOT_REQUESTED", "NOT_PUBLISHED")]
+            if len(selected) == 1:
+                observation = selected[0]
+                run.update(observation_sha256=observation["report_sha256"], observed_at=observation["generated_at"],
+                           **{k: observation[k] for k in ("readback", "actual_sha256", "actual_receipt_sha256")})
+    for task in tasks.values():
+        for run in task["runs"]:
+            if run.get("published") is True and run.get("readback") == "NOT_REQUESTED" and not run["observations"]:
+                findings.append(dict(code="DELIVERY_NOT_REQUESTED", task_id=task["task_id"],
+                    delivery_id=run["run_id"], file=f"deliveries/{run['run_id']}/outcome.json",
+                    zh="已导出，卷宗中尚无对应的目标核对记录。",
+                    en="Published. No matching destination observation is recorded in this dossier."))
     return unmatched
 
 
@@ -387,7 +410,9 @@ def _match(row, run, findings):
                                "The record is listed separately."})
         return
     row["matched_run"] = run["directory"]
-    number = next((n for n, channels in _CHANNEL_SECTIONS.items() if row["channel"] in channels), 0)
+    from .exchange import REVIEW_ROUTES
+    number = 4 if row["channel"] in REVIEW_ROUTES else next(
+        (n for n, channels in _CHANNEL_SECTIONS.items() if row["channel"] in channels), 0)
     pointer = "/data/transfers" if row["side"] == "plan" else "/data/payload"
     run["sections"][tuple(_SECTIONS)[number]].append({**row, "origin": "channels", "pointer": pointer})
 
@@ -408,7 +433,7 @@ def _attachments(doc, parent, output, row, findings):
     return refs
 
 
-def _handoffs(root, output, modules, pins, store, *, inventories=True, prefix=""):
+def _handoffs(root, output, modules, pins, *, prefix=""):
     from .channels import review_channels
 
     tasks = {task["task_id"]: task for module in modules for task in module["tasks"]}
@@ -463,27 +488,42 @@ def _handoffs(root, output, modules, pins, store, *, inventories=True, prefix=""
         if run is not None:
             _match(ref, run, findings)
         records.append(ref)
-    summaries = _handoff_inventories(tasks, runs, records, findings, store, selected=not prefix) if inventories else []
     if unverified:
         report["unverified"] = unverified
-    return {**report, "records": records, "findings": findings, "pins": list(pins),
-            "contract_inventories": summaries}
+    return {**report, "records": records, "findings": findings, "pins": list(pins)}
 
 
-def _handoff_inventories(tasks, runs, records, findings, store, *, selected=False):
-    from .check_channels import check_inventories, match_check_files
+def _handoff_inventories(tasks, runs, records, findings, store, selected):
+    from .check_channels import check_inventories, match_check_files, run_route
+
     inventories = []
-    for task_id in tasks:
-        ids = {run for owner, run in runs if owner == task_id and runs[owner, run]["kind"] == "attempt"}
-        # Two physical journals can cover the same attempt. Neither can
-        # satisfy a missing entry in the other, or make its plan a duplicate.
-        for origin in (("selected", "native") if selected else ("native",)):
+    for task_id, task in tasks.items():
+        folder = store / task_id
+        ids = {run for (owner, run), node in runs.items() if owner == task_id and node["kind"] == "attempt"}
+        groups = {"native": set(), "selected": set()}
+        outside = {}
+        # Classify an attempt once, from its actual route. An independent
+        # historical plan in a second collection retains its own identity.
+        for record in records:
+            if record["task_id"] == task_id and record["side"] == "plan" and record["run_id"] in ids:
+                groups[record["collection"]].add(record["run_id"])
+        for run in ids:
+            route = run_route(folder, run)
+            if route:
+                address, plan = route
+                if address == folder / "communication" / run / "wire":
+                    groups["native"].add(run)
+                else:
+                    groups["selected"].add(run)
+                    if address != selected:
+                        outside[run] = plan
+            elif run not in groups["native"] | groups["selected"]:
+                groups["selected" if selected else "native"].add(run)
+
+        for origin, scope in groups.items():
             group = [r for r in records if r["collection"] == origin and r["task_id"] == task_id]
-            scope = ids
-            if selected and origin == "native":
-                scope = ids & ({r["run_id"] for r in group} |
-                               {i for i in ids if (store / task_id / "expected" / (i + ".json")).is_file()})
-            summaries, gaps = check_inventories(store / task_id, task_id, scope, group)
+            summaries, gaps = check_inventories(folder, task_id, scope, group,
+                                                unselected=outside if origin == "selected" else None)
             findings.extend({**gap, "collection": origin} for gap in gaps)
             for item in summaries:
                 item["collection"] = origin
@@ -492,11 +532,10 @@ def _handoff_inventories(tasks, runs, records, findings, store, *, selected=Fals
                 if "contract_inventory" in run:
                     continue
                 run["contract_inventory"] = item
-                originals = tasks[task_id]["sections"]["01-contract"]
-                for ref in originals:
+                for ref in task["sections"]["01-contract"]:
                     if ref["name"] == item["contract_file"] and item.get("contract_sha256"):
                         run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
-            findings.extend(match_check_files(store / task_id, task_id, ids, group))
+            findings.extend(match_check_files(folder, task_id, ids, group))
     return inventories
 
 
@@ -515,18 +554,18 @@ def _all_handoffs(channels, output, modules, pins, store):
         native += [(p, p.parent.parent / 'expected.json')
                    for p in (task / 'control/handoffs').glob('*/records/wire')]
         for root, expected in sorted(native):
+            if channels is not None and root.absolute() == Path(channels).absolute():
+                continue  # The explicitly supplied source will be read once with the caller's pins.
             selected = ()
             try:
                 selected = (read_json(expected)['manifest']['sha256'],)
             except (*_ERRORS, KeyError, TypeError):
                 pass  # No independently retained digest; the report states this.
             sources.append((root, selected, root.relative_to(store).as_posix()))
-    if not sources:
-        return None
     combined = None
     for root, selected, prefix in sources:
         try:
-            report = _handoffs(checked_path(root), output, modules, selected, store, inventories=False, prefix=prefix)
+            report = _handoffs(checked_path(root), output, modules, selected, prefix=prefix)
         except (*_ERRORS, ImportError) as exc:
             report = dict(schema_version='yanji-channels/1', generated_at=datetime.now(timezone.utc).isoformat(),
                 scope='UNAVAILABLE', records=[], comparisons=[], pins=list(selected), plans=0, expected_transfers=0,
@@ -546,9 +585,16 @@ def _all_handoffs(channels, output, modules, pins, store):
     runs = {(owner, run['run_id']): run for owner, task in tasks.items()
             if not task.get('changed_during_indexing') for run in task['runs']
             if run['kind'] in ('attempt', 'delivery')}
+    if combined is None:
+        if not any((store / owner / "expected").is_dir() or (store / owner / "communication").is_dir()
+                   or (store / owner / "control").exists() and task["runs"] for owner, task in tasks.items()):
+            return None
+        combined = dict(schema_version="yanji-channels/1", generated_at=datetime.now(timezone.utc).isoformat(),
+                        scope="UNAVAILABLE", records=[], comparisons=[], pins=[], plans=0, expected_transfers=0,
+                        last_read_at={}, limits=["missing-channel-source"], findings=[])
     try:
         combined['contract_inventories'] = _handoff_inventories(
-            tasks, runs, combined['records'], combined['findings'], store, selected=channels is not None)
+            tasks, runs, combined['records'], combined['findings'], store, channels)
     except (*_ERRORS, ImportError) as exc:
         combined['contract_inventories'] = []
         combined['findings'].append(dict(code='DOSSIER_COVERAGE_UNAVAILABLE', file='.', error=str(exc), task_id=None,
@@ -812,7 +858,7 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
     for owner, directory in deliveries:
         if owner not in tasks:
             raise ValueError("Select the task for this delivery")
-        path = checked_path(Path(directory), exists=False)
+        path = Path(os.path.abspath(directory))
         if paths_overlap(path, output):
             raise ValueError("The index must be outside the selected delivery directories")
         destinations.setdefault(owner, []).append(path)
@@ -838,19 +884,19 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
     for i, label in enumerate(sorted(grouped), 1):
         directory = f"M{i:03d}"
         (output / directory).mkdir()
-        nodes = [_task(task, directory + f"/T{j:03d}", output, findings, destinations.get(task.name, ()))
+        nodes = [_task(task, directory + f"/T{j:03d}", output, findings)
                  for j, task in enumerate(sorted(grouped[label]), 1)]
         for node in nodes:
             if node["task_id"] in selected:
                 _operator_records(node, selected[node["task_id"]], output, findings)
         modules.append({"module": label, "directory": directory, "tasks": nodes})
-    unmatched = _reports(modules, reports, output, findings)
+    unmatched = _reports(modules, reports, output, findings, destinations)
     handoffs = _all_handoffs(channels, output, modules, pins, store)
     result = {"schema_version": "yanji-dossier/1", "generated_at": datetime.now(timezone.utc).isoformat(),
               "project": store.name, "modules": modules, "channels": handoffs, "unassociated_reports": unmatched,
               "findings": [{**item, "scope": "task"} for item in findings] +
                           [{**item, "scope": "channels"} for item in (handoffs or {}).get("findings", [])],
-              "limits": ["local-records-only", "selected-destination-readback" if destinations else "no-destination-readback",
+              "limits": ["local-records-only", "selected-destination-readback" if destinations and reports else "no-destination-readback",
                          "no-authorization-decision",
                          "matching-identifiers-only"]}
     review = bool(review or web or checker_notes or portable)

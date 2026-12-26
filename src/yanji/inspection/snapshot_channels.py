@@ -55,8 +55,13 @@ def _check_endpoint(node, ref, text):
             raise ValueError("handoff values")
         paths = {op["path"] for rule in node["rules"] for op in (rule["left"], rule["right"])
                  if op.get("check_id") == ref.get("check_id")}
-        message = data["payload"]["value" if outer["schema_version"] == exchange.HANDOFF_PROTOCOL else "message"]
-        value = message.get("data") if message.get("schema_version") == exchange.PROTOCOL else message
+        key = "value" if outer["schema_version"] == exchange.HANDOFF_PROTOCOL else "message"
+        message = data["payload"][key]
+        public = message.get("schema_version") == exchange.PROTOCOL
+        pointer = "/data/payload/" + key + ("/data" if public else "")
+        if ref.get("value_pointer", pointer) != pointer:
+            raise ValueError("handoff value location")
+        value = message.get("data") if public else message
         if ref["values"] != {p: show(field(value, p)) for p in paths}:
             raise ValueError("handoff values")
     return outer

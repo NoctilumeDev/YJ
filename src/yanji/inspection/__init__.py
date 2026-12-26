@@ -79,6 +79,7 @@ def _attach_findings(findings, nodes, report, by_dir):
     by_key = {(n["task_id"], n["kind"], n["run_id"]): n for n in nodes if n.get("run_id")}
     by_file = {r["name"]: by_dir[r["matched_run"]] for r in (report or {}).get("records", [])
                if r.get("matched_run") in by_dir}
+    conflicts = {}
     for issue in findings:
         owner = issue.get("task_id")
         target = by_task.get(owner, nodes[0])
@@ -98,6 +99,15 @@ def _attach_findings(findings, nodes, report, by_dir):
                         target = by_key[owner, kind, issue[key]]
                         break
         target["findings"].append(finding_record(issue))
+        if issue.get("scope") == "channels" and issue["code"] == "DIFFERENT" and target.get("run_id"):
+            conflicts.setdefault(owner, []).append(target["id"])
+
+    # A task-level link to affected runs, not a second comparison. Keep the
+    # individual endpoint differences and their JSON pointers on the run.
+    for owner, children in conflicts.items():
+        by_task[owner]["findings"].append(dict(code="HANDOFF_CONFLICT", scope="channels", task_id=owner,
+            file=".", runs=list(dict.fromkeys(children)), zh="部分交接的收发记录不一致，请查看对应轮次的两端原件。",
+            en="Some handoff records disagree. See both endpoints on the affected runs."))
 
 
 def build_review(index, output, sections, checker_notes=()):
@@ -133,6 +143,7 @@ def build_review(index, output, sections, checker_notes=()):
                 attributes = {k: run[k] for k in (
                     "source_verdict", "received_verdict", "execution_status", "includes_diagnosis", "created_at",
                     "action", "process_status", "status", "published", "readback", "attempt_id",
+                    "observations", "observation_sha256", "observed_at",
                     "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
                     "contract_sha256", "candidate_sha256", "reviewed_candidate_sha256", "object_id", "directory")
                     if k in run}

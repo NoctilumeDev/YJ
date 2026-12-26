@@ -35,6 +35,23 @@ def _checker_record(root, request, *, reply=None):
     return journal.emit("sent", "checker_findings", reply, key=check)
 
 
+def run_route(task, run):
+    """Read the chosen address as an identity. Never open a directory from a stored string."""
+    try:
+        record = load_record(task / "expected" / (run + ".json"))
+        plan = record["manifest"]
+        exchange.validate(plan, event="channel_host_plan")
+        if (record["schema_version"] != "yanji-expected-handoffs/1"
+                or plan["task_id"] != task.name or plan["run_id"] != run):
+            return None
+        chosen = record.get("selected_wire")
+        if chosen is not None and (not isinstance(chosen, str) or not Path(chosen).is_absolute()):
+            return None
+        return (Path(chosen) if chosen else task / "communication" / run / "wire", plan)
+    except channels.RECORD_ERRORS:
+        return None
+
+
 def append_findings(report, task, root, pins):
     """Add an explicitly requested cross-check. Keep the original verdicts."""
     task_id = report["task_id"]
@@ -56,7 +73,12 @@ def append_findings(report, task, root, pins):
         issue("UNPINNED", "没有另存的清单摘要，无法确认清单是否齐全。",
               "No independent plan digest. The list of handoffs may be incomplete.")
     runs = {item["attempt_id"] for item in report["attempts"]}
-    inventories, gaps = check_inventories(task, task_id, runs, rows)
+    # An explicit cross-check concerns this address. The task review reads
+    # the plans for the other runs from their own locations.
+    observed = {r["run_id"] for r in rows}
+    selected = {run for run in runs if run in observed or not (route := run_route(task, run))
+                or route[0] == Path(root).absolute()}
+    inventories, gaps = check_inventories(task, task_id, selected, rows)
     for item in review["findings"] + gaps + match_check_files(task, task_id, runs, rows):
         if item.get("task_id") in (None, task_id):
             findings.append({**item, "code": "CHANNEL_" + item["code"]})
@@ -65,7 +87,7 @@ def append_findings(report, task, root, pins):
                           "contract_inventories": inventories}
 
 
-def check_inventories(task, task_id, run_ids, records):
+def check_inventories(task, task_id, run_ids, records, *, unselected=None):
     """Start with the revision at each run's start, never the sender's list.
 
     This adapter covers public command checks. Each has one request and one
@@ -88,7 +110,14 @@ def check_inventories(task, task_id, run_ids, records):
             gaps.append(dict(task_id=task_id, run_id=run, code=code, file=original,
                              zh=zh, en=en, **more))
 
+        outside = (unselected or {}).get(run)
         try:
+            if outside:
+                request = load_record(task / "attempts" / run / "request.json")
+                if (request["task_id"] != task_id or request["attempt_id"] != run
+                        or request["candidate_sha256"] != outside["version"]
+                        or request["contract_sha256"] != outside["contract_sha256"]):
+                    raise ValueError
             if type(revision) is not int or revision < 1:
                 raise ValueError
             original = f"contracts/{revision:04d}.json"
@@ -102,14 +131,23 @@ def check_inventories(task, task_id, run_ids, records):
             inventories.append(dict(task_id=task_id, run_id=run, contract_file=original,
                                     required_checks=None, plan_sha256=None))
             continue
-        native = any(p.get("wire_protocol") == exchange.HANDOFF_PROTOCOL for p in plans)
+        native = (any(p.get("wire_protocol") == exchange.HANDOFF_PROTOCOL for p in plans)
+                  or not plans and (outside is not None or (task / "expected" / (run + ".json")).is_file()))
         keys = [check["id"] for check in contract["checks"] if check["adapter"]["kind"] == "command"
                 and (native or check["adapter"].get("protocol") == exchange.PROTOCOL)]
-        if not keys and not plans:
+        if not keys and not plans and not native:
             continue
         item = dict(task_id=task_id, run_id=run, contract_file=original, contract_sha256=digest,
                     required_checks=keys, plan_sha256=None, by_channel={})
         inventories.append(item)
+        if (not plans and outside and outside["contract_sha256"] == digest
+                and outside["object_id"] == contract["id"]):
+            # The requested directory is outside the selection. This is a plan
+            # reference only, never a claim that either endpoint was recorded.
+            item.update(plan_sha256=outside["sha256"], wire_status="NOT_SELECTED")
+            gap("WIRE_NOT_SELECTED", "这轮使用另选的信道目录。这里只列出原计划，未查阅该目录。",
+                "This run used another directory. Only the saved plan is listed. Its endpoints were not inspected.")
+            continue
         if (len(plans) != 1 or plans[0]["contract_sha256"] != digest
                 or plans[0]["object_id"] != contract["id"]):
             gap("UNCONFIRMED_PLAN", f"合同有 {len(keys)} 项外部检查，找不到唯一匹配的交接清单，无法确认是否齐全。",

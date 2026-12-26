@@ -310,9 +310,8 @@ def _compare(records, report, attempt, source, received, started):
     return request
 
 
-def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], requested: dict | None,
-                    finished: dict | None, destinations: list[Path], *, journal=None, export=None) -> dict:
-    """Read one delivery. A matching export says nothing about whether it passed."""
+def recorded_delivery(path, task_id, attempts, requested, finished, *, export=None):
+    """Project the delivery writer's own records, without accessing the target."""
     path = Path(path)
     records = _Records(path)
     issue = records.issue
@@ -393,6 +392,15 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
     expected = original.get("candidate_sha256")
     if export and not _digest(expected):
         expected = report["candidate_sha256"]
+    report["readback"] = "NOT_PUBLISHED" if published is False and not export else "NOT_REQUESTED"
+    return report, records, receipt, expected
+
+
+def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], requested: dict | None,
+                    finished: dict | None, destinations: list[Path], *, journal=None, export=None) -> dict:
+    """Only this explicit review can inspect a delivery destination."""
+    report, records, receipt, expected = recorded_delivery(path, task_id, attempts, requested, finished, export=export)
+    issue, published = records.issue, report["published"]
     report["readback"] = _readback(records, report, receipt, expected, destinations, journal)
     if journal:
         reading = {key: report.get(key) for key in ("delivery_id", "attempt_id", "contract_sha256", "destination",

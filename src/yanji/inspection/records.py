@@ -143,7 +143,7 @@ class Inventory:
                 if item.get("origin") == "channels":
                     values = endpoint_values(node, ref, files)
                     if values is not None:
-                        item["values"] = values
+                        item["value_pointer"], item["values"] = values
                 if item.get("origin") == "operator" and item.get("role") in ("draft", "delivery_decision"):
                     data = files.external(ref)
                     if item["role"] == "draft":
