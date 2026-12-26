@@ -225,7 +225,7 @@ class HandoffBoundaries(unittest.TestCase):
         self.assertEqual(inventory["run_id"], result["request"]["attempt_id"])
         from yanji import handoffs
         wire = handoffs.Journal.open(Path(result["handoffs"]["expected"]))
-        self.assertEqual(wire.wire, target)
+        self.assertTrue(wire.wire.samefile(target), (wire.wire, target))
         self.assertFalse((wire.root / "wire").exists())
         for p in (target, None):
             review = reconcile(f.product.root, "task", channels=p, pins=[inventory["plan_sha256"]] if p else ())

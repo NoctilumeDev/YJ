@@ -158,7 +158,7 @@ def _task(task, directory, output, findings):
             run = {"kind": kind, "run_id": row[key], "sections": _sections()}
             run.update({k: row[k] for k in ("source_verdict", "received_verdict", "execution_status",
                         "includes_diagnosis", "action", "process_status", "status", "published",
-                        "readback", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
+                        "readback", "destination", "attempt_id", "delivery_id", "contract_sha256", "candidate_sha256",
                         "reviewed_candidate_sha256", "receipt_sha256") if k in row})
             if kind == "delivery":
                 run["observations"] = []
@@ -214,7 +214,7 @@ def _task(task, directory, output, findings):
 
 def _reports(modules, reports, output, findings, destinations):
     """Only a matching review of this exact task inventory can describe the current scope."""
-    from .inspection.bindings import delivery_observation, report_matches
+    from .inspection.bindings import delivery_observation, delivery_matches, report_matches
 
     tasks = {node["task_id"]: node for module in modules for node in module["tasks"]}
     unmatched = []
@@ -245,6 +245,20 @@ def _reports(modules, reports, output, findings, destinations):
             continue
         seen.add(ref["sha256"])
         current = report_matches(report, task["history"], task["state"], task["task_files_sha256"])
+        if current:
+            deliveries = {r["run_id"]: r for r in task["runs"] if r["kind"] == "delivery"}
+            rows = report["deliveries"]
+            if (len(rows) != len(deliveries)
+                    or not all(isinstance(row, dict) and isinstance(row.get("delivery_id"), str)
+                               and row["delivery_id"] in deliveries
+                               and delivery_matches(row, deliveries[row["delivery_id"]], task["task_id"])
+                               for row in rows)
+                    or {row["delivery_id"] for row in rows} != deliveries.keys()):
+                unmatched.append(ref)
+                findings.append(dict(code="DOSSIER_REPORT_CONFLICT", task_id=task["task_id"], file=ref["name"],
+                    zh="报告与交付原件不符，已保留报告供核对。",
+                    en="The report disagrees with the delivery records. See the saved report."))
+                continue
         status = "CURRENT" if current else "STALE"
         task["reports"].append(dict(status=status, sha256=ref["sha256"], generated_at=report["generated_at"],
                                     scope=report["scope"], task_files_sha256=report.get("task_files_sha256"),
@@ -397,7 +411,8 @@ def _choices(run):
 
 def _match(row, run, findings):
     """Matching coordinates locate records. They cannot authenticate a writer or a claim."""
-    expected = {"object_id": run.get("object_id"), "version": run.get("candidate_sha256"),
+    version = run.get("candidate_sha256") or run.get("reviewed_candidate_sha256")
+    expected = {"object_id": run.get("object_id"), "version": version,
                 "contract_sha256": run.get("contract_sha256")}
     if run["kind"] == "delivery" and row.get("delivery_id") is not None:
         expected["delivery_id"] = run["run_id"]

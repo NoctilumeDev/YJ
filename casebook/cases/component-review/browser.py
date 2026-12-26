@@ -61,6 +61,10 @@ def inspect(page, guide):
         require(row.locator(".stage-value").all_text_contents() == values, (task, number, values))
         if not row.is_visible():
             click(".trace-list:not([open]) summary")
+        for idx, value in enumerate(values[:2]):
+            row.locator(".stage").nth(idx).click()
+            require(find("dialog .selected-value").inner_text() == value, ("endpoint trace", task, number, idx))
+            page.keyboard.press("Escape")
         label = row.locator(".trace-label").inner_text()
         require("检查项 retry" in label, ("check name is not the task", label))
         require(find(".run-result .verdict").text_content() == expected, (task, expected))
@@ -405,10 +409,10 @@ def inspect(page, guide):
     click('[data-fold="task/confirm"]')
     def search_handoff(total):
         page.keyboard.press("/")
-        for pointer in ("/message/data/facts/notifications", "/data/payload/message/data/facts/notifications"):
+        for pointer in ("/value/data/facts/notifications", "/data/payload/value/data/facts/notifications"):
             find(".search-input").fill(pointer)
             require(find(".search-results > .plain-list .search-hit").count() == total, ("field search within scope", pointer, total))
-        find(".search-input").fill("retry /message/data/facts/notifications")
+        find(".search-input").fill("retry /value/data/facts/notifications")
         # A check ID can be shared by other tasks. Read both sides of the current run.
         if total == 2:
             find(".search-results > .plain-list .search-hit").last.click()
@@ -465,7 +469,7 @@ def inspect(page, guide):
     click(".search-results details[open] .search-hit")
     require(find(".source mark").inner_text() == "A-410", "original occurrence")
     click('dialog [title="关闭"]')
-    click(".issue-group .jump")
+    click(f'.issue-group .jump[data-node="{run("retry")["id"]}"]')
     wait(run("retry")["id"], "reconciliation")
     search_handoff(2)
     for english in (False, True):
@@ -480,11 +484,11 @@ def inspect(page, guide):
             require(find("dialog .selected-value").inner_text() == value, ("exact value", side))
             click('dialog [title="Copy reference"]' if english else 'dialog [title="复制原件引用"]')
             ref = page.evaluate("window.copied")
-            require(ref["pointer"] == "/data/payload/message/data/facts/notifications" and ref["side"] == side
+            require(ref["pointer"] == "/data/payload/value/data/facts/notifications" and ref["side"] == side
                     and ref["run_id"] == run("retry")["run_id"], "copy points into the right endpoint")
             raw = (guide / ref["path"]).read_bytes()
             require(sha256(raw).hexdigest() == ref["sha256"] and
-                    str(json.loads(raw)["data"]["payload"]["message"]["data"]["facts"]["notifications"]) == value,
+                    str(json.loads(raw)["data"]["payload"]["value"]["data"]["facts"]["notifications"]) == value,
                     "original field independently checked")
             page.keyboard.press("Escape")
     click(".language")

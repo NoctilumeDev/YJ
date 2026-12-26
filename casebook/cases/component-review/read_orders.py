@@ -96,7 +96,16 @@ def audit(root, *, bind_rows=False):
             record = load(files[fid])
             require(record["event"] == "channel_" + role and record["task_id"] == task
                     and record["run_id"] == run and record["data"]["check_id"] == "retry", key)
-            values.append(record["data"]["payload"]["message"]["data"]["facts"][name])
+            data = record["data"]
+            require(record["contract_sha256"] == node["contract_sha256"]
+                    and record["version"] == node["candidate_sha256"] and record["object_id"] == node["object_id"]
+                    and data["plan_sha256"] == handoff["plan_sha256"]
+                    and data["transfer_id"] == handoff["transfer_id"] and data["channel"] == handoff["channel"], key)
+            field = {"yanji-handoff/2": "value", "yanji-message/1": "message",
+                     "yanji-message/1+decimal": "message"}[record["schema_version"]]
+            message = data["payload"][field]
+            require(message["event"] == "observation" and message["run_id"] == run, key)
+            values.append(message["data"]["facts"][name])
         reply = load(original("checks/retry/response.json"))["data"]
         require(type(reply["facts"][name]) is int and reply["facts"][name] == values[1], ("receipt", key))
         measured = load(original("observations.json"))["retry"]

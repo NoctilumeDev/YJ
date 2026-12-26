@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin
 
 from playwright.sync_api import sync_playwright
 
@@ -70,8 +70,25 @@ def inspect(root, page):
         button.click()
         require(page.locator("main").get_attribute("data-node") == refused["id"], "wrong blocked delivery")
         visit(delivery, "delivery", language)
-        page.locator('main .summary-record button[data-file="reconciliation.json"]').first.click()
-        require(page.locator("dialog .selected-value").inner_text() == '"MATCH"', "readback")
+        link = page.locator('main .summary-record button[data-file="reconciliation.json"]').first
+        report, = [r for r in delivery["records"] if r.get("report_status") == "CURRENT"]
+        original = review["files"][report["file"]]
+        pointer = report["pointer"] + "/readback"
+        require(link.get_attribute("title") == "reconciliation.json #" + pointer, "report pointer")
+        link.click()
+        selected = page.locator("dialog .selected-value")
+        if selected.count():
+            require(selected.inner_text() == '"MATCH"', "readback")
+        else:
+            # Large reports link to the complete offline original.
+            href = page.locator("dialog a.action").get_attribute("href")
+            source_path = guide / original["path"]
+            require(urljoin(page.url, href) == source_path.as_uri(), "report link")
+            raw = source_path.read_bytes()
+            require(sha256(raw).hexdigest() == original["sha256"], "report digest")
+            row = json.loads(raw)["deliveries"][int(report["pointer"].split("/")[-1])]
+            require(row["delivery_id"] == delivery["run_id"] and row["readback"] == "MATCH"
+                    and row["actual_receipt_sha256"] == delivery["actual_receipt_sha256"], "readback")
         page.keyboard.press("Escape")
         print(w, language, "both transfers and deliveries verified", flush=True)
 

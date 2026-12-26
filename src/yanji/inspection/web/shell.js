@@ -338,7 +338,7 @@ function handoffDetail(n, item, record) {
     const recipient = checker ? t("验迹", "Yanji") : route?.recipient ?? unknown();
     let rows = 0;
     for (const change of item.changes) {
-        if (change.field === "/message/recorded_at" || change.field === "/message/sha256")
+        if (checker && ["/message/recorded_at", "/message/sha256", "/value/recorded_at", "/value/sha256"].includes(change.field))
             continue;
         const left = sent.pointer + change.field, right = received.pointer + change.field;
         // Never borrow a value from another handoff or mask missing sides.

@@ -42,7 +42,12 @@ def check_guide(root, out, case, plan, scope, spec):
     actual = {r["channel"]: (r["source"], r["recipient"], r["components"]) for r in saved.review["routes"]}
     require(expected == actual, "route names")
     # This independent journal cannot replace the actual host's contract-bound requests.
-    require(any(i["code"] == "UNCONFIRMED_PLAN" for i in attempt["findings"]), "scope warning")
+    host = read(root / "example/store/tickets/expected" / (scope["run_id"] + ".json"))["manifest"]
+    inventory, = index["channels"]["contract_inventories"]
+    require(inventory["run_id"] == scope["run_id"] and inventory["required_checks"] == ["sale"]
+            and inventory["plan_sha256"] == host["sha256"] != plan
+            and inventory["wire_status"] == "NOT_SELECTED", "independent host plan")
+    require(any(i["code"] == "WIRE_NOT_SELECTED" for i in attempt["findings"]), "scope warning")
     rows = [r for r in attempt["handoffs"] if r["plan"]]
     require(len(rows) == len(routes) and {r["channel"] for r in rows} == set(routes), "missing plans")
     for row in rows:
@@ -82,7 +87,13 @@ def check_guide(root, out, case, plan, scope, spec):
     def coordinates(issue):
         return json.dumps({key: issue[key] for key in identifying if key in issue}, sort_keys=True)
 
-    require(Counter(map(coordinates, saved_issues)) == Counter(map(coordinates, index["channels"]["findings"])),
+    # The task shortcut points to the run. Check it separately from the endpoint findings.
+    shortcuts = [(n["id"], i["runs"]) for n in saved.nodes.values() for i in n["findings"]
+                 if i["code"] == "HANDOFF_CONFLICT"]
+    conflicts = any(i["code"] == "DIFFERENT" for i in index["channels"]["findings"])
+    require(shortcuts == ([("task/tickets", [attempt["id"]])] if conflicts else []), case, "conflict link")
+    details = [i for i in saved_issues if i["code"] != "HANDOFF_CONFLICT"]
+    require(Counter(map(coordinates, details)) == Counter(map(coordinates, index["channels"]["findings"])),
             case, "finding coordinates")
     for issue in saved_issues:
         if issue["code"] != "DIFFERENT":

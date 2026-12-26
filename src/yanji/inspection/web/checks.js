@@ -116,7 +116,7 @@ function operandTrace(n, op, r) {
             if (!rows.length)
                 steps.append(stage(n, roleName(side), null));
             for (const rec of rows)
-                steps.append(stage(n, roleName(side), rec.values?.[op.path], rec, "/data/payload/message/data" + op.path));
+                steps.append(stage(n, roleName(side), rec.values?.[op.path], rec, (rec.value_pointer ?? "/data/payload/message/data") + op.path));
         }
     }
     if (check?.adapter === "command") {
@@ -427,7 +427,7 @@ function comparedFields(n, c) {
                         wire.append(span("reading", span("subtle", text), unknown()));
                     for (const rec of refs) {
                         const val = rec.values?.[path] ?? unknown();
-                        const link = btn(text + " · " + path + " · " + val, "field-value", () => preview(n, rec, "/data/payload/message/data" + path), code(val), icon("arrow-up-right", 12));
+                        const link = btn(text + " · " + path + " · " + val, "field-value", () => preview(n, rec, (rec.value_pointer ?? "/data/payload/message/data") + path), code(val), icon("arrow-up-right", 12));
                         link.dataset.side = side;
                         wire.append(span("reading", span("subtle", text), link));
                     }

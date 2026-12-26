@@ -44,6 +44,7 @@ interface FileRef {
   side?: string;
   transfer_id?: string;
   check_id?: string;
+  value_pointer?: string;
   values?: Dictionary;
 }
 interface Operand {

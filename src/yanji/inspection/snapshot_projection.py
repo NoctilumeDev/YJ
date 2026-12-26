@@ -11,7 +11,7 @@ from ..method import compiled_obligations
 from ..proof import _id
 from .bindings import (ERRORS, NO_VALUE, SOURCE, _evidence_rules, _reply_state, contract_at, field,
                        launch, ledger_snapshots, obj, rows, rule_source, selection_for, show, text, unique)
-from .bindings import delivery_observation, report_matches
+from .bindings import delivery_matches, delivery_observation, report_matches
 from .history import event_key, event_order
 
 
@@ -195,6 +195,10 @@ def _reports(node, saved, nodes):
             "source_verdict", "received_verdict", "execution_status", "includes_diagnosis", "attempt_id",
             "action", "process_status", "status", "published") if k in row and k in node})
         if node["kind"] == "delivery":
+            if ref.get("report_status") and saved.available("request.json"):
+                run = dict(node, destination=saved.read("request.json").get("destination"))
+                if not delivery_matches(row, run, node["task_id"]):
+                    raise ValueError("Delivery report identity")
             _expect(node, "Export", **{k: row[k] for k in ("contract_sha256", "candidate_sha256",
                     "reviewed_candidate_sha256", "receipt_sha256") if k in row and k in node})
             observations.append(delivery_observation(report, sha, int(ptr.split("/")[-1]), row))

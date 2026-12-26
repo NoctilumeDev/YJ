@@ -519,6 +519,20 @@ def report_matches(report, history, state, inventory):
                 and show(report.get("history")) == show(history) and show(report.get("state")) == show(state))
 
 
+def delivery_matches(row, run, task_id):
+    """Check the identity of a saved observation without opening its target."""
+    keys = ("attempt_id", "contract_sha256", "candidate_sha256", "receipt_sha256", "published", "status")
+    if (row.get("task_id") != task_id or row.get("delivery_id") != run["run_id"]
+            or row.get("destination") != run.get("destination")
+            or any(k not in row or show(row[k]) != show(run.get(k)) for k in keys)):
+        return False
+    if row.get("readback") == "MATCH":
+        return bool(row.get("destination") and digest(row["candidate_sha256"]) and digest(row["receipt_sha256"])
+                    and row.get("actual_sha256") == row["candidate_sha256"]
+                    and row.get("actual_receipt_sha256") == row["receipt_sha256"])
+    return True
+
+
 def delivery_observation(report, digest, position, row):
     return dict(report_sha256=digest, generated_at=report["generated_at"], scope=report["scope"],
                 pointer=f"/deliveries/{position}", **{key: row.get(key) for key in (

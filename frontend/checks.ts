@@ -101,7 +101,7 @@ function operandTrace(n: ScopeNode,op: Operand,r: Rule) {
       const rows=channels.filter(rec=>rec.side===side);
       if(!rows.length) steps.append(stage(n,roleName(side),null));
       for (const rec of rows) steps.append(stage(n,roleName(side),rec.values?.[op.path],rec,
-        "/data/payload/message/data"+op.path));
+        (rec.value_pointer??"/data/payload/message/data")+op.path));
     }
   }
   if(check?.adapter==="command"){
@@ -400,7 +400,7 @@ function comparedFields(n: ScopeNode,c: ToolCheck) {
         for(const rec of refs){
           const val=rec.values?.[path]??unknown();
           const link=btn(text+" · "+path+" · "+val,"field-value",()=>preview(n,rec,
-            "/data/payload/message/data"+path),code(val),icon("arrow-up-right",12));
+            (rec.value_pointer??"/data/payload/message/data")+path),code(val),icon("arrow-up-right",12));
           link.dataset.side=side;
           wire.append(span("reading",span("subtle",text),link));
         }
