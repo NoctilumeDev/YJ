@@ -15,7 +15,8 @@ import uuid
 from veritrail.canonical import canonical_json_bytes, sha256_json
 from veritrail.jsonio import read_stable_bytes
 
-from . import handoffs, json_values, revision
+from . import json_values, revision
+from . import recording as handoffs
 from .artifacts import checked_path, tree_identity
 from .contract import validate_contract
 from .record_io import load_record
@@ -140,7 +141,7 @@ def bind_confirmation(store, task_id, record, raw, operator_path):
                  "operator_record": str(checked_path(Path(operator_path))), "mode": "controlled-local"}
     write_json(directory / "authority.json", authority)
     state = store.load(task_id)
-    if state.get("control_authority") or state["attempts"]:
+    if state.get("control_authority") not in (None, authority) or state["attempts"]:
         raise PermissionError("Control can only be bound at confirmed task creation")
     state["control_authority"] = authority
     store._commit(task_id, state)  # Dedicated one-time binding; ordinary save cannot change it.
@@ -240,14 +241,14 @@ def revoke(store, task_id, permission, *, key_path):
 
 
 def consume(store, state, operation, *, permission, key_path, candidate_sha256,
-            attempt_id=None, destination=None):
+            attempt_id=None, destination=None, delivery_id=None):
     """Called by the actual controlled entry before any permitted action executes.
 
     This ledger enforces bounded use; it is not the optional channel journal.
     The caller holds the task lock. A started action consumes one use even if it fails.
     """
     if not state.get("control_authority"):
-        if (store.task_dir(state["id"]) / "control").exists():
+        if state.get('control_required') or (store.task_dir(state["id"]) / "control").exists():
             raise PermissionError("Incomplete controlled task; no legacy authorization fallback")
         return None  # Explicitly documented legacy demonstration/unit-level path.
     task_id = state["id"]
@@ -318,9 +319,12 @@ def consume(store, state, operation, *, permission, key_path, candidate_sha256,
               "next_attempt_number": len(state["attempts"]) + 1 if operation != "deliver" else None,
               "destination": str(destination) if destination is not None else None,
               "use_number": len(previous) + 1, "consumed_at": int(time.time()), "status": "AUTHORIZED_TO_START"}
+    fields = ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number")
+    if operation == "deliver" and delivery_id is not None:
+        record["delivery_id"] = delivery_id
+        fields += ("delivery_id",)
     write_json(uses / f"{len(previous)+1:04d}.json", record)
-    store.append_event(task_id, "PERMISSION_CONSUMED", {k: record[k] for k in
-                       ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number")})
+    store.append_event(task_id, "PERMISSION_CONSUMED", {k: record[k] for k in fields})
     if journal:
         journal.emit("adopted", channel, record, originals=[uses / f"{len(previous)+1:04d}.json"])
         handoffs.archive_operator(journal, store.task_dir(task_id))

@@ -154,6 +154,7 @@ class ReportTarget:
     directory: Path
     acceptance_id: str
     journal: object = None
+    recording_errors: list | None = None
 
 
 def evaluate(contract: dict, request: dict, observations: dict, output: Path | ReportTarget | None = None, *, journal=None) -> dict:
@@ -186,8 +187,18 @@ def evaluate(contract: dict, request: dict, observations: dict, output: Path | R
     else:
         target = (output if isinstance(output, ReportTarget)
                   else ReportTarget(Path(output), _id("attempt-", request["attempt_id"])))
-        decision = create_acceptance_bundle_from_imported(plan=plan, imported_evidence=imported,
-            output=staging_path(target.directory), acceptance_id=target.acceptance_id, execution_status=execution_status)
+        def publish():
+            return create_acceptance_bundle_from_imported(plan=plan, imported_evidence=imported,
+                output=staging_path(target.directory), acceptance_id=target.acceptance_id, execution_status=execution_status)
+        if target.recording_errors is None:
+            decision = publish()
+        else:
+            # Delivery still receives the actual M computation if its additional
+            # source copy cannot be archived. The original attempt remains intact.
+            from .recording import attempt
+            decision = attempt(target.recording_errors, 'delivery M report copy', publish)
+            if decision is None:
+                decision = evaluate_acceptance(plan, imported, execution_status)
         if target.journal:
             target.journal.emit("sent", "verdict", {"m_verdict": decision["verdict"]})
         if journal:

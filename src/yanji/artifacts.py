@@ -100,7 +100,7 @@ def _file_hash(path: Path) -> tuple[str, int]:
     return digest.hexdigest(), stat.S_IMODE(before.st_mode)
 
 
-def _scan(source: Path) -> tuple[dict, list[str], dict[str, int]]:
+def _scan(source: Path, *, exclude=()) -> tuple[dict, list[str], dict[str, int]]:
     root = checked_path(source)
     if not root.is_dir():
         raise ArtifactError(f"Candidate must be a directory: {root}")
@@ -110,9 +110,11 @@ def _scan(source: Path) -> tuple[dict, list[str], dict[str, int]]:
 
     def visit(directory: Path) -> None:
         for child in sorted(directory.iterdir(), key=lambda entry: entry.name):
+            relative = child.relative_to(native).as_posix()
+            if any(relative == name or relative.startswith(name + '/') for name in exclude):
+                continue
             _name(child.name)
             checked_path(child)
-            relative = child.relative_to(native).as_posix()
             collision_key = unicodedata.normalize("NFC", relative).casefold()
             if collision_key in names:
                 raise ArtifactError(f"Case/normalization-colliding candidate path: {relative}")
@@ -132,9 +134,9 @@ def _scan(source: Path) -> tuple[dict, list[str], dict[str, int]]:
     return {"sha256": identity, "files": files, "root": str(root)}, directories, modes
 
 
-def tree_identity(source: Path) -> dict:
+def tree_identity(source: Path, *, exclude=()) -> dict:
     """Hash files, relative paths, empty directories, and modes; omit the root path."""
-    return _scan(source)[0]
+    return _scan(source, exclude=exclude)[0]
 
 
 def verify_snapshot(ref: dict) -> bool:

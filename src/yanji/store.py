@@ -202,7 +202,7 @@ class TaskStore:
         write_json(self.task_dir(task_id) / "state.json", state, replace=True)
         return copy.deepcopy(state)
 
-    def create(self, task_id: str, contract: dict, workspace: Path, *, revision_authority=None) -> dict:
+    def create(self, task_id: str, contract: dict, workspace: Path, *, revision_authority=None, control_required=False) -> dict:
         task_id = _task_id(task_id)
         workspace = checked_path(workspace)
         if paths_overlap(workspace, self.root):
@@ -223,6 +223,8 @@ class TaskStore:
                  "revision_authority": copy.deepcopy(revision_authority),
                  "original_contract_sha256": sha256_json(contract), "original_goal": contract.get("goal"),
                  "revision_history": [], "applied_revision_proposals": []}
+        if control_required:
+            state['control_required'] = True
         return self._commit(task_id, state)
 
     def load(self, task_id: str) -> dict:
@@ -244,7 +246,7 @@ class TaskStore:
         previous = self.load(task_id)
         for field in ("id", "revision", "contract_sha256", "workspace", "revision_authority",
                       "original_contract_sha256", "original_goal", "revision_history", "applied_revision_proposals",
-                      "control_authority"):
+                      "control_authority", "control_required"):
             if state.get(field) != previous.get(field):
                 raise StoreError(f"Use the dedicated operation to change {field}")
         for field in ("attempts", "answers"):

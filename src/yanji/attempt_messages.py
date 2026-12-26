@@ -63,7 +63,7 @@ def _result(attempt, report, identity, recorded_at=None):
 
 def _check_reply(directory, question, observation, adapter):
     """Compare the retained checker reply with the facts actually sent to M."""
-    from .agents import verify_command_input
+    from .processes import verify_command_input
     from .artifacts import tree_identity
     from .processes import read_response_values
     verify_command_input(directory, question)
@@ -101,7 +101,7 @@ def send_verdict(attempt, *, journal=None):
     return value
 
 
-def inputs(attempt: Path, contract, request, observations, *, source=None):
+def inputs(attempt: Path, contract, request, observations, *, source=None, check_verdict_copy=True):
     """Use messages for verification. Compare them with originals, even on replay."""
     ids = _identity(contract, request)
     root = checked_path(attempt / "messages")
@@ -140,11 +140,14 @@ def inputs(attempt: Path, contract, request, observations, *, source=None):
             raise ValueError("Recorded evidence or missing facts differ")
     if sha256_json(received) != sha256_json(observations):
         raise ValueError("Observation messages differ from the retained observations")
-    if source is not None:
+    if source is not None and check_verdict_copy:
         expected.add("verdict.json")
         decision = exchange.load(root / "verdict.json", event="verdict")
         if decision != _result(attempt, source, ids, decision["recorded_at"]):
             raise ValueError("Verdict message differs from the original M report")
-    if expected != {p.name for p in root.iterdir()}:
+    actual = {p.name for p in root.iterdir()}
+    if not check_verdict_copy:
+        actual.discard('verdict.json')
+    if expected != actual:
         raise ValueError("Missing or unexpected messages for this run")
     return frozen, received

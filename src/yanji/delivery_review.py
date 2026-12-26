@@ -12,7 +12,7 @@ from veritrail.jsonio import read_stable_bytes
 from . import exchange, json_values
 from .artifacts import checked_path, tree_identity
 from .proof import _id
-from .trace import DELIVERY_FILES, delivery_message
+from .delivery_format import DELIVERY_FILES, delivery_message
 
 
 _SOURCE = DELIVERY_FILES["verdict"]
@@ -88,8 +88,8 @@ class _Records:
             self.issue("MISSING_EVENT", file, "任务历史中缺少这次交付的结束记录。" if finished else "任务历史中缺少这次交付的请求。",
                        "Task history is missing the delivery outcome." if finished else "Task history is missing the delivery request.")
             return
-        if (event.get("delivery_id") != self.path.name or not record
-                or event.get("outcome_sha256" if finished else "request_sha256") != sha256_json(record)):
+        if (event.get("delivery_id") != self.path.name
+                or (record and event.get("outcome_sha256" if finished else "request_sha256") != sha256_json(record))):
             self.issue("EVENT_MISMATCH", file, "任务历史与交付记录不一致。",
                        "The delivery record disagrees with task history.")
         if finished:
@@ -208,11 +208,20 @@ def _readback_values(records, report, receipt, expected, destinations):
             return "MISSING" if state == "MATCH" else state
         raw = _bytes(file)
         digest = report["actual_receipt_sha256"] = sha256_bytes(raw)
-        if digest != records.hashes.get("receipt.json") or digest != report["receipt_sha256"] or not receipt:
+        # The archived receipt and the outcome are independent witnesses.
+        # Keep a missing copy visible without calling the target a mismatch.
+        witnesses = [item for item in (records.hashes.get("receipt.json"), report["receipt_sha256"])
+                     if item is not None]
+        if not witnesses:
+            issue("TARGET_RECEIPT_UNVERIFIED", "receipt.json", "缺少留存的收据和摘要，无法比对目标收据。",
+                  "No saved receipt or digest is available to check the destination receipt.")
+            return "UNREADABLE" if state == "MATCH" else state
+        if any(digest != item for item in witnesses):
             issue("TARGET_RECEIPT_MISMATCH", "receipt.json", "交付目录里的收据和留存记录对不上。",
                   "The export receipt does not match the saved delivery records.")
-            return ("CHANGED" if receipt else "UNREADABLE") if state == "MATCH" else state
-        if actual and receipt["candidate"]["files"] != actual["files"]:
+            return "CHANGED" if state == "MATCH" else state
+        target_receipt = json_values.legacy_object(raw)
+        if actual and target_receipt["candidate"]["files"] != actual["files"]:
             if state == "MATCH":
                 issue("TARGET_FILES_MISMATCH", "receipt.json", "交付文件清单和收据对不上。",
                       "The exported files differ from the receipt inventory.")
@@ -234,10 +243,13 @@ def _readback(records, report, receipt, expected, destinations, journal=None):
     return state
 
 
-def _receipt_ok(receipt, report, attempt_request, digest):
+def _receipt_ok(receipt, report, attempt_request, digest, has_outcome):
     try:
-        return (digest == report["receipt_sha256"] and _digest(digest)
+        return (_digest(digest)
+                and (not has_outcome or (digest == report["receipt_sha256"]
+                     and receipt["candidate"]["sha256"] == report["candidate_sha256"]))
                 and receipt["task_id"] == report["task_id"] and receipt["attempt_id"] == report["attempt_id"]
+                and ("delivery_id" not in receipt or receipt["delivery_id"] == report["delivery_id"])
                 and _same(receipt["schema_version"], 1) and receipt["contract_sha256"] == report["contract_sha256"]
                 and _same(receipt["contract_revision"], report["contract_revision"])
                 and _same(receipt["request"], attempt_request)
@@ -245,7 +257,7 @@ def _receipt_ok(receipt, report, attempt_request, digest):
                 and receipt["m_verdict"] == report["received_verdict"] == "PASS"
                 and receipt["delivery_eligible"] is True and receipt["candidate"]["root"] == "artifact"
                 and isinstance(receipt["candidate"]["files"], dict)
-                and receipt["candidate"]["sha256"] == report["candidate_sha256"] == attempt_request["candidate_sha256"])
+                and receipt["candidate"]["sha256"] == attempt_request["candidate_sha256"])
     except _ERRORS:
         return False
 
@@ -264,7 +276,7 @@ def _compare(records, report, attempt, source, received, started):
     if source:
         records.source_bundle()
         subject, plan = source.get("subject"), source.get("plan")
-        if (not started or not v or source.get("acceptance_id") != report["delivery_id"]
+        if (started is False or not v or source.get("acceptance_id") != report["delivery_id"]
                 or not isinstance(subject, dict) or subject.get("version") != expected
                 or subject.get("source_ref") != "sha256:" + str(expected)
                 or not isinstance(plan, dict) or plan.get("sha256") != attempt.get("plan_sha256")
@@ -277,7 +289,7 @@ def _compare(records, report, attempt, source, received, started):
                 or (received.get("delivery_eligible") and (r != "PASS" or received.get("reasons") != []
                     or received.get("execution_status") != "COMPLETED"))
                 or (r == "UNAVAILABLE" and (started or received.get("delivery_eligible")))
-                or (r != "UNAVAILABLE" and (not started or received.get("candidate_sha256") != expected
+                or (r != "UNAVAILABLE" and (started is False or received.get("candidate_sha256") != expected
                     or not _same(received.get("request"), request)
                     or received.get("execution_status") != source.get("execution_status")))):
             issue("RECEIVED_MISMATCH", "received.json", "交付系统收到的检查记录与验收时的记录对不上。",
@@ -300,12 +312,12 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
     issue = records.issue
     request = records.read("request.json")
     outcome = records.read("outcome.json")
-    started = outcome.get("verification_started") is True
+    started = outcome.get("verification_started")
     published = outcome.get("published")
     published = published if type(published) is bool else None
     source = records.read(_SOURCE, started or published is True)
     received = records.read("received.json", started or published is True)
-    staged = published is True or outcome.get("receipt_sha256") is not None
+    staged = published is True or any(outcome.get(k) is not None for k in ("receipt_sha256", "candidate_sha256"))
     receipt = records.read("receipt.json", staged)
     records.event(requested, request)
     records.event(finished, outcome, finished=True)
@@ -351,8 +363,8 @@ def review_delivery(path: Path, task_id: str, attempts: dict[str, dict], request
     if (status == "BLOCKED" and published is False and started and source and received
             and not records.issues and _digest(original.get("candidate_sha256"))):
         report["reviewed_candidate_sha256"] = original["candidate_sha256"]
-    if (staged or receipt or report["candidate_sha256"] is not None) and not _receipt_ok(
-            receipt, report, original, records.hashes.get("receipt.json")):
+    if "receipt.json" in records.hashes and not _receipt_ok(
+            receipt, report, original, records.hashes["receipt.json"], bool(outcome)):
         issue("RECEIPT_MISMATCH", "receipt.json", "保存的收据与验收版本或交付记录对不上。",
               "The saved receipt disagrees with the checked version or the delivery records.")
     expected = original.get("candidate_sha256")

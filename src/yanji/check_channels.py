@@ -72,6 +72,17 @@ def checker_record(root, request, *, reply=None):
     the host's request or a receiver's response in place of the actual message.
     """
     exchange.validate(request, event="check_request")
+    if reply is not None:
+        exchange.validate(reply, event="observation", parent=request)
+    try:
+        return _checker_record(root, request, reply=reply)
+    except channels.RECORD_ERRORS:
+        # The missing endpoint remains a reconciliation gap. Do not manufacture
+        # a plan or let this optional observer prevent the real checker reply.
+        return None
+
+
+def _checker_record(root, request, *, reply=None):
     root = checked_path(Path(root))
     check = request["data"]["check_id"]
     plans = []

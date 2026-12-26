@@ -4,7 +4,8 @@ Supply the bytes really read from stdin and the response really written. The
 host cannot use these helpers as evidence that an uncooperative peer read data.
 """
 from pathlib import Path
-from . import exchange, handoffs, json_values
+from . import exchange, json_values
+from . import recording as handoffs
 
 
 def read_request(raw, *, expected=None):

@@ -5,7 +5,6 @@ from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 
 from .. import exchange, json_values
-from ..channels import _review_plan
 from .bindings import field, show
 from .records import finding_record, roles
 
@@ -99,6 +98,7 @@ def check_findings(nodes, documents, *, legacy):
     ready = plans.keys() - incomplete
     if not ready:
         return
+    from ..channels import _review_plan
     owners = {(n["task_id"], n["run_id"]): n["id"] for n in nodes.values()
               if n["kind"] in ("attempt", "delivery")}
     expected = Counter()

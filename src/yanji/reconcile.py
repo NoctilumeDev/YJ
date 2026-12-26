@@ -16,7 +16,6 @@ from .agent_review import review_agents
 from .artifacts import checked_path
 from .attempt_review import review_attempt
 from .delivery_review import destination_names, review_delivery
-from .reconciliation_text import render_reconciliation
 from .record_io import load_record
 from .store import _task_id
 
@@ -28,6 +27,12 @@ _PROPOSAL = re.compile(r"proposal-[0-9a-f]{32}")
 _EVENT = re.compile(r"[0-9]{8,}-[0-9a-f]{32}\.json")
 _ERRORS = (OSError, ValueError, TypeError, KeyError, RecursionError, VeriTrailError)
 _EXPORT = ("destination", "attempt_id", "contract_sha256", "candidate_sha256", "receipt_sha256")
+
+
+def render_reconciliation(*args, **kwargs):
+    """Keep the public renderer without loading it for machine-only review."""
+    from .reconciliation_text import render_reconciliation as render
+    return render(*args, **kwargs)
 
 
 def _now():
@@ -307,10 +312,16 @@ def _deliveries(history, attempts, destinations, readback_journals=None):
                     or state.get("contract_sha256") != row["contract_sha256"]):
                 issues.append(_issue("DELIVERY_STATE_MISMATCH", "request.json", "交付用的验收记录或合同与当时的任务版本不同。",
                                      "The check or contract does not match the task at delivery time."))
+        # Match identity before comparing content. A lost outcome does not
+        # erase the independently committed export or establish a mismatch.
+        legacy = {k: row.get(k) for k in _EXPORT}
         exported = [e for e in history.by_kind["DELIVERY_EXPORTED"]
-                    if _same(e["data"], {k: row.get(k) for k in _EXPORT})]
+                    if e["data"].get("delivery_id") == name
+                    or ("delivery_id" not in e["data"] and _same(e["data"], legacy))]
         if exported or row["status"] == "DELIVERED":
-            if (len(exported) != 1 or not row["published"] or id(exported[0]) in matched
+            if (len(exported) != 1 or row["published"] is False or id(exported[0]) in matched
+                    or any(not _same(exported[0]["data"].get(k), v) for k, v in legacy.items()
+                           if v is not None or row["published"] is not None)
                     or (start and positions[id(exported[0])] < positions[id(start)])
                     or (end and positions[id(exported[0])] > positions[id(end)])):
                 issues.append(_issue("DELIVERY_EXPORT_MISMATCH", "outcome.json", "这次交付与任务历史里的导出记录对不上。",
@@ -365,8 +376,14 @@ def reconcile(root: Path, task_id: str, destinations=(), *, channels=None, pins=
         report["generated_at"] = _now()
     elif pins:
         raise ValueError("Provide --channels with --pin")
-    from .handoffs import append_task_review
-    append_task_review(report, task, history.events)
+    try:
+        from .handoffs import append_task_review
+        append_task_review(report, task, history.events)
+    except (ImportError, AttributeError, IndexError, *_ERRORS) as exc:
+        report["findings"].append({"code": "HANDOFF_REVIEW_UNAVAILABLE", "file": "expected",
+            "zh": "交接记录未能核对。请直接查阅任务原件。",
+            "en": "Handoffs could not be reviewed. Check the original task files.",
+            "error": f"{type(exc).__name__}: {exc}"})
     if journal:
         if "difference_explanation" in journal.slots:
             journal.emit("sent", "difference_explanation", report)
@@ -396,7 +413,7 @@ def publish_base(report, output, journal, *, prefix=""):
 def save_report(root, task_id, output, destinations=(), *, channels=None, pins=()):
     """Explicitly publish the base report and its availability without a compiler."""
     from uuid import uuid4
-    from . import handoffs
+    from . import recording as handoffs
     from .artifacts import paths_overlap
     root, output = checked_path(Path(root)), checked_path(Path(output), exists=False)
     if paths_overlap(root, output):
@@ -410,8 +427,12 @@ def save_report(root, task_id, output, destinations=(), *, channels=None, pins=(
         handoffs.scope(task_id, contract, "review-" + uuid4().hex), [("differences", None)],
         basis={"operation": "publish-base-review", "contract": handoffs.reference(contract_path),
                "selected_destinations": [str(p) for p in destinations]})
-    readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations)
+    readbacks = handoffs.plan_readbacks(root, task_id, output / "readbacks", destinations, missing=journal.missing)
     report = reconcile(root, task_id, destinations, channels=channels, pins=pins,
                        journal=journal, readback_journals=readbacks)
+    if journal.missing:
+        report['findings'].append(dict(code='REPORT_RECORDING_MISSING', file='handoffs',
+            zh='报告的旁路交接记录不完整。', en='Optional handoff records for this report are incomplete.',
+            missing=list(journal.missing)))
     publish_base(report, output, journal)
     return report

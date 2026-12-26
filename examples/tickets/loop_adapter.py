@@ -13,7 +13,7 @@ def check(candidate, response, channel_dir, mode):
     # Load the sample checker beside this file from the frozen checker pack.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from check import read_request, observe, READBACK, DATABASE
-    from yanji.check_channels import checker_record
+    from yanji.recording import checker_record
 
     question = read_request()
     if mode != "silent":

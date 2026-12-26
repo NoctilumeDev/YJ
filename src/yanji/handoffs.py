@@ -199,10 +199,43 @@ def append_task_review(report, task, events):
                 continue
             declared.append(item)
     files = {p.name: p for p in (task / "expected").glob("*.json")}
+    # Operation originals and committed history are independent of the optional
+    # plan writer. A failed plan plus failed plan-reference event cannot erase a run.
+    controlled = (task / 'control').exists() or any(
+        event.get('kind') == '_STATE_COMMITTED' and
+        (event.get('data', {}).get('state', {}).get('control_required') or
+         event.get('data', {}).get('state', {}).get('control_authority')) for event in events)
+    if controlled:
+        run_ids = set()
+        for event in events:
+            data = event.get('data', {})
+            if event.get('kind') == '_STATE_COMMITTED':
+                state = data.get('state', {})
+                run_ids.update(r for r in state.get('attempts', []) if isinstance(r, str))
+                for item in state.get('deliveries', []):
+                    if isinstance(item, dict) and isinstance(item.get('delivery_id'), str):
+                        run_ids.add(item['delivery_id'])
+            if event.get('kind') in ('DELIVERY_REQUESTED', 'DELIVERY_EXPORTED') and isinstance(data.get('delivery_id'), str):
+                run_ids.add(data['delivery_id'])
+        for folder in ('attempts', 'deliveries', 'agent-runs'):
+            for directory in (task / folder).glob('*'):
+                if not directory.is_dir():
+                    continue
+                if folder == 'agent-runs':
+                    try:
+                        request = load_record(directory / 'request.json', legacy=True)
+                        if request.get('event') != 'assignment':
+                            continue
+                    except channels.RECORD_ERRORS:
+                        pass
+                run_ids.add(directory.name)
+        for run_id in run_ids:
+            if Path(run_id).name == run_id:
+                files.setdefault(run_id + '.json', task / 'expected' / (run_id + '.json'))
     for item in declared:
         name = Path(item["expected"]).name
         files.setdefault(name, task / "expected" / name)
-    if not files and not (task / "control" / "authority.json").exists():
+    if not files and not controlled:
         return
     reports = []
     for name, path in sorted(files.items()):
@@ -271,24 +304,78 @@ def control_records(task, events):
     except channels.RECORD_ERRORS:
         issue("CONFIRMATION_RECORD_UNAVAILABLE", task / "control")
         authority = {}
+    use_fields = ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number", "delivery_id")
     received = []
     for path in sorted((task / "control" / "uses").glob("*/*.json")):
         try:
             use = load_record(path)
             grant = use["permission"]
-            row = {"original": reference(path), "value": use}
-            result["uses"].append(row)
-            received.append(tuple(use[k] for k in ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number")))
+            received.append(tuple(use.get(k) for k in use_fields))
+            result["uses"].append({"original": reference(path), "value": use})
             if (use["task_id"] != task.name or grant["task_nonce"] != authority.get("task_nonce")
                     or use["permission_sha256"] != json_values.sha256_json(grant)
                     or use["operation"] != grant["operation"] or use["use_number"] > grant["max_uses"]):
                 issue("PERMISSION_USE_MISMATCH", path)
+            if (grant['version_scope']['kind']=='exact'
+                    and use['candidate_sha256']!=grant['version_scope']['candidate_sha256']):
+                issue('PERMISSION_VERSION_MISMATCH',path)
         except channels.RECORD_ERRORS:
             issue("PERMISSION_USE_UNAVAILABLE", path)
-    expected = [tuple(e["data"].get(k) for k in ("permission_sha256", "operation", "attempt_id", "candidate_sha256", "use_number"))
+    expected = [tuple(e["data"].get(k) for k in use_fields)
                 for e in events if e["kind"] == "PERMISSION_CONSUMED"]
     if sorted(map(repr, expected)) != sorted(map(repr, received)):
         issue("PERMISSION_USE_HISTORY_MISMATCH", task / "control" / "uses")
+    # Read publication from each available source. An absent outcome copy
+    # cannot erase a task's committed delivery from permission review.
+    publications = {}
+    for event in events:
+        data = event['data']
+        if event['kind'] == '_STATE_COMMITTED':
+            rows = data.get('state', {}).get('deliveries', [])
+        elif event['kind'] == 'DELIVERY_EXPORTED':
+            rows = [data]
+        else:
+            continue
+        for row in rows if isinstance(rows, list) else ():
+            if isinstance(row, dict) and isinstance(row.get('delivery_id'), str):
+                publications[row['delivery_id']] = row
+
+    def check_publication(identifier, published, path):
+        uses = [r['value'] for r in result['uses'] if r['value'].get('operation') == 'deliver']
+        matches = [u for u in uses if u.get('delivery_id') == identifier]
+        if not matches and identifier not in publications:
+            # Unversioned historical records did not retain a delivery ID.
+            matches = [u for u in uses if 'delivery_id' not in u
+                       and u.get('attempt_id') == published['attempt_id']
+                       and u.get('destination') == published['destination']]
+        if len(matches) != 1:
+            issue('DELIVERY_PERMISSION_UNBOUND', path)
+            return
+        use, = matches
+        grant = use['permission']
+        if (published['candidate_sha256'] != use['candidate_sha256']
+                or published['candidate_sha256'] != grant['version_scope']['candidate_sha256']
+                or published['contract_sha256'] != grant['contract_sha256']
+                or published['attempt_id'] != use['attempt_id']
+                or published['attempt_id'] != grant['run_scope']['attempt_id']
+                or published['destination'] != use['destination']
+                or published['destination'] != grant['destination']):
+            issue('DELIVERY_PERMISSION_MISMATCH', path)
+
+    for identifier, published in publications.items():
+        try:
+            check_publication(identifier, published, task / 'events')
+        except channels.RECORD_ERRORS:
+            issue('DELIVERY_PERMISSION_UNAVAILABLE', task / 'events')
+    for path in sorted((task/'deliveries').glob('*/outcome.json')):
+        try:
+            outcome=load_record(path,legacy=True)
+            if outcome.get('published') is not True:
+                continue
+            request=load_record(path.parent/'request.json',legacy=True)
+            check_publication(path.parent.name, {**request, 'candidate_sha256': outcome['candidate_sha256']}, path)
+        except channels.RECORD_ERRORS:
+            issue('DELIVERY_PERMISSION_UNAVAILABLE',path)
     return result
 
 
@@ -305,10 +392,11 @@ def operator_receiver(path):
 
 def _verification_scope(source, journal, findings):
     """Derive required check routes from originals, independently of writer slots."""
-    basis, manifest = source["basis"], journal.manifest
+    manifest = journal.manifest
     if not manifest["run_id"].startswith("attempt-"):
-        return list(journal.slots.values()), source["coverage"], "PLANNED"
+        return _other_scope(source, journal, findings)
     try:
+        basis = source['basis']
         records = {}
         for name in ("contract", "selection"):
             ref = basis[name]
@@ -316,6 +404,12 @@ def _verification_scope(source, journal, findings):
                 raise ValueError("Verification basis is unavailable or changed: " + name)
             records[name] = load_record(Path(ref["path"]), legacy=True)
         contract, selection, request = records["contract"], records["selection"], basis["request"]
+        if journal.expected.parent.name == "expected":
+            attempt = journal.expected.parent.parent / "attempts" / manifest["run_id"]
+            if (any(Path(basis[name]["path"]) != attempt / (name + ".json") for name in records)
+                    or json_values.sha256_json(request) != json_values.sha256_json(
+                        load_record(attempt / "request.json", legacy=True))):
+                raise ValueError("The plan points outside its original attempt or changes its request")
         if (json_values.sha256_json(contract) != manifest["contract_sha256"]
                 or contract["id"] != manifest["object_id"]
                 or request["task_id"] != manifest["task_id"] or request["attempt_id"] != manifest["run_id"]
@@ -343,41 +437,158 @@ def _verification_scope(source, journal, findings):
         return required + [slot for key, slot in journal.slots.items() if key not in wanted], coverage, "PLANNED"
     except channels.RECORD_ERRORS as exc:
         findings.append({"code": "UNKNOWN_SCOPE", "error": str(exc)})
-        coverage = [{**row, "applicability": "UNKNOWN"} for row in source["coverage"]]
+        coverage = [{**row, "applicability": "UNKNOWN"} for row in catalog()]
         return list(journal.slots.values()), coverage, "UNKNOWN"
 
 
-def _adoption_matches(value, slot, manifest):
-    """Compare C17's claimed use to the actual observation and M report, without rejudging."""
-    if value["stage"] != "adopted" or slot["channel"] != "checker_findings":
+def _other_scope(source, journal, findings):
+    """Read the operation's original; the writer's slots cannot define coverage."""
+    manifest = journal.manifest
+    run_id = manifest['run_id']
+    task = journal.expected.parent.parent
+    try:
+        if run_id.startswith('delivery-'):
+            request = load_record(task / 'deliveries' / run_id / 'request.json', legacy=True)
+            if (request['delivery_id'] != run_id or request['task_id'] != manifest['task_id']
+                    or request['contract_sha256'] != manifest['contract_sha256']):
+                raise ValueError('Delivery scope differs from its actual request')
+            required = [channels.transfer(name, name, delivery_id=run_id) for name in ('verdict', 'delivery')]
+            external = False
+        elif run_id.startswith('agent-'):
+            request = exchange.load(task / 'agent-runs' / run_id / 'request.json', event='assignment')
+            if any(request[k] != manifest[k] for k in SCOPE):
+                raise ValueError('Assignment scope differs from its actual input')
+            required = [channels.transfer(name, name, call_id=run_id if name in {'assignment','claim'} else None)
+                        for name in ('assignment', 'claim', 'agent_report')]
+            external = True
+        else:
+            # Standalone operator/report plans have no enclosing task directory.
+            # Their retained operation basis specifies the direction, not its slots.
+            basis = source['basis']
+            operation = basis.get('operation')
+            names = {'confirm_contract': ('confirmation',), 'verify': ('execution_permission',),
+                     'agent_work': ('execution_permission',), 'deliver': ('delivery_permission',),
+                     'local-user-input': ('intent',), 'preview': ('draft_preview',),
+                     'publish-base-review': ('differences',), 'explicit-readback': ('readback',),
+                     'explain': ('verdict_explanation','difference_explanation','differences','explanation')}.get(operation)
+            if names is None:
+                if journal.expected.parent.name != 'expected':
+                    # A caller-selected standalone protocol probe does not claim
+                    # to cover a task lifecycle. Keep that old interface, with
+                    # an explicit scope distinct from independently derived work.
+                    return list(journal.slots.values()), source['coverage'], 'SELECTED_PLAN'
+                raise ValueError('No independent operation basis')
+            required = [channels.transfer(name, name,
+                call_id=run_id if name == 'execution_permission' else None,
+                delivery_id=(basis.get('delivery_id') or run_id) if name in {'delivery_permission','readback'} else None)
+                for name in names]
+            # Readback's delivery identity is taken from the actual request.
+            if operation == 'explicit-readback':
+                ref = basis['delivery_request']
+                if reference(ref['path']) != ref:
+                    raise ValueError('Readback source unavailable')
+                request = load_record(Path(ref['path']), legacy=True)
+                required = [channels.transfer('readback','readback',delivery_id=request['delivery_id'])]
+            external = False
+        wanted = {slot['transfer_id']:slot for slot in required}
+        for key, slot in wanted.items():
+            if key not in journal.slots:
+                findings.append(dict(code='PLAN_OMISSION',transfer_id=key))
+            elif slot != journal.slots[key]:
+                findings.append(dict(code='PLAN_ROUTE_MISMATCH',transfer_id=key))
+        for key in journal.slots.keys() - wanted.keys():
+            findings.append(dict(code='PLAN_EXTRA',transfer_id=key))
+        coverage = catalog((s['channel'] for s in required), external_applicable=external)
+        if coverage != source.get('coverage'):
+            findings.append(dict(code='COVERAGE_MISMATCH'))
+        return required, coverage, 'PLANNED'
+    except channels.RECORD_ERRORS as exc:
+        findings.append(dict(code='UNKNOWN_SCOPE',error=str(exc)))
+        return list(journal.slots.values()), [{**r,'applicability':'UNKNOWN'} for r in catalog()], 'UNKNOWN'
+
+
+def _use_matches(value, slot, journal):
+    """Check retained inputs at their own boundary. A read never implies adoption."""
+    manifest = journal.manifest
+    refs = [Path(ref["path"]) for ref in value["originals"]]
+    channel, payload = slot["channel"], value["payload"]
+    adopted = value["stage"] == "adopted"
+    def same(a, b):
+        return json_values.sha256_json(a) == json_values.sha256_json(b)
+
+    task = journal.expected.parent.parent if journal.expected.parent.name == "expected" else None
+    if channel in {"confirmation", "execution_permission", "delivery_permission", "claim", "verdict"}:
+        if len(refs) != 1:
+            return False
+        original = load_record(refs[0], legacy=True)
+        if channel == "verdict":
+            if (task and refs[0] != task / "deliveries" / manifest["run_id"] / "received.json"):
+                return False
+            fields = ("m_verdict", "delivery_eligible") if adopted else (
+                "m_verdict", "delivery_eligible", "execution_status", "reasons", "request")
+            return (original["delivery_id"] == manifest["run_id"] and original["task_id"] == manifest["task_id"]
+                    and original["contract_sha256"] == manifest["contract_sha256"]
+                    and all(same(payload.get(k), original.get(k)) for k in fields)
+                    and (payload.get("candidate") or {}).get("sha256") == original["candidate_sha256"])
+        if channel == "claim":
+            if task and refs[0] != task / "agent-runs" / manifest["run_id"] / "response.json":
+                return False
+            return same(payload, {"dispatch_action": original["data"]["action"], "response": original}
+                        if adopted else original)
+        if channel == "confirmation" and adopted:
+            return same(payload, {"confirmation": original, "contract_sha256": manifest["contract_sha256"]})
+        return same(payload, original)
+    if channel not in {"requirements", "checker_findings"}:
         return True
-    reports = [Path(ref["path"]) for ref in value["originals"] if Path(ref["path"]).name == "acceptance-report.json"]
-    if len(reports) != 1:
+    if not adopted:
+        if not refs:
+            return True  # A standalone stage probe may have only the wire records.
+        original = load_record(refs[0], legacy=True)
+        return len(refs) == 1 and same(payload, {"contract": original} if channel == "requirements" else original)
+    if len(refs) != 1 or refs[0].name != "acceptance-report.json":
         return False
-    report_path, = reports
+    report_path, = refs
     attempt = report_path.parent.parent
+    if task and report_path != task / "attempts" / manifest["run_id"] / "acceptance" / "acceptance-report.json":
+        return False
     request = load_record(attempt / "request.json", legacy=True)
     if any(request[key] != manifest[target] for key, target in (
             ("task_id", "task_id"), ("attempt_id", "run_id"),
             ("contract_sha256", "contract_sha256"), ("candidate_sha256", "version"))):
         return False
+    if channel == "requirements":
+        contract = load_record(attempt / "contract.json", legacy=True)
+        plan = load_record(attempt / "acceptance/sealed-acceptance-plan.json", legacy=True)
+        return same(payload, {"contract": contract, "plan": plan})
     observation = load_record(attempt / "observations.json", legacy=True)[slot["check_id"]]
     report = load_record(report_path, legacy=True)
-    payload = value["payload"]
-    return (json_values.sha256_json(payload["observation"]) == json_values.sha256_json(observation)
+    return (same(payload["observation"], observation)
             and sorted(payload["qualified_fact_names"]) == sorted(k for k, valid in observation["fact_validity"].items() if valid is True)
-            and json_values.sha256_json(payload["rule_results"]) == json_values.sha256_json(report["rule_results"]))
+            and same(payload["rule_results"], report["rule_results"]))
 
 
 def review(expected):
+    """A damaged optional record is an unknown scope, never an empty clean result."""
+    try:
+        return _review(expected)
+    except (*channels.RECORD_ERRORS, AttributeError, IndexError) as exc:
+        return {'scope':'UNKNOWN', 'stages':[], 'findings':[dict(
+            code='UNKNOWN_SCOPE', file=str(expected), error=f'{type(exc).__name__}: {exc}') ]}
+
+
+def _review(expected):
     """Read independently saved scope first. Never construct it from endpoint records."""
     try:
-        source = load_record(Path(expected))
+        expected = checked_path(Path(expected))
+        source = load_record(expected)
         journal = Journal.open(expected)
     except channels.RECORD_ERRORS as exc:
         return {"scope": "UNKNOWN", "findings": [{"code": "UNKNOWN_SCOPE", "error": str(exc)}], "stages": []}
     manifest = journal.manifest
     findings = []
+    if journal.expected.parent.name == 'expected' and journal.expected.stem != manifest['run_id']:
+        return {'scope':'UNKNOWN', 'stages':[], 'findings':[dict(
+            code='UNKNOWN_SCOPE', error='Manifest run differs from its actual task record location')]}
     review_slots, coverage, scope_status = _verification_scope(source, journal, findings)
     try:
         wire = channels.review_channels(journal.root / "wire", pins=[manifest["sha256"]])
@@ -418,8 +629,9 @@ def review(expected):
             for ref in value["originals"]:
                 if reference(ref["path"]) != ref:
                     findings.append({"code": "ORIGINAL_CHANGED", "file": ref["path"]})
-            if not _adoption_matches(value, slot, manifest):
-                findings.append({"code": "ADOPTION_MISMATCH", "file": str(path), "transfer_id": value["transfer_id"]})
+            if not _use_matches(value, slot, journal):
+                code = "ADOPTION_MISMATCH" if value["stage"] == "adopted" else "READ_MISMATCH"
+                findings.append({"code": code, "file": str(path), "transfer_id": value["transfer_id"]})
             staged.append(value)
         except channels.RECORD_ERRORS:
             findings.append({"code": "INVALID_USE", "file": str(path)})
@@ -443,7 +655,14 @@ def review(expected):
                 findings.append({"code": row[side] + "_" + side.upper(), "transfer_id": identifier})
         for side in ("read", "adopted"):
             uses = [v for v in staged if v["transfer_id"] == identifier and v["stage"] == side]
-            row[side] = "RECORDED" if uses else "UNKNOWN"
+            # Re-reading a grant is legitimate; submitting the same immutable
+            # use record twice is still duplication, including identical time.
+            duplicate = len({json_values.sha256_json(v) for v in uses}) != len(uses)
+            if side == 'adopted' and slot['channel'] in {'requirements', 'checker_findings', 'claim', 'verdict'}:
+                duplicate = len(uses) > 1
+            row[side] = 'DUPLICATE' if duplicate else "RECORDED" if uses else "UNKNOWN"
+            if duplicate:
+                findings.append({'code': 'DUPLICATE_' + side.upper(), 'transfer_id': identifier})
             row[side + "_records"] = uses
         rows.append(row)
     descriptions = {
@@ -452,14 +671,16 @@ def review(expected):
         "PLAN_ROUTE_MISMATCH": ("清单中的交接坐标与原合同不符。", "The planned handoff coordinates disagree with the original contract."),
         "COVERAGE_MISMATCH": ("清单标记的适用范围与原件不符。", "The plan's applicability disagrees with the originals."),
         "UNKNOWN_SCOPE": ("无法从原始合同和配置确定完整应查范围。", "The original contract and configuration cannot establish the full review scope."),
-        "ADOPTION_MISMATCH": ("采用记录与本轮观察或 M 原判内容不符。", "The adoption record disagrees with this attempt's observation or M report."),
+        "ADOPTION_MISMATCH": ("采用记录与本次交接的原件不符。", "The adopted value disagrees with this handoff's original records."),
+        "READ_MISMATCH": ("读取记录与本次交接的原件不符。", "The read value disagrees with this handoff's original records."),
     }
     for finding in findings:
         if finding["code"] in descriptions:
             finding["zh"], finding["en"] = descriptions[finding["code"]]
     return {"scope": scope_status, "expected": reference(expected), "coverage": coverage,
             "stages": rows, "references": references, "findings": findings, "limits": ["same-local-account", "hashes-not-identity",
-                     "no-external-anchor-does-not-detect-all-rewrites", "report-only"]}
+                     "no-external-anchor-does-not-detect-all-rewrites", "report-only"] +
+                     (['selected-plan-only-no-task-coverage'] if scope_status=='SELECTED_PLAN' else [])}
 
 
 def render_review(report, language="zh"):
@@ -475,7 +696,14 @@ def plan_readbacks(store, task_id, output, destinations):
     targets = {str(checked_path(Path(p), exists=False)) for p in destinations}
     result = {}
     for path in sorted((task / "deliveries").glob("*/request.json")):
-        request = load_record(path, legacy=True)
+        try:
+            request = load_record(path, legacy=True)
+            if not isinstance(request.get('destination'), str) or request.get('task_id') != task_id:
+                continue
+        except channels.RECORD_ERRORS:
+            # review_delivery reports the damaged original. It cannot stop
+            # other destinations or publication of those very findings.
+            continue
         if request["destination"] not in targets or request["task_id"] != task_id:
             continue
         attempt = task / "attempts" / request["attempt_id"]

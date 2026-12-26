@@ -192,7 +192,7 @@ def render(output, review, lang, *, include_checker_source=False):
 
 def render_snapshot(review, previews, lang, *, embedded=False, snapshot_sha256=None):
     """Render saved data with the installed assets. Never reuse scripts from an imported page."""
-    from ..dossier import _json
+    from ..dossier_format import _json
     payload = {"review": review, "previews": previews, "review_sha256": sha256(_json(review)).hexdigest()}
     if embedded:
         payload["snapshot_sha256"] = snapshot_sha256

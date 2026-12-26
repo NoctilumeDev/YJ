@@ -15,8 +15,8 @@ from veritrail.jsonio import read_stable_bytes
 from . import json_values
 from .artifacts import _file_hash, _name, checked_path, paths_overlap
 from .message_io import technical_review
-from .reconcile import reconcile
-from .store import _task_id
+from .dossier_format import _FOLDERS, _TASK_FILES, _json, _relative
+from .store import _task_id, read_json
 
 
 _SECTIONS = {
@@ -42,23 +42,17 @@ _CHANNEL_SECTIONS = {
     7: {"confirmation", "execution_permission", "delivery_permission"},
     8: {"delivery", "readback"},
 }
-_FOLDERS = {"attempts": "attempts", "agent-runs": "agent_runs", "deliveries": "deliveries"}
-_TASK_FILES = {"state.json", "events", "contracts", "revision-proposals", "revision-records", "authorities",
-               "control", "expected", "communication"}
 _ERRORS = (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, VeriTrailError)
 
 
-def _relative(path, root):
-    return Path(os.path.relpath(path, root)).as_posix()
+def reconcile(*args, **kwargs):
+    from .reconcile import reconcile as read
+    return read(*args, **kwargs)
 
 
 def _write(path, raw):
     with checked_path(path, exists=False).open("xb") as file:
         file.write(raw)
-
-
-def _json(value):
-    return (json_values.dumps(value, indent=2) + "\n").encode("utf-8")
 
 
 def _files(root, issues):
@@ -178,7 +172,7 @@ def _task(task, directory, output, findings, destinations=()):
     try:
         report = (reconcile(task.parent, task.name, destinations) if destinations
                   else reconcile(task.parent, task.name))
-    except _ERRORS:
+    except (*_ERRORS, ImportError):
         findings.append({"code": "DOSSIER_REVIEW_UNAVAILABLE", "file": ".", "task_id": task.name,
                          "zh": "未能完成对账。下方只列出能读取的原件。",
                          "en": "Reconciliation could not finish. Only readable originals are listed."})
@@ -379,14 +373,20 @@ def _attachments(doc, parent, output, row, findings):
     return refs
 
 
-def _handoffs(root, output, modules, pins, store):
+def _handoffs(root, output, modules, pins, store, *, inventories=True, prefix=""):
     from .channels import review_channels
-    from .check_channels import check_inventories, match_check_files
 
     tasks = {task["task_id"]: task for module in modules for task in module["tasks"]}
     runs = {(task_id, run["run_id"]): run for task_id, task in tasks.items() if not task.get("changed_during_indexing")
             for run in task["runs"] if run["kind"] in ("attempt", "delivery")}
     report = review_channels(root, pins=pins)
+    if prefix:
+        for finding in report['findings']:
+            finding['file'] = prefix + '/' + finding['file']
+            if isinstance(finding.get('original'), str):
+                finding['original'] = prefix + '/' + finding['original']
+            if isinstance(finding.get('files'), list):
+                finding['files'] = [prefix + '/' + name for name in finding['files']]
     records = []
     findings = list(report["findings"])
 
@@ -405,10 +405,10 @@ def _handoffs(root, output, modules, pins, store):
     unverified = []
     for issue in report["findings"]:
         if issue["code"] == "PRECISION_LOSS":
-            name = issue["file"]
+            name = issue["file"].removeprefix(prefix + '/') if prefix else issue["file"]
             try:
                 path, _ = original(name, issue["file_sha256"])
-                unverified.append({"name": name, "path": _relative(path, output),
+                unverified.append({"name": prefix + '/' + name if prefix else name, "path": _relative(path, output),
                                    "sha256": issue["file_sha256"], "field": issue["field"]})
             except _ERRORS:
                 findings.append(_omitted(name, None))
@@ -420,13 +420,22 @@ def _handoffs(root, output, modules, pins, store):
         except _ERRORS:
             findings.append(_omitted(relative, row["task_id"]))
             continue
-        ref = {**row, "name": relative, "path": _relative(path, output),
+        ref = {**row, "name": prefix + '/' + relative if prefix else relative, "path": _relative(path, output),
                "task_id_in_selection": row["task_id"] in tasks,
                "attachments": _attachments(doc, path.parent, output, row, findings)}
         run = runs.get((row["task_id"], row["run_id"]))
         if run is not None:
             _match(ref, run, findings)
         records.append(ref)
+    summaries = _handoff_inventories(tasks, runs, records, findings, store) if inventories else []
+    if unverified:
+        report["unverified"] = unverified
+    return {**report, "records": records, "findings": findings, "pins": list(pins),
+            "contract_inventories": summaries}
+
+
+def _handoff_inventories(tasks, runs, records, findings, store):
+    from .check_channels import check_inventories, match_check_files
     inventories = []
     for task_id in tasks:
         ids = {run for owner, run in runs if owner == task_id and runs[owner, run]["kind"] == "attempt"}
@@ -441,10 +450,63 @@ def _handoffs(root, output, modules, pins, store):
                     run["sections"]["01-contract"].append({**ref, "pointer": "/checks"})
             inventories.append(item)
         findings.extend(match_check_files(store / task_id, task_id, ids, records))
-    if unverified:
-        report["unverified"] = unverified
-    return {**report, "records": records, "findings": findings, "pins": list(pins),
-            "contract_inventories": inventories}
+    return inventories
+
+
+def _all_handoffs(channels, output, modules, pins, store):
+    """Index actual native journals as well as explicitly supplied peer records.
+
+    Discover paths from task directories, never from a journal's claimed root.
+    Expected-plan hashes remain separate from the endpoint originals.
+    """
+    tasks = {t['task_id']: t for m in modules for t in m['tasks']}
+    sources = [(channels, pins, '')] if channels is not None else []
+    for owner in tasks:
+        task = store / owner
+        native = [(p, task / 'expected' / (p.parent.name + '.json'))
+                  for p in (task / 'communication').glob('*/wire')]
+        native += [(p, p.parent.parent / 'expected.json')
+                   for p in (task / 'control/handoffs').glob('*/records/wire')]
+        for root, expected in sorted(native):
+            selected = ()
+            try:
+                selected = (read_json(expected)['manifest']['sha256'],)
+            except (*_ERRORS, KeyError, TypeError):
+                pass  # No independently retained digest; the report states this.
+            sources.append((root, selected, root.relative_to(store).as_posix()))
+    if not sources:
+        return None
+    combined = None
+    for root, selected, prefix in sources:
+        try:
+            report = _handoffs(checked_path(root), output, modules, selected, store, inventories=False, prefix=prefix)
+        except (*_ERRORS, ImportError) as exc:
+            report = dict(schema_version='yanji-channels/1', generated_at=datetime.now(timezone.utc).isoformat(),
+                scope='UNAVAILABLE', records=[], comparisons=[], pins=list(selected), plans=0, expected_transfers=0,
+                last_read_at={}, limits=['unreadable-channel-source'], findings=[dict(
+                    code='DOSSIER_CHANNELS_UNAVAILABLE', file=prefix or '.', error=str(exc), task_id=None,
+                    zh='这部分交接记录无法读取，不能据此认为没有交接或没有差异。',
+                    en='These handoff records are unavailable; absence of handoffs or differences is not established.')])
+        if combined is None:
+            combined = report
+            continue
+        for name in ('records', 'findings', 'comparisons', 'unverified', 'pins'):
+            combined.setdefault(name, []).extend(report.get(name, []))
+        for name in ('plans', 'expected_transfers'):
+            combined[name] += report[name]
+        combined['last_read_at'].update(report['last_read_at'])
+        combined['limits'] = list(dict.fromkeys([*combined['limits'], *report['limits']]))
+    runs = {(owner, run['run_id']): run for owner, task in tasks.items()
+            if not task.get('changed_during_indexing') for run in task['runs']
+            if run['kind'] in ('attempt', 'delivery')}
+    try:
+        combined['contract_inventories'] = _handoff_inventories(
+            tasks, runs, combined['records'], combined['findings'], store)
+    except (*_ERRORS, ImportError) as exc:
+        combined['contract_inventories'] = []
+        combined['findings'].append(dict(code='DOSSIER_COVERAGE_UNAVAILABLE', file='.', error=str(exc), task_id=None,
+            zh='无法核定交接覆盖范围，请查阅原件。', en='Handoff coverage could not be established. Consult the originals.'))
+    return combined
 
 
 def _text(value):
@@ -732,7 +794,7 @@ def build_dossier(store: Path, output: Path, tasks: dict[str, str], *, channels:
             if node["task_id"] in selected:
                 _operator_records(node, selected[node["task_id"]], output, findings)
         modules.append({"module": label, "directory": directory, "tasks": nodes})
-    handoffs = _handoffs(channels, output, modules, pins, store) if channels is not None else None
+    handoffs = _all_handoffs(channels, output, modules, pins, store)
     result = {"schema_version": "yanji-dossier/1", "generated_at": datetime.now(timezone.utc).isoformat(),
               "project": store.name, "modules": modules, "channels": handoffs,
               "findings": [{**item, "scope": "task"} for item in findings] +

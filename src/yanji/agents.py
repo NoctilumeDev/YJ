@@ -11,17 +11,10 @@ from veritrail.errors import VeriTrailError
 from veritrail.jsonio import read_stable_bytes
 from veritrail.atomic_publish import publish_staged_directory
 
-from . import exchange, handoffs, processes
+from . import exchange, processes
+from . import recording as handoffs
+from .processes import verify_command_input
 from .artifacts import checked_path, snapshot_tree, tree_identity
-
-
-def verify_command_input(output: Path, request: dict) -> None:
-    """The file argument and stdin must still contain the exact bytes sent by the host."""
-    expected = (json.dumps(request, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("utf-8")
-    for name in ("request.json", "process/stdin.json"):
-        actual = read_stable_bytes(checked_path(output / name), label=name, max_bytes=len(expected))
-        if actual != expected:
-            raise ValueError(f"Command input changed: {name}")
 
 
 def agent_reply(request: dict, response: dict) -> dict:
