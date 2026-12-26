@@ -36,28 +36,83 @@ _FORMAL = frozenset({"_STATE_COMMITTED", "CONTRACT_CONFIRMATION_CONSUMED",
 _EVENT_FILE = re.compile(r"([0-9]{8,})-[0-9a-f]{32}\.json")
 
 
-def committed_events(task: Path) -> list[dict] | None:
-    """Read only the authoritative chain. None identifies a legacy single log."""
-    index = task / "commits"
-    if not index.exists():
+def _head(task: Path, links: list[dict], legacy: int) -> dict:
+    """The last atomic publication binds the complete ordered set and its old prefix."""
+    return {"schema_version": "yanji-history/2", "task_id": task.name,
+            "count": len(links), "links_sha256": sha256_json(links),
+            "legacy_count": legacy, "legacy_sha256": sha256_json(links[:legacy])}
+
+
+def _check_legacy_links(task: Path, links: list[dict] | None) -> None:
+    # Split histories predating HEAD have a second witness in each formal original.
+    # A readable orphan disproves completeness. Observations need not be present
+    # or parseable, and cannot supply a missing commit.
+    indexed = {link["event"] for link in links or ()}
+    for path in checked_path(task / "events").iterdir():
+        if path.name in indexed or not _EVENT_FILE.fullmatch(path.name):
+            continue
+        try:
+            event = read_json(path)
+        except (OSError, ValueError, RecursionError):
+            continue
+        if (isinstance(event, dict) and isinstance(event.get("kind"), str)
+                and event["kind"] in _FORMAL and (links is not None or "commit" in event)):
+            raise StoreError("A formal event has no matching commit")
+
+
+def _read_history(task: Path) -> tuple[list[dict], list[dict], int] | None:
+    index = checked_path(task / "commits", exists=False)
+    try:
+        entries = list(index.iterdir())
+    except FileNotFoundError:
+        _check_legacy_links(task, None)
         return None
-    rows, previous, last = [], None, 0
-    for number, path in enumerate(sorted(checked_path(index).glob("*.json")), 1):
+    rows, links, ids = [], [], set()
+    previous, last, legacy = None, 0, 0
+    paths = sorted(p for p in entries if p.name.endswith(".json"))
+    for number, path in enumerate(paths, 1):
         link = read_json(path)
         if (path.name != f"{number:08d}.json" or not isinstance(link, dict)
-                or link.get("task_id") != task.name or link.get("previous") != previous
-                or not _EVENT_FILE.fullmatch(str(link.get("event")))):
+                or link.get("task_id") != task.name or "previous" not in link
+                or link["previous"] != previous or not isinstance(link.get("event"), str)
+                or not _EVENT_FILE.fullmatch(link["event"])):
             raise StoreError("Formal commit chain is incomplete or inconsistent")
+        if "history_version" not in link and legacy == len(links):
+            legacy += 1
+        elif type(link.get("history_version")) is not int or link["history_version"] != 2:
+            raise StoreError("Formal commit format changed within the sealed history")
         event = read_json(task / "events" / link["event"])
-        if (not isinstance(event, dict) or event.get("kind") not in _FORMAL
-                or event.get("schema_version") != 1 or event.get("commit") != number
+        if (not isinstance(event, dict) or not isinstance(event.get("kind"), str)
+                or event["kind"] not in _FORMAL or not isinstance(event.get("data"), dict)
+                or type(event.get("schema_version")) is not int or event["schema_version"] != 1
+                or type(event.get("commit")) is not int or event["commit"] != number
                 or type(event.get("sequence")) is not int or event["sequence"] <= last
-                or link["event"] != f"{event['sequence']:08d}-{event.get('id')}.json"
+                or not isinstance(event.get("id"), str) or event["id"] in ids
+                or link["event"] != f"{event['sequence']:08d}-{event['id']}.json"
                 or link.get("sha256") != sha256_json(event)):
             raise StoreError("Formal event is missing, reordered or inconsistent")
+        if event["kind"] == "_STATE_COMMITTED":
+            state = event["data"].get("state")
+            if not isinstance(state, dict) or state.get("id") != task.name:
+                raise StoreError("Committed task identity does not match the history")
         previous, last = link["sha256"], event["sequence"]
+        ids.add(event["id"])
+        links.append(link)
         rows.append(event)
-    return rows
+    head = index / "HEAD"
+    if legacy == len(links):
+        if head in entries:
+            raise StoreError("A sealed history has lost its versioned commits")
+        _check_legacy_links(task, links)
+    elif head not in entries or sha256_json(read_json(head)) != sha256_json(_head(task, links, legacy)):
+        raise StoreError("Formal history does not match the last committed set")
+    return rows, links, legacy
+
+
+def committed_events(task: Path) -> list[dict] | None:
+    """Read only the authoritative chain. None identifies a legacy single log."""
+    history = _read_history(task)
+    return history[0] if history is not None else None
 
 
 def read_json(path: Path):
@@ -228,13 +283,20 @@ class TaskStore:
                  "created_at": datetime.now(timezone.utc).isoformat()}
         name = f"{event['sequence']:08d}-{event['id']}.json"
         if separate and kind in _FORMAL:
-            chain = self.authority_events(task_id)
+            history = _read_history(task)
+            if history is None:
+                raise StoreError("Formal commit directory is missing")
+            chain, links, legacy = history
             number = event["commit"] = len(chain) + 1
-            # Reserve the required event first. Interruption cannot turn a missing
-            # mandatory write into a harmless gap in the observation timeline.
-            write_json(task / "commits" / f"{number:08d}.json", {
-                "task_id": task_id, "event": name, "sha256": sha256_json(event),
-                "previous": sha256_json(chain[-1]) if chain else None})
+            link = {"history_version": 2, "task_id": task_id, "event": name,
+                    "sha256": sha256_json(event), "previous": links[-1]["sha256"] if links else None}
+            # Under the task lock, reserve the slot and preserve both originals.
+            # Only the final swap commits them. A cut before it leaves detectable
+            # evidence, even on the first upgrade of an unsealed task.
+            write_json(task / "commits" / f"{number:08d}.json", link)
+            write_json(directory / name, event)
+            write_json(task / "commits" / "HEAD", _head(task, links + [link], legacy), replace=True)
+            return event
         write_json(directory / name, event)
         return event
 
