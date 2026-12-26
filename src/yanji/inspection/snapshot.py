@@ -79,7 +79,7 @@ def _check_tree(review, *, legacy_envelope):
     if "handoff_details" in review and review["handoff_details"] != "yanji-handoff-details/1":
         raise ValueError("handoff details")
     if "routes" in review or "handoff_details" in review or any(n["handoffs"] for n in nodes.values()):
-        if sorted(map(show, review.get("routes", ()))) != sorted(map(show, route_catalogue())):
+        if sorted(map(show, review.get("routes", ()))) != sorted(map(show, route_catalogue(nodes.values()))):
             raise ValueError("route inventory")
     if sorted(review["selected_tasks"]) != sorted(n["task_id"] for n in nodes.values() if n["kind"] == "task"):
         raise ValueError("task inventory")
@@ -118,7 +118,7 @@ def _check_owners(nodes, keys):
         if kind in folders:
             root += folders[kind] + "/" + node["run_id"] + "/"
         for ref in node["records"]:
-            if ref.get("origin") or ref.get("generated"):
+            if ref.get("origin") or ref.get("generated") or ref.get("report_status"):
                 continue
             fid, name = ref["file"], ref["name"]
             key = keys.get(fid)
@@ -130,7 +130,8 @@ def _check_owners(nodes, keys):
             # Optional handoffs live beside attempts and have their exact run ID
             # in the retained task-relative address. Never accept another run.
             adjacent = (kind in folders and (name == "expected/" + node["run_id"] + ".json"
-                        or name.startswith("communication/" + node["run_id"] + "/")))
+                        or name.startswith("communication/" + node["run_id"] + "/")
+                        or name.startswith("checker-reviews/" + node["run_id"] + "/")))
             expected = task + "/" + name if adjacent else root + name
             if key != expected or key in seen:
                 raise ValueError("Store record owner")
@@ -145,7 +146,8 @@ def _previews(review, saved):
         raise ValueError("preview inventory")
     pointers = page._fields(review)
     result = {}
-    remaining = page.MAX_TOTAL
+    remaining = available = page.MAX_TOTAL
+    basis = set(page.basis_files(review))
     for fid, info in review["files"].items():
         item = saved[fid]
         state = item["state"]
@@ -170,6 +172,13 @@ def _previews(review, saved):
                     raise ValueError("preview field")
         elif "text" in item:
             raise ValueError("unexpected preview")
+        if "basis" in item:
+            raw = item["basis"].encode("utf-8")
+            if (state not in ("large", "link") or fid not in basis or len(raw) > available
+                    or sha256(raw).hexdigest() != info["sha256"]):
+                raise ValueError("Validation source digest")
+            current["basis"] = item["basis"]
+            available -= len(raw)
         # Older HTML had no diagnostics. Only return what the saved text itself supports.
         for key in ("absent", "long_fields"):
             if key in item and item[key] != current.get(key):
@@ -201,7 +210,13 @@ class Snapshot:
             raise ValueError("project")
         self.nodes = _check_tree(self.review, legacy_envelope=data.keys() == {"review", "previews"})
         self.previews = _previews(self.review, data["previews"])
-        self.attachments = check_links(self.nodes, self.previews, self.review["files"], self.review.get("pins", ()),
+        sources = {fid: (dict(item, text=item["basis"]) if "basis" in item else item)
+                   for fid, item in self.previews.items()}
+        required = set(page.basis_files(self.review))
+        self.unverified = {key: sorted({r["file"] for r in node["records"]
+                                        if r["file"] in required and "text" not in sources[r["file"]]})
+                           for key, node in self.nodes.items()}
+        self.attachments = check_links(self.nodes, sources, self.review["files"], self.review.get("pins", ()),
                                        legacy="handoff_details" not in self.review)
         self.components = {c["id"]: c for c in self.review["components"]}
         self.children = {key: [] for key in self.nodes}
@@ -223,10 +238,12 @@ class Snapshot:
         keys = ("id", "parent", "label", "kind", "task_id", "run_id", "goal", "source_verdict",
                 "received_verdict", "contract_sha256", "candidate_sha256", "execution_status",
                 "attempt_id", "published", "reviewed_candidate_sha256", "status", "readback",
-                "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
-                "coverage", "object_id", "module")
+                "observations", "observation_sha256", "observed_at",
+                    "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
+                "coverage", "object_id", "module", "revision", "latest_attempt", "history", "reconciliation", "reports")
         return {**{k: node[k] for k in keys if k in node},
                 **({"task_event": self.events[node["id"]]} if node["id"] in self.events else {}),
+                **({"unverified_sources": self.unverified[node["id"]]} if self.unverified[node["id"]] else {}),
                 "findings_here": [v["code"] for v in node["findings"]],
                 "notes_here": [v["code"] for v in node["notes"]],
                 "decisions_here": [dict(file_id=r["file"], decision=r["decision"], attempt_id=r["attempt_id"],
@@ -241,7 +258,7 @@ class Snapshot:
                    sha256=self.review["files"][fid]["sha256"], preview=preview["state"])
         if "source_mode" in self.review["files"][fid]:
             row["source_mode"] = self.review["files"][fid]["source_mode"]
-        for key in ("origin", "matched", "attempt_id", "channel", "source", "sender", "recipient", "side", "transfer_id",
+        for key in ("origin", "matched", "attempt_id", "channel", "source", "sender", "recipient", "side", "transfer_id", "report_status",
                     "plan_sha256", "case_id", "call_id", "delivery_id"):
             if r.get(key) is not None:
                 row[key] = r[key]

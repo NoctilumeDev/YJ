@@ -14,7 +14,6 @@ from .exchange import PROTOCOL
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 OPERATORS = RULE_OPERATORS - {"exists"}
-DOMAINS = {"ledger", "distributed", "compiler", "operating_system"}
 KINDS = {"invariant", "closure", "precondition", "relation"}
 FIELDS = {"schema_version", "id", "version", "goal", "scope", "assumptions", "exclusions",
           "controls", "open_questions", "artifact", "checks", "obligations"}
@@ -79,6 +78,10 @@ def validate_command_shape(adapter: dict) -> None:
         if adapter["protocol"] != PROTOCOL:
             raise ContractError("Unsupported checker protocol")
         fields.add("protocol")
+        if "peer_recording" in adapter:
+            fields.add("peer_recording")
+            if adapter["peer_recording"] not in ("independent", "host_only"):
+                raise ContractError("Unsupported peer recording capability")
         if "raw_bindings" in adapter:
             from .raw_bindings import validate
             try:
@@ -87,6 +90,32 @@ def validate_command_shape(adapter: dict) -> None:
                 raise ContractError(str(exc)) from exc
             fields.add("raw_bindings")
     _object(adapter, fields, "command adapter")
+
+
+def _review(value):
+    """Optional provider predicates are data, never a command or a new authority."""
+    if not isinstance(value, dict) or set(value) - {"qualification", "output"}:
+        raise ContractError("review accepts qualification and output")
+    for rules in value.values():
+        if not isinstance(rules, list):
+            raise ContractError("review rules must be a list")
+        seen = {"identity"}
+        for rule in rules:
+            keys = {"id", "path", "operator", "right"}
+            if not isinstance(rule, dict) or set(rule) not in (keys, keys | {"statement"}):
+                raise ContractError("expected id, path, operator, right and optional statement")
+            _identifier(rule["id"], "review.id")
+            if rule["id"] in seen:
+                raise ContractError("duplicate or reserved review rule")
+            seen.add(rule["id"])
+            _operand({"path": rule["path"], "check": "review"}, {"review"}, "review")
+            if "statement" in rule:
+                _text(rule["statement"], "review.statement")
+            if not isinstance(rule["operator"], str) or rule["operator"] not in OPERATORS:
+                raise ContractError("unknown review operator")
+            if is_operand(rule["right"]) or (isinstance(rule["right"], dict)
+                                             and set(rule["right"]) == {"requirement_id", "path"}):
+                raise ContractError("review requires a literal comparison value")
 
 
 def validate_contract(contract: dict) -> dict:
@@ -123,7 +152,11 @@ def validate_contract(contract: dict) -> dict:
         raise ContractError("checks must be a non-empty list")
     check_ids: set[str] = set()
     for check in checks:
-        _object(check, {"id", "adapter"}, "check")
+        if isinstance(check, dict) and "review" in check:
+            _object(check, {"id", "adapter", "review"}, "check")
+            _review(check["review"])
+        else:
+            _object(check, {"id", "adapter"}, "check")
         _identifier(check["id"], "check.id")
         if check["id"] in check_ids:
             raise ContractError(f"duplicate check ID: {check['id']}")
@@ -132,6 +165,7 @@ def validate_contract(contract: dict) -> dict:
         if not isinstance(adapter, dict):
             raise ContractError("check.adapter must be an object")
         if adapter.get("kind") == "builtin":
+            from testlab.harness import DOMAINS
             _object(adapter, {"kind", "domain"}, "builtin adapter")
             if not isinstance(adapter["domain"], str) or adapter["domain"] not in DOMAINS:
                 raise ContractError("unknown builtin domain")

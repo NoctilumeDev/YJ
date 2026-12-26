@@ -179,7 +179,8 @@ try:
     before = path.read_bytes()
     try:
         path.write_bytes(before + b'\\n# checker update\\n')
-        assert not f.product.status('task')['delivery_eligible']
+        assert f.product.status("task")["delivery_eligible"] is None
+        assert f.product.recheck("task")["delivery_eligible"] is False
     finally:
         path.write_bytes(before)
     # Existing unversioned records retain their full-scope identity contract.

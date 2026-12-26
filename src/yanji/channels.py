@@ -165,6 +165,17 @@ def transfer(transfer_id, channel, *, check_id=None, case_id=None, call_id=None,
                 required={} if required is None else required)
 
 
+def host_only(slot):
+    """A plain command supplies a JSON file but no independent peer journal."""
+    return (slot["channel"] in {"check_request", "checker_findings", "assignment", "claim", "agent_report"}
+            and slot["required"] == {"peer": "NOT_INTEGRATED"})
+
+
+def peer_side(slot):
+    if host_only(slot):
+        return "received" if slot["channel"] in {"check_request", "assignment"} else "sent"
+
+
 def plan(*, task_id, object_id, version, contract_sha256, run_id, transfers,
          comparisons=(), links=(), actions=(), by_host=False, protocol=exchange.PROTOCOL):
     event = "channel_host_plan" if by_host else "channel_plan"
@@ -181,6 +192,8 @@ def validate_plan(message):
         raise ValueError("Need a complete list of unique handoffs")
     requests = set()
     for row in index.values():
+        if row["channel"] in exchange.REVIEW_ROUTES and (not row["check_id"] or not message["version"]):
+            raise ValueError("A checker review needs a checker and an object version")
         if row["channel"] == "check_request" and "message" in row["required"]:
             request = exchange.validate(row["required"]["message"], event="check_request")
             if (any(request[k] != message[k] for k in _SCOPE) or row["check_id"] in requests
@@ -295,7 +308,7 @@ def _same(a, b):
     return sha256_json(a) == sha256_json(b)
 
 
-def review_channels(root: Path, *, pins=()):
+def review_channels(root: Path, *, pins=(), selected_plan=None):
     """Compare independent records against the agreed list. Never call delivery."""
     root = checked_path(Path(root))
     inventory = _inventory(root)
@@ -317,6 +330,8 @@ def review_channels(root: Path, *, pins=()):
             if side == "host_plan":
                 side = "plan"
             data = msg["data"]
+            if selected_plan is not None and data.get("plan_sha256", msg["sha256"]) != selected_plan:
+                continue  # An explicitly selected directory can serve more than one run.
             task = msg["task_id"]
             meta = {k: msg[k] for k in (*_SCOPE, "source", "recorded_at")}
             meta.update({k: data.get(k) for k in _SLOT})
@@ -450,10 +465,15 @@ def _review_plan(filename, message, entries, issues, comparisons):
                       "The recorded content differs from the original requirement.", field=k, side=side)
 
     for tid, slot in slots.items():
-        sender, recipient = exchange.ROUTES[slot["channel"]]
+        sender, recipient = exchange.HANDOFF_ROUTES[slot["channel"]]
         target = "available" if recipient == "operator" else "received"
         for side, role in (("sent", sender), (target, recipient)):
             copies = ends[tid, side]
+            if message["schema_version"] == exchange.HANDOFF_PROTOCOL and side == peer_side(slot):
+                if copies:
+                    issue("UNEXPECTED_PEER", copies[0][0], tid, "这次命令未接入对端记录，无法核实对端声明。",
+                          "This command did not use a peer recorder. The claimed peer record is unverified.", side=side)
+                continue
             if not copies:
                 issue("MISSING", filename, tid, "缺少这端的记录，不能确定发生了什么。",
                       "Missing record at this end. What happened is unknown.", side=side, source=role)
@@ -468,6 +488,12 @@ def _review_plan(filename, message, entries, issues, comparisons):
         if len(ends[tid, target]) != 1:
             continue
         second_path, second = ends[tid, target][0]
+        if (message["schema_version"] == exchange.HANDOFF_PROTOCOL
+                and datetime.fromisoformat(first["recorded_at"].replace("Z", "+00:00"))
+                > datetime.fromisoformat(second["recorded_at"].replace("Z", "+00:00"))):
+            issue("TIME_ORDER", second_path, tid, "本机记录的发送时间晚于接收或可查阅时间。",
+                  "The local send time is later than receipt or availability.", original=path,
+                  sent_at=first["recorded_at"], recipient_at=second["recorded_at"], recipient_side=target)
         left, right = sent[tid], second["data"]["payload"]
         fields = [k for k in sorted(set(left) | set(right))
                   if k not in left or k not in right or not _same(left[k], right[k])]
@@ -600,7 +626,7 @@ def describe_changes(item, language):
     values = []
     for row in item.get("changes", []):
         field = row["field"]
-        if field in {"/message/recorded_at", "/message/sha256"}:
+        if field in {"/message/recorded_at", "/message/sha256", "/value/recorded_at", "/value/sha256"}:
             continue  # The complete list remains in the JSON report.
         a, b = show(row, "sent"), show(row, "received")
         if item.get("recipient_side") == "available":

@@ -26,7 +26,7 @@ def _check_endpoint(node, ref, text):
             or unrelated != (node["kind"] == "project")
             or not unrelated and ref["contract_sha256"] != node["contract_sha256"]):
         raise ValueError("handoff role")
-    if not is_plan and (ref["sender"], ref["recipient"]) != exchange.ROUTES[ref["channel"]]:
+    if not is_plan and (ref["sender"], ref["recipient"]) != exchange.HANDOFF_ROUTES[ref["channel"]]:
         raise ValueError("handoff parties")
     if text is None:
         return None  # The index still has coordinates, but there is no saved original to reread.
@@ -55,8 +55,14 @@ def _check_endpoint(node, ref, text):
             raise ValueError("handoff values")
         paths = {op["path"] for rule in node["rules"] for op in (rule["left"], rule["right"])
                  if op.get("check_id") == ref.get("check_id")}
-        message = data["payload"]["message"]
-        if ref["values"] != {p: show(field(message["data"], p)) for p in paths}:
+        key = "value" if outer["schema_version"] == exchange.HANDOFF_PROTOCOL else "message"
+        message = data["payload"][key]
+        public = message.get("schema_version") == exchange.PROTOCOL
+        pointer = "/data/payload/" + key + ("/data" if public else "")
+        if ref.get("value_pointer", pointer) != pointer:
+            raise ValueError("handoff value location")
+        value = message.get("data") if public else message
+        if ref["values"] != {p: show(field(value, p)) for p in paths}:
             raise ValueError("handoff values")
     return outer
 
@@ -155,7 +161,7 @@ def check_handoffs(node, previews, pins, files, verified):
     for row in node["handoffs"]:
         sha = row["plan_sha256"]
         slot = _slot(row)
-        recipient = exchange.ROUTES[row["channel"]][1]
+        recipient = exchange.HANDOFF_ROUTES[row["channel"]][1]
         if ((sha, slot) in seen or row["pinned"] is not (sha in pins)
                 or row["recipient_side"] != ("available" if recipient == "operator" else "received")
                 or not any(row[k] for k in (*_SIDES, "plan"))):

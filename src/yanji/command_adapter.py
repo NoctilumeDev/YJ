@@ -130,7 +130,7 @@ def _check_files(response, files):
             raise ValueError("Evidence digest differs: " + item["path"])
 
 
-def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, message=None, journal=None, handoff=None) -> dict:
+def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, message=None, handoff=None) -> dict:
     candidate = artifacts.checked_path(candidate)
     output = artifacts.checked_path(output, exists=False)
     if _overlap(candidate, output):
@@ -161,15 +161,12 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         command = processes.expand_argv(frozen["spec"]["argv"], {
             "python": frozen["python"]["path"], "pack": str(pack), "candidate": str(candidate),
             "output": str(output), "request": str(request_path), "response": str(response_path),
-            "handoff_plan": str(handoff.expected) if handoff else ""})
+            "handoff_wire": str(handoff.delegate.wire) if handoff and handoff.delegate else "",
+            "handoff_plan": str(handoff.expected) if handoff and handoff.expected else ""})
         command[0] = frozen["executable"]["path"]
-        def sent():
-            if journal:
-                journal.capture("sent", output.name, command_input)
-            if handoff:
-                handoff.capture("sent", output.name, command_input)
         process = processes.run(command, output, command_input, frozen["spec"]["timeout_seconds"],
-                                output / "process", on_started=sent if journal or handoff else None)
+                                output / "process", on_started=(
+                                    lambda: handoff.capture("sent", output.name, command_input)) if handoff else None)
         result["process"] = process
         if not verify(frozen):
             raise ValueError("observer authority changed during execution")
@@ -177,11 +174,9 @@ def observe(frozen: dict, candidate: Path, request: dict, output: Path, *, messa
         if process["status"] != "COMPLETED":
             raise ValueError("observer execution " + process["status"])
         response, original = processes.read_response_values(response_path)
-        if journal:
-            journal.capture("received", output.name, response)
         if handoff:
-            handoff.capture("received", output.name, response)
-            handoff.emit("read", "checker_findings", response, key=output.name, originals=[response_path])
+            handoff.capture("received", output.name, original)
+            handoff.emit("read", "checker_findings", original, key=output.name, originals=[response_path])
         if message is not None:
             verify_command_input(output, message)
             if artifacts.tree_identity(candidate)["sha256"] != version:

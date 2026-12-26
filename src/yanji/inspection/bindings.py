@@ -19,6 +19,7 @@ from ..contract import is_operand, validate_contract
 from ..method import compiled_obligations
 from ..processes import expand_argv
 from ..proof import _id, make_plan
+from ..record_io import bound_plan
 from ..raw_bindings import ABSENT as NO_VALUE, field, valid_pointer
 
 
@@ -193,7 +194,7 @@ def launch(files, cid, chosen, receipt, observation, request, object_id):
         # Only a native public run has a plan. Reconstruct the retained
         # coordinate from the original cwd, including on a different OS.
         plans = [""]
-        if "protocol" in chosen["spec"]:
+        if len(path.parents) > 3:
             plans.append(str(path.parents[3] / "expected" / (request["attempt_id"] + ".json")))
         commands = []
         for plan in plans:
@@ -242,10 +243,9 @@ def rule_source(files, request, contract):
     src = files.read(SOURCE)
     try:
         plan = make_plan(contract, request)
-        if (plan["seal"]["digest"] == src["plan"]["sha256"]
-                and src["acceptance_id"] == _id("attempt-", request["attempt_id"])
-                and show(src["subject"]) == show(plan["subject"])
-                and show(files.read("acceptance/sealed-acceptance-plan.json")) == show(plan)):
+        saved = bound_plan(src, files.read("acceptance/sealed-acceptance-plan.json"),
+                           recorded=files.read("result.json")["plan"], expected=plan["seal"]["digest"])
+        if src["acceptance_id"] == _id("attempt-", request["attempt_id"]) and show(saved) == show(plan):
             return src
     except ERRORS:
         pass
@@ -500,9 +500,27 @@ def endpoint_values(node, ref, files):
         return None
     try:
         outer = files.external(ref)
-        message = outer["data"]["payload"]["message"]
+        current = outer["schema_version"] == exchange.HANDOFF_PROTOCOL
+        message = outer["data"]["payload"]["value" if current else "message"]
+        if current and isinstance(message, dict) and message.get("schema_version") != exchange.PROTOCOL:
+            return "/data/payload/value", {p: show(field(message, p)) for p in fields}
         question = public_question(files, cid, files.read("request.json"), node["object_id"])
         exchange.validate(message, event="observation", parent=question)
-        return {p: show(field(message["data"], p)) for p in fields}
+        prefix = "/data/payload/value/data" if current else "/data/payload/message/data"
+        return prefix, {p: show(field(message["data"], p)) for p in fields}
     except ERRORS:
         return None
+
+
+def report_matches(report, history, state, inventory):
+    """Match a saved observation to a task snapshot without redoing the review."""
+    return bool(inventory and report.get("task_files_sha256") == inventory
+                and history.get("status") == "COMMITTED"
+                and show(report.get("history")) == show(history) and show(report.get("state")) == show(state))
+
+
+def delivery_observation(report, digest, position, row):
+    return dict(report_sha256=digest, generated_at=report["generated_at"], scope=report["scope"],
+                pointer=f"/deliveries/{position}", **{key: row.get(key) for key in (
+                    "delivery_id", "attempt_id", "destination", "candidate_sha256", "readback",
+                    "receipt_sha256", "actual_sha256", "actual_receipt_sha256")})

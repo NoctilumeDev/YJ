@@ -145,7 +145,7 @@ def _sources(node, previews, files):
     cache = {}
 
     def read(name):
-        if name not in local or previews[local[name]]["state"] != "preview":
+        if name not in local or "text" not in previews[local[name]]:
             return NO_VALUE
         if name not in cache:
             try:

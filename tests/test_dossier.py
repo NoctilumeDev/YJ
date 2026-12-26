@@ -370,13 +370,19 @@ class DossierTests(unittest.TestCase):
         example = sample("ledger", self.root / "example")
         Product(self.host).create("draft", read_json(Path(example["contract"])), Path(example["workspace"]))
 
-        def concurrent_update(store, task_id):
-            report = reconcile(store, task_id)
-            path = store / task_id / "state.json"
-            path.write_bytes(path.read_bytes() + b"\n")
-            return report
+        from yanji import dossier
+        files = dossier._files
+        def concurrent_update(task, omitted):
+            snapshot = list(files(task, omitted))
+            if not changed:
+                changed.append(True)
+                path = task / "state.json"
+                path.write_bytes(path.read_bytes() + b"\n")
+            return iter(snapshot)
 
-        with patch("yanji.dossier.reconcile", side_effect=concurrent_update):
+        changed = []
+        with patch("yanji.dossier._files", side_effect=concurrent_update), patch.dict(
+                "sys.modules", {"yanji.reconcile": None}):
             result = build_dossier(self.host, self.out, {"draft": "ledger"})
         self.check_links(result, self.out)
         self.assertIn("DOSSIER_CHANGED", {issue["code"] for issue in result["findings"]})

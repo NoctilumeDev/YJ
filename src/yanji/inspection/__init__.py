@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ..exchange import ROUTES
+from ..exchange import HANDOFF_ROUTES
 from .bindings import ERRORS, Originals, inspect_contract
 from .catalog import catalogue, route_catalogue
 from .records import Inventory, attach_checker_notes, finding_record
@@ -42,7 +42,7 @@ def _route_rows(node, item, pins):
     def locate(sha, ref):
         key = (sha, *(ref.get(f) for f in fields))
         if key not in slots:
-            target = ROUTES[ref["channel"]][1]
+            target = HANDOFF_ROUTES[ref["channel"]][1]
             slots[key] = dict(plan_sha256=sha, pinned=sha in pins, plan=[], sent=[], received=[], available=[],
                               recipient_side="available" if target == "operator" else "received",
                               **{f: ref.get(f) for f in fields})
@@ -79,6 +79,7 @@ def _attach_findings(findings, nodes, report, by_dir):
     by_key = {(n["task_id"], n["kind"], n["run_id"]): n for n in nodes if n.get("run_id")}
     by_file = {r["name"]: by_dir[r["matched_run"]] for r in (report or {}).get("records", [])
                if r.get("matched_run") in by_dir}
+    conflicts = {}
     for issue in findings:
         owner = issue.get("task_id")
         target = by_task.get(owner, nodes[0])
@@ -98,6 +99,15 @@ def _attach_findings(findings, nodes, report, by_dir):
                         target = by_key[owner, kind, issue[key]]
                         break
         target["findings"].append(finding_record(issue))
+        if issue.get("scope") == "channels" and issue["code"] == "DIFFERENT" and target.get("run_id"):
+            conflicts.setdefault(owner, []).append(target["id"])
+
+    # A task-level link to affected runs, not a second comparison. Keep the
+    # individual endpoint differences and their JSON pointers on the run.
+    for owner, children in conflicts.items():
+        by_task[owner]["findings"].append(dict(code="HANDOFF_CONFLICT", scope="channels", task_id=owner,
+            file=".", runs=list(dict.fromkeys(children)), zh="部分交接的收发记录不一致，请查看对应轮次的两端原件。",
+            en="Some handoff records disagree. See both endpoints on the affected runs."))
 
 
 def build_review(index, output, sections, checker_notes=()):
@@ -105,6 +115,8 @@ def build_review(index, output, sections, checker_notes=()):
     project = _node("project", "project", index["project"])
     nodes = [project]
     refs = Inventory()
+    for ref in index.get("unassociated_reports", ()):
+        refs.record(project, "06", ref)
     by_dir = {}
     selected = []
     for part in index["modules"]:
@@ -118,6 +130,10 @@ def build_review(index, output, sections, checker_notes=()):
             state = entry.get("state") or {}
             node = _node("task", "task/" + task, task, folder["id"], **scope, directory=entry["directory"],
                          **{k: state.get(k) for k in ("revision", "status", "contract_sha256", "latest_attempt")})
+            node.update({k: entry[k] for k in ("reconciliation", "reports", "history", "task_files_sha256")})
+            if node["reconciliation"] == "STALE":
+                node["notes"].append(dict(code="STALE_REPORT", zh="仅有其他轮次或范围的报告，无法确认本轮对账结果。",
+                    en="Saved reports cover a different scope or run. Reconciliation for this scope is unknown."))
             nodes.append(node)
             changed = entry.get("changed_during_indexing", False)
             task_files = _review_node(output, refs, None, node, entry, changed)
@@ -127,6 +143,7 @@ def build_review(index, output, sections, checker_notes=()):
                 attributes = {k: run[k] for k in (
                     "source_verdict", "received_verdict", "execution_status", "includes_diagnosis", "created_at",
                     "action", "process_status", "status", "published", "readback", "attempt_id",
+                    "observations", "observation_sha256", "observed_at",
                     "actual_sha256", "receipt_sha256", "actual_receipt_sha256",
                     "contract_sha256", "candidate_sha256", "reviewed_candidate_sha256", "object_id", "directory")
                     if k in run}
@@ -145,7 +162,7 @@ def build_review(index, output, sections, checker_notes=()):
     _attach_handoffs(index["channels"], refs, nodes, by_dir)
     _attach_findings(index["findings"], nodes, index["channels"], by_dir)
     review = dict(schema_version="yanji-review/1", project=index["project"], generated_at=index["generated_at"],
-                selected_tasks=selected, components=catalogue(), routes=route_catalogue(), files=refs.files, nodes=nodes,
+                selected_tasks=selected, components=catalogue(), routes=route_catalogue(nodes), files=refs.files, nodes=nodes,
                 handoff_details="yanji-handoff-details/1", store_paths=refs.store_paths,
                 sections=[dict(id=k[:2], zh=zh, en=en) for k, (zh, en) in sections.items()],
                 reverse=reverse_index(nodes), channels_selected=index["channels"] is not None,

@@ -21,8 +21,9 @@ from . import attempt_messages, command_adapter, delivery, exchange, permissions
 from . import recording as handoffs
 from .artifacts import checked_path, snapshot_tree, tree_identity, verify_snapshot, _file_hash
 from .contract import validate_contract
-from .proof import evaluate
-from .store import TaskStore, read_json, write_json
+from .proof import _id, evaluate
+from .record_io import read_bundle_plan
+from .store import TaskStore, inspect_history, read_json, write_json
 
 
 def digest_file(path: Path) -> str:
@@ -286,18 +287,8 @@ class Product:
                 write_json(attempt / "request.json", request)
                 write_json(attempt / "contract.json", contract)
                 write_json(attempt / "selection.json", selection)
-                flow = None
-                if state.get("control_authority"):
-                    routes = [("requirements", None), ("verdict_report", None), ("original", None)]
-                    for check in contract["checks"]:
-                        if check["adapter"].get("protocol") == exchange.PROTOCOL:
-                            routes.extend([("check_request", check["id"]), ("checker_findings", check["id"])])
-                    flow = handoffs.Journal.begin(self.store.task_dir(task_id) / "communication" / attempt_id,
-                        self.store.task_dir(task_id) / "expected" / (attempt_id + ".json"),
-                        handoffs.scope(task_id, contract, attempt_id, snapshot["sha256"]), routes,
-                        basis={"request": request, "contract": handoffs.optional_reference(attempt / "contract.json"),
-                               "selection": handoffs.optional_reference(attempt / "selection.json")}, external_applicable=True)
-                    handoffs.note(self.store, task_id, flow)
+                flow = handoffs.verification(self.store, task_id, attempt, request, contract, journal,
+                                             state=state)
                 # Enumerating extra host archives cannot prevent saving the
                 # selected tools. Older selections still require their full set.
                 if selection["identity"].get("schema_version") == 2:
@@ -325,10 +316,19 @@ class Product:
                 questions = attempt_messages.begin(attempt, contract, request)
                 if flow:
                     flow.emit("sent", "requirements", {"contract": contract}, originals=[attempt / "contract.json"])
-                if journal:
-                    journal.begin(questions)
+                reviews = []
+
+                def advisory(stage, check, observed=None):
+                    def run():
+                        from .checker_review import review
+                        return review(stage, attempt.parent.parent, contract, check, request, selection,
+                                      Path(snapshot["root"]), flow, observed)
+                    outcome = handoffs.attempt(recording_missing, stage + "/" + check["id"], run)
+                    reviews.append(outcome or {"check_id": check["id"], "stage": stage, "status": "UNAVAILABLE"})
+
                 for check in contract["checks"]:
                     check_id, spec = check["id"], check["adapter"]
+                    advisory("m1", check)
                     try:
                         if spec["kind"] == "builtin":
                             domain = spec["domain"]
@@ -344,9 +344,7 @@ class Product:
                         else:
                             options = ({"message": questions[check_id]}
                                        if spec.get("protocol") == exchange.PROTOCOL else {})
-                            if journal and options:
-                                options["journal"] = journal
-                            if flow and options:
+                            if flow:
                                 options["handoff"] = flow
                             observed = command_adapter.observe(selection["authorities"][check_id],
                                                                Path(snapshot["root"]), request,
@@ -366,6 +364,7 @@ class Product:
                         if check_id in observations:
                             observations[check_id]["host_captured_at"] = (
                                 datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+                            advisory("m2", check, observations[check_id])
                 write_json(attempt / "observations.json", observations)
                 attempt_messages.observed(attempt, observations, questions)
                 frozen, received = attempt_messages.inputs(attempt, contract, request, observations)
@@ -392,7 +391,9 @@ class Product:
                     task_id, "VERIFIED", {"attempt_id": attempt_id, "m_verdict": checked["m_verdict"],
                                           "delivery_eligible": checked["delivery_eligible"]}))
                 if journal:
-                    checked["channel_capture"] = journal.summary()
+                    checked["channel_capture"] = flow.summary()
+                checked["checker_reviews"] = reviews
+                checked["checker_warnings"] = [r for r in reviews if r["status"] != "PASS"]
                 if flow:
                     checked["handoffs"] = {**flow.descriptor(), "missing": flow.missing}
                 if recording_missing:
@@ -406,7 +407,7 @@ class Product:
                                         "error": f"{type(exc).__name__}: {exc}"})
                 raise
 
-    def _recheck(self, task_id: str, *, trace=None) -> dict:
+    def _recheck(self, task_id: str, *, trace=None, replay=None) -> dict:
         """Rerun the checks while the caller holds the task lock; do not trust saved PASS."""
         checked = {"delivery_eligible": False, "m_verdict": "UNAVAILABLE", "reasons": [], "feedback": []}
         try:
@@ -445,10 +446,13 @@ class Product:
             observations = read_json(attempt / "observations.json")
             if receipt.get("message_protocol") != exchange.PROTOCOL:
                 raise ValueError("Missing attempt message protocol")
+            source = read_json(attempt / "acceptance" / "acceptance-report.json")
+            recorded = read_json(attempt / "result.json")
+            read_bundle_plan(attempt / "acceptance", source, recorded=recorded["plan"])
             try:
                 contract, observations = attempt_messages.inputs(
                     attempt, contract, request, observations,
-                    source=read_json(attempt / "acceptance" / "acceptance-report.json"),
+                    source=source,
                     check_verdict_copy=not optional_files)
             except ValueError:
                 if observations != {}:
@@ -460,9 +464,10 @@ class Product:
                                      (item.get("process") or {}).get("status") == "ABORTED"
                                      for item in observations.values())
             # On delivery M writes its report before the host sees the returned value.
-            output = trace.capture_source() if trace is not None else None
+            output = trace.capture_source() if trace is not None else replay
             result = evaluate(contract, request, observations, output)
-            recorded = read_json(attempt / "result.json")
+            if sha256_json(result["plan"]) != sha256_json(recorded["plan"]):
+                checked["reasons"].append("PROOF_RECORD_CHANGED:plan")
             for key in ("m_verdict", "execution_status", "ledger", "feedback", "method"):
                 if result.get(key) != recorded.get(key):
                     checked["reasons"].append("PROOF_RECORD_CHANGED:" + key)
@@ -480,16 +485,60 @@ class Product:
             checked["reasons"].append(f"INVALID_OR_MISSING_RECORD:{type(exc).__name__}:{exc}")
         return checked
 
-    def status(self, task_id: str) -> dict:
+    def recheck(self, task_id: str) -> dict:
+        """Explicit replay. Retain the new decision away from the original attempt."""
         with self.store.locked(task_id):
-            state = self.store.load(task_id)
-            checked = self._recheck(task_id)
-            effective = state["status"]
-            if effective in {"PASSED", "DELIVERED"} and not checked["delivery_eligible"]:
-                effective = "STALE"
-            return {"task_id": task_id, "status": effective, "recorded_status": state["status"],
-                    "revision": state["revision"], "attempts": state["attempts"],
-                    "questions": state.get("questions", []), **self._commitment_status(state), **checked}
+            output = self.store.task_dir(task_id) / "rechecks" / uuid.uuid4().hex
+            result = self._recheck(task_id, replay=output)
+            if output.is_dir():
+                result["recheck_report"] = str(output / "acceptance-report.json")
+            return result
+
+    def status(self, task_id: str) -> dict:
+        """Report committed history. Never use this view to decide a new action."""
+        task = self.store.task_dir(task_id)
+        view = inspect_history(task)
+        state = view.latest
+        value = {"task_id": task_id, "history": view.history, "status": state.get("status", "UNKNOWN"),
+                 "recorded_status": state.get("status"), "revision": state.get("revision"),
+                 "attempts": state.get("attempts", []), "questions": state.get("questions", []),
+                 "m_verdict": "UNAVAILABLE", "delivery_eligible": None, "eligibility": "NOT_RECHECKED",
+                 "reasons": [], "feedback": [], **self._commitment_status(state)}
+        aid = state.get("latest_attempt")
+        if not aid:
+            value["reasons"].append("NO_CURRENT_ATTEMPT")
+            return value
+        try:
+            if not isinstance(aid, str) or not re.fullmatch(r"attempt-[0-9]{4,}-[0-9a-f]{8}", aid):
+                raise ValueError("Invalid attempt identity")
+            attempt = task / "attempts" / aid
+            receipt = read_json(attempt / "receipt.json")
+            request = read_json(attempt / "request.json")
+            if (request != receipt["request"] or request["task_id"] != task_id
+                    or request["attempt_id"] != aid or request["contract_sha256"] != state["contract_sha256"]):
+                raise ValueError("ATTEMPT_BINDING_CHANGED")
+            files = receipt["files"]
+            for key in ("request.json", "result.json", "acceptance/acceptance-report.json",
+                        "acceptance/sealed-acceptance-plan.json"):
+                if _file_hash(attempt / key)[0] != files[key]:
+                    value["reasons"].append("RETAINED_EVIDENCE_CHANGED_OR_MISSING")
+            report = read_json(attempt / "acceptance/acceptance-report.json")
+            recorded = read_json(attempt / "result.json")
+            plan = read_bundle_plan(attempt / "acceptance", report, recorded=recorded["plan"])
+            keys = ("task_id", "attempt_id", "contract_sha256", "candidate_sha256", "tools_sha256")
+            if (report["acceptance_id"] != _id("attempt-", aid)
+                    or plan["subject"]["version"] != request["candidate_sha256"]
+                    or any(spec["coordinates"][k] != request[k] for spec in plan["observation_specs"] for k in keys)):
+                value["reasons"].append("PROOF_RECORD_CHANGED:plan")
+            if (report["verdict"] != receipt["m_verdict"] or recorded["m_verdict"] != report["verdict"]
+                    or not report["execution_status"] == recorded["execution_status"] == receipt["execution_status"]):
+                value["reasons"].append("PROOF_RECORD_CHANGED:m_verdict")
+            if not value["reasons"]:
+                value.update(request=request, m_verdict=report["verdict"], execution_status=report["execution_status"],
+                             feedback=recorded["feedback"], ledger=recorded["ledger"], method=recorded.get("method"))
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            value["reasons"].append("INVALID_OR_MISSING_RECORD:" + str(exc))
+        return value
 
     def work_order(self, task_id: str) -> dict:
         with self.store.locked(task_id):
@@ -498,7 +547,7 @@ class Product:
                     "contract": self.store.current_contract(task_id), "workspace": state["workspace"],
                     "answers": state.get("answers", []), "questions": state.get("questions", []),
                     **self._commitment_status(state),
-                    "feedback": self._recheck(task_id),
+                    "feedback": self.status(task_id),
                     "protocol": {"actions": ["candidate", "ask", "blocked"],
                                  "completion": "Only host verification and delivery may establish completion; candidate action requests verification."}}
 
@@ -535,8 +584,9 @@ class Product:
             order = self.work_order(task_id)
             if order["contract"]["open_questions"] or order["questions"]:
                 return {"stop_reason": "NEEDS_INPUT", **self.status(task_id)}
+            order["feedback"] = self._recheck(task_id)
             if order["feedback"]["delivery_eligible"]:
-                return {"stop_reason": "VERIFIED", **self.status(task_id)}
+                return {"stop_reason": "VERIFIED", **self.status(task_id), **order["feedback"]}
             if channels is not None and not captures:
                 # Reject an unusable configuration before the agent edits the workspace.
                 # Only verify() starts a journal, once the candidate has an attempt ID.
@@ -546,7 +596,7 @@ class Product:
                 permission=work_permission, key_path=operator_key,
                 candidate_sha256=tree_identity(Path(order["workspace"]))["sha256"], attempt_id=directory.name)
             flow = None
-            if self.store.load(task_id).get("control_authority") and spec.get("protocol") == exchange.PROTOCOL:
+            if handoffs.uses_current_channels(self.store.load(task_id), order["contract"]):
                 flow = handoffs.Journal.begin(self.store.task_dir(task_id) / "communication" / directory.name,
                     self.store.task_dir(task_id) / "expected" / (directory.name + ".json"),
                     handoffs.scope(task_id, order["contract"], directory.name),
@@ -597,7 +647,7 @@ class Product:
                     result["recording_missing"] = missing
                 return result
             result = self.verify(task_id, channels=channels, permission=check_permission, operator_key=operator_key,
-                                 assignment_id=directory.name if flow else None)
+                                 assignment_id=directory.name if flow and spec.get("protocol") == exchange.PROTOCOL else None)
             if channels is not None:
                 # A failed recheck can omit the request. The task lock still binds
                 # latest_attempt to the verification that just returned.
@@ -606,8 +656,8 @@ class Product:
             if result.get("aborted"):
                 return {"stop_reason": "ABORTED", **self.status(task_id)}
             if result["delivery_eligible"]:
-                return {"stop_reason": "VERIFIED", **self.status(task_id)}
-        return {"stop_reason": "BUDGET_EXHAUSTED", **self.status(task_id)}
+                return {"stop_reason": "VERIFIED", **self.status(task_id), **result}
+        return {"stop_reason": "BUDGET_EXHAUSTED", **self.status(task_id), **result}
 
     def deliver(self, task_id: str, destination: Path, *, permission=None, operator_key=None) -> dict:
         return delivery.export(self.store, task_id, Path(destination), self._recheck, capture_source=True,

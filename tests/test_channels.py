@@ -248,11 +248,50 @@ class LiveHandoffs(TestCase):
                 before = tree_identity(root)
                 review = ch.review_channels(directory, pins=[pin])
                 self.assertEqual(sorted(i["code"] for i in review["findings"]), codes)
-                self.assertEqual(len(review["records"]), 3 if mode == "silent" else 5)
+                plan, = (r for r in review["records"] if r["side"] == "plan")
+                slots = {x["channel"]: x["transfer_id"] for x in plan["transfers"]}
+                self.assertEqual(len(slots), len(plan["transfers"]))
+                for channel in ("requirements", "check_request", "checker_findings",
+                                "verdict_report", "original"):
+                    transfer = slots[channel]
+                    self.assertEqual(sum(x["transfer_id"] == transfer for x in plan["transfers"]), 1)
+                    rows = [r for r in review["records"] if r.get("transfer_id") == transfer and r["side"] != "plan"]
+                    sides = ["sent", "available" if transfer in ("original", "verdict_report") else "received"]
+                    if mode == "silent" and channel in ("check_request", "checker_findings"):
+                        sides.remove("received" if transfer.startswith("check_request") else "sent")
+                    self.assertCountEqual([r["side"] for r in rows], sides)
+                    for r in rows:
+                        self.assertEqual(r["run_id"], result["request"]["attempt_id"])
+                        self.assertEqual(r["plan_sha256"], pin)
+                self.assertEqual(len(review["records"]), 1 + sum(
+                    1 if mode == "silent" and c in ("check_request", "checker_findings") else 2
+                    for c in slots))
                 self.assertNotIn("delivery_eligible", review)
-                self.assertEqual(reconcile(product.root, mode)["findings"], [])
+                default = reconcile(product.root, mode)
+                self.assertEqual(default["attempts"][0]["source_verdict"], verdict)
+                def assert_routes(reviewed):
+                    findings = reviewed["findings"]
+                    actual = [(v["code"], v.get("transfer_id")) for v in findings
+                              if v["code"].startswith("HANDOFF_")]
+                    checks = slots["check_request"], slots["checker_findings"]
+                    expected = []
+                    if mode == "silent":
+                        expected = [("HANDOFF_MISSING", k) for k in checks]
+                        expected += [("HANDOFF_MISSING_RECEIVED", checks[0]),
+                                     ("HANDOFF_MISSING_READ", checks[0]),
+                                     ("HANDOFF_MISSING_SENT", checks[1])]
+                    if mode == "replaced":
+                        expected = [("HANDOFF_DIFFERENT", checks[1]),
+                                    ("HANDOFF_ENDPOINT_MISMATCH", checks[1])]
+                    self.assertCountEqual(actual, expected)
+                    self.assertEqual(len(reviewed["findings"]) - len(actual),
+                                     len(codes) if reviewed is report else 0)
+
                 report = reconcile(product.root, mode, channels=directory, pins=[pin])
-                self.assertEqual([i["code"] for i in report["findings"]], ["CHANNEL_" + c for c in codes])
+                assert_routes(default)
+                assert_routes(report)
+                self.assertEqual([i["code"] for i in report["findings"] if i["code"].startswith("CHANNEL_")],
+                                 ["CHANNEL_" + c for c in codes])
                 self.assertEqual(report["attempts"][0]["source_verdict"], verdict)
                 self.assertEqual(report["deliveries"], [])
                 coverage, = report["channels"]["contract_inventories"]
@@ -280,9 +319,10 @@ class LiveHandoffs(TestCase):
                     self.assertEqual(inventory[0]["required_checks"], ["total"])
                     shortened = deepcopy(review["records"])
                     plan = next(row for row in shortened if row["side"] == "plan")
-                    plan["transfers"] = plan["transfers"][:1]
+                    plan["transfers"] = [row for row in plan["transfers"] if row["channel"] != "checker_findings"]
                     _, gaps = check_inventories(task, mode, runs, shortened)
-                    self.assertEqual([(f["code"], f["missing"]) for f in gaps], [("PLAN_SCOPE", ["total"])])
+                    self.assertEqual([(f["code"], f["channel"], f["missing"]) for f in gaps],
+                                     [("PLAN_SCOPE", "checker_findings", ["total"])])
                     (task / "contracts/0001.json").unlink()
                     inventory, gaps = check_inventories(task, mode, runs, review["records"])
                     self.assertEqual(gaps[0]["code"], "UNKNOWN_SCOPE")

@@ -214,11 +214,30 @@ class HandoffBoundaries(unittest.TestCase):
         target = f.root / "also-record"
         permit = f.root / "also-check.json"
         permissions.issue(f.product.store, "task", "verify", key_path=f.revision_key, output=permit)
-        f.product.verify("task", permission=permit, operator_key=f.revision_key, channels=target)
+        result = f.product.verify("task", permission=permit, operator_key=f.revision_key, channels=target)
         index = build_dossier(f.product.root, f.root / "explicit", {"task": "service"}, channels=target)
         self.assertEqual([r["code"] for r in index["channels"]["findings"]
                           if r["code"] in {"ATTEMPT_COPY", "UNCONFIRMED_PLAN", "UNKNOWN_RUN"}], [])
-        self.assertEqual(len(index["channels"]["contract_inventories"]), 2)
+        inventories = index["channels"]["contract_inventories"]
+        self.assertEqual(len(inventories), 1)
+        inventory, = inventories
+        self.assertEqual(inventory["plan_sha256"], result["handoffs"]["plan_sha256"])
+        self.assertEqual(inventory["run_id"], result["request"]["attempt_id"])
+        from yanji import handoffs
+        wire = handoffs.Journal.open(Path(result["handoffs"]["expected"]))
+        self.assertEqual(wire.wire, target)
+        self.assertFalse((wire.root / "wire").exists())
+        for p in (target, None):
+            review = reconcile(f.product.root, "task", channels=p, pins=[inventory["plan_sha256"]] if p else ())
+            self.assertEqual(review["findings"], [])
+        old = (f.product.root / "task" / "expected" / (inventory["run_id"] + ".json"))
+        raw = old.read_bytes()
+        try:
+            old.unlink()
+            self.assertTrue(any("PLAN" in i["code"] or "UNKNOWN_SCOPE" in i["code"]
+                                for i in reconcile(f.product.root, "task")["findings"]))
+        finally:
+            old.write_bytes(raw)
 
     def test_inputs_and_explanations_use_distinct_originals(self):
         f = self.case.f

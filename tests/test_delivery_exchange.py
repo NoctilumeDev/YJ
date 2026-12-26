@@ -37,8 +37,8 @@ class DeliveryExchangeTests(unittest.TestCase):
         product.create("task", cls.contract, workspace)
         task = product.store.task_dir("task")
 
-        def corrupt_return(*args):
-            return {**evaluate(*args), "m_verdict": "PASS"}
+        def corrupt_return(*args, journal=None):
+            return {**evaluate(*args, journal=journal), "m_verdict": "PASS"}
 
         with patch("yanji.workflow.evaluate", side_effect=corrupt_return):
             product.verify("task")

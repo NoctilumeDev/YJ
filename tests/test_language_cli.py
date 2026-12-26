@@ -50,7 +50,9 @@ class LanguageCLI(unittest.TestCase):
         self.assertNotIn("无法确认", text)
         data = json.loads(self.cli("yanji", "--store", "host", "status", "--task", "book"))
         self.assertEqual(data["attempts"], [])
-        self.assertFalse(data["delivery_eligible"])
+        self.assertIsNone(data["delivery_eligible"])
+        self.assertEqual(data["eligibility"], "NOT_RECHECKED")
+        self.assertIs(json.loads(self.cli("yanji", "--store", "host", "recheck", "--task", "book", expected=2))["delivery_eligible"], False)
 
     def test_core_runs_when_the_compiler_is_absent(self):
         for name in ("veritrail", "testlab", "yanji"):

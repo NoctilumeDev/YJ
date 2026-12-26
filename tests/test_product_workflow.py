@@ -82,9 +82,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue((self.root / "delivered" / "artifact" / "arithmetic.py").is_file(), exported)
         self.assertEqual(tree_identity(self.workspace)["sha256"], tree_identity(self.root / "delivered" / "artifact")["sha256"])
         self.repair(broken=True)
-        stale = self.product.status("task")
-        self.assertEqual(stale["status"], "STALE", stale)
+        history = self.product.status("task")
+        self.assertIsNone(history["delivery_eligible"])
+        self.assertEqual((history["m_verdict"], history["status"]), ("PASS", "DELIVERED"))
+        stale = self.product.recheck("task")
+        self.assertIs(stale["delivery_eligible"], False)
+        self.assertEqual(self.product.status("task")["m_verdict"], "PASS", stale)
         self.assertIn("CANDIDATE_CHANGED", stale["reasons"])
+        self.assertEqual(self.product.status("task")["m_verdict"], "PASS")
         with self.assertRaises(Exception):
             self.product.deliver("task", self.root / "stale")
 
@@ -95,9 +100,13 @@ class WorkflowTests(unittest.TestCase):
         value = read_json(report)
         value["m_verdict"] = "FAIL"
         write_json(report, value, replace=True)
-        result = self.product.status("task")
-        self.assertFalse(result["delivery_eligible"])
+        state = self.product.status("task")
+        self.assertIsNone(state["delivery_eligible"])
+        result = self.product.recheck("task")
+        self.assertIs(result["delivery_eligible"], False)
         self.assertIn("RETAINED_EVIDENCE_CHANGED_OR_MISSING", result["reasons"])
+        with self.assertRaises(Exception):
+            self.product.deliver("task", self.root / "tampered")
 
     def test_omitted_observation_with_rehashed_inventory_still_cannot_pass(self):
         self.create()
@@ -109,10 +118,15 @@ class WorkflowTests(unittest.TestCase):
         files.pop("receipt.json")
         receipt["files"] = files
         write_json(attempt / "receipt.json", receipt, replace=True)
-        result = self.product.status("task")
-        self.assertFalse(result["delivery_eligible"])
+        history = self.product.status("task")
+        self.assertIsNone(history["delivery_eligible"])
+        self.assertEqual(history["m_verdict"], "PASS")
+        result = self.product.recheck("task")
+        self.assertIs(result["delivery_eligible"], False)
         self.assertEqual(result["m_verdict"], "PENDING", result)
         self.assertTrue(any("PROOF_RECORD_CHANGED" in r for r in result["reasons"]), result)
+        with self.assertRaises(Exception):
+            self.product.deliver("task", self.root / "no-observation")
 
     def test_revision_and_open_question_need_new_acceptance(self):
         self.create()
@@ -121,7 +135,11 @@ class WorkflowTests(unittest.TestCase):
         revised["version"] = 2
         revised["open_questions"] = ["Should negative integers be included?"]
         self.authorized_revision(revised)
-        self.assertFalse(self.product.status("task")["delivery_eligible"])
+        history = self.product.status("task")
+        self.assertIsNone(history["delivery_eligible"])
+        self.assertEqual(history["eligibility"], "NOT_RECHECKED")
+        result = self.product.recheck("task")
+        self.assertIs(result["delivery_eligible"], False)
         self.product.answer("task", "Keep this finite input only")
         self.assertEqual(self.product.status("task")["status"], "NEEDS_INPUT")
         with self.assertRaises(ValueError):
@@ -139,10 +157,12 @@ class WorkflowTests(unittest.TestCase):
             return {"argv": ["{python}", "-I", str(worker), "{response}"], "timeout_seconds": 10}
         asked = self.product.run_agent("task", spec({"action": "ask", "questions": ["Use exact input?"]}), 1)
         self.assertEqual(asked["status"], "NEEDS_INPUT", asked)
-        self.assertFalse(asked["delivery_eligible"])
+        self.assertIsNone(asked["delivery_eligible"])
+        self.assertIs(self.product.recheck("task")["delivery_eligible"], False)
         self.product.answer("task", "Yes")
         done = self.product.run_agent("task", spec({"action": "done"}), 1)
-        self.assertFalse(done["delivery_eligible"], done)
+        self.assertIsNone(done["delivery_eligible"], done)
+        self.assertIs(self.product.recheck("task")["delivery_eligible"], False)
         self.assertEqual(done["stop_reason"], "BLOCKED")
         self.repair(broken=True)
         exhausted = self.product.run_agent("task", spec({"action": "candidate"}), 1)

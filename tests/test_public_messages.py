@@ -101,7 +101,11 @@ class ExchangeTests(unittest.TestCase):
         wire.validate(report, event="reconciliation")
         self.assertEqual(report["data"]["report"]["findings"], [])
         message.write_text(json.dumps(signed({**response, "run_id": "wrong"})), encoding="utf-8")
-        self.assertFalse(product.status("local")["delivery_eligible"])
+        history = product.status("local")
+        self.assertIsNone(history["delivery_eligible"])
+        self.assertEqual(history["eligibility"], "NOT_RECHECKED")
+        result = product.recheck("local")
+        self.assertIs(result["delivery_eligible"], False)
         self.assertIn("ATTEMPT_MESSAGE_MISMATCH", {v["code"] for v in reconcile(product.root, "local")["findings"]})
 
     def test_signed_approval_still_required(self):

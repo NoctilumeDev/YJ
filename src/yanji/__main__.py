@@ -56,7 +56,8 @@ def parser(language="zh") -> argparse.ArgumentParser:
         "init": ("登记兼容测试任务；正式任务使用 controlled-init", "register a legacy test task; use controlled-init for controlled work"),
         "controlled-init": ("消费用户确认并登记受控任务", "consume operator confirmation and register a controlled task"),
         "verify": ("运行检查并保存结果", "run checks and retain the results"),
-        "status": ("检查上次的结果是否仍适用于当前文件", "check whether saved results still apply to the workspace"),
+        "status": ("只读已提交状态和历史原判", "read committed state and the original verdict"),
+        "recheck": ("用保留的证据复判当前交付资格", "reassess current export eligibility from retained evidence"),
         "work-order": ("查看任务要求和最近反馈", "show task requirements and latest feedback"),
         "propose-revision": ("提出具体的任务要求修改，供人审查", "propose exact requirement changes for review"),
         "revise": ("应用已获授权的修改建议", "apply an authorized revision proposal"),
@@ -68,7 +69,7 @@ def parser(language="zh") -> argparse.ArgumentParser:
         p = commands.add_parser(name, help=description, description=description)
         add_display_arguments(p, subcommand=True, language=language, readable_default=name == "explain")
         return p
-    for name in ("init", "controlled-init", "verify", "status", "work-order", "propose-revision", "revise", "answer", "run", "deliver"):
+    for name in ("init", "controlled-init", "verify", "status", "recheck", "work-order", "propose-revision", "revise", "answer", "run", "deliver"):
         p = command(name, choose(descriptions[name], language))
         p.add_argument("--task", required=True, help=t("任务编号", "task identifier"))
         if name == "verify":
@@ -177,6 +178,9 @@ def parser(language="zh") -> argparse.ArgumentParser:
     p.add_argument("--operator-record", action="append", nargs=2, metavar=("TASK", "FILE"), default=[],
                    help=t("登记一份需求草案、确认、执行授权或交付决定。每份文件指定一次",
                           "link a draft, confirmation, execution permission or delivery decision. Repeat for each file"))
+    p.add_argument("--report", action="append", type=Path, default=[],
+                   help=t("指定已保存的 reconciliation.json。多份报告可重复指定",
+                          "choose a saved reconciliation.json, repeat for earlier reports"))
     p.add_argument("--delivery", action="append", nargs=2, metavar=("TASK", "DIR"), default=[],
                    help=t("核对这个任务实际导出的程序和收据。每个目标目录指定一次",
                           "check the exported files and receipt for this task. Repeat for each destination"))
@@ -206,6 +210,31 @@ def parser(language="zh") -> argparse.ArgumentParser:
     group.add_argument("--attempt", type=Path, help=t("完整检查目录，包含本轮要求、收据和原始记录", "attempt directory with its requirements, receipt and original records"))
     p.add_argument("--contract", type=Path, help=t("可选。只有与本次检查用的是同一份要求，才会用它解释结果", "optional requirements file, used only if its identity matches the result"))
     return result
+
+
+def _selected_reports(args, tasks):
+    """The CLI's explicit --delivery operation publishes an independent report first."""
+    if not args.delivery:
+        return args.report
+    from .artifacts import checked_path, paths_overlap
+    from .reconcile import save_report
+
+    root = checked_path(args.output, exists=False)
+    destination = root.with_name(root.name + ".readback")
+    if root.exists() or destination.exists():
+        raise FileExistsError("Choose a new location for the dossier and requested readback")
+    by_task = {}
+    for task, name in args.delivery:
+        path = checked_path(Path(name), exists=False)
+        if task not in tasks or any(paths_overlap(path, out) for out in (root, destination)):
+            raise ValueError("Select a task and a delivery separate from the output")
+        by_task.setdefault(task, []).append(path)
+    reports = list(args.report)
+    for i, (task, paths) in enumerate(by_task.items(), 1):
+        folder = destination / str(i)
+        save_report(args.store, task, folder, paths)
+        reports.append(folder / "reconciliation.json")
+    return reports
 
 
 def _show_run_handoffs(captures, args):
@@ -312,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Provide --channels with --pin")
             index = build_dossier(args.store, args.output, tasks, channels=args.channels,
                                   lang=args.lang, pins=args.pin, operator_records=args.operator_record,
-                                  deliveries=args.delivery,
+                                  deliveries=args.delivery, reports=_selected_reports(args, tasks),
                                    review=args.review, web=args.web, checker_notes=args.checker_note,
                                    portable=args.portable, include_checker_source=args.include_checker_source)
             entry = args.output / "README.md"
@@ -422,6 +451,8 @@ def main(argv: list[str] | None = None) -> int:
                 if capture["missing"]:
                     print(choose(("交接记录不完整，请查原件。", "Some handoff records are missing. Check the originals."), args.lang))
                 print(choose(("交接清单摘要 ", "Handoff plan digest "), args.lang) + str(capture["plan_sha256"]))
+        elif name == "recheck":
+            value = product.recheck(args.task)
         elif name == "status":
             value = product.status(args.task)
         elif name == "work-order":
@@ -444,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             _show_run_handoffs(value["channel_captures"], args)
         if value.get("aborted") or value.get("stop_reason") == "ABORTED":
             return 130
-        if name in {"verify", "run"} and not value.get("delivery_eligible", False):
+        if name in {"verify", "recheck", "run"} and not value.get("delivery_eligible", False):
             return 2
         return 0
     except KeyboardInterrupt:

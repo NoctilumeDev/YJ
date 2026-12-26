@@ -150,19 +150,24 @@ def _invoke(spec: dict, request: dict, workspace: Path, output_dir: Path, *, jou
         if action == "candidate":
             if set(response) != {"action"}:
                 raise ValueError("candidate response only declares action; workspace is host-owned")
-            return {"action": action, "process": process}
-        if action == "ask":
+            data = {"action": action}
+        elif action == "ask":
             questions = response.get("questions")
             if set(response) != {"action", "questions"} or not isinstance(questions, list) or not questions \
                     or any(not isinstance(q, str) or not q.strip() for q in questions):
                 raise ValueError("ask requires nonempty questions")
-            return {"action": action, "questions": questions, "process": process}
-        if action == "blocked":
+            data = {"action": action, "questions": questions}
+        elif action == "blocked":
             reason = response.get("reason")
             if set(response) != {"action", "reason"} or not isinstance(reason, str) or not reason.strip():
                 raise ValueError("blocked requires a nonempty reason")
-            return {"action": action, "reason": reason, "process": process}
-        raise ValueError("unsupported agent action; self-declared done is not acceptance")
+            data = {"action": action, "reason": reason}
+        else:
+            raise ValueError("unsupported agent action; self-declared done is not acceptance")
+        if journal:
+            journal.emit("adopted", "claim", {"dispatch_action": action, "response": response},
+                         originals=[response_path])
+        return {**data, "process": process}
     except (OSError, ValueError, TypeError, RecursionError, VeriTrailError) as exc:
         result["reason"] = "invalid or missing agent response: " + str(exc)
         return result

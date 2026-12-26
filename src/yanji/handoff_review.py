@@ -5,14 +5,16 @@ at one boundary does not establish a receipt, read or adoption at another.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from veritrail.jsonio import read_stable_bytes
 
 from . import channels, exchange, json_values
 from .artifacts import checked_path
-from .record_io import load_record
+from .record_io import load_record, read_bundle_plan
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,51 @@ def _offer(data, *files):
     # Availability in a person's inbox conveys no information about human reads.
     value = Value(data, files)
     return Relation(value, value)
+
+
+def check_chronology(manifest, messages, uses, rows, findings):
+    """Compare recorded local instants. Equal readings do not establish an order."""
+    stamps = defaultdict(list)
+    for msg in messages:
+        stamps[msg["data"]["transfer_id"], msg["event"].removeprefix("channel_")].append(msg["recorded_at"])
+    for use in uses:
+        stamps[use["transfer_id"], use["stage"]].append(use["recorded_at"])
+
+    def instant(t):
+        return datetime.fromisoformat(t.replace("Z", "+00:00"))
+
+    def compare_times(first, second):
+        earlier, later = sorted(stamps[first], key=instant), sorted(stamps[second], key=instant)
+        # A reusable permission can be read again after a previous adoption.
+        if len(earlier) == 1:
+            earlier *= len(later)
+        for left, right in zip(earlier, later):
+            if instant(left) > instant(right):
+                findings.append(dict(code="TIME_ORDER", transfer_id=second[0], previous_transfer=first[0],
+                                     previous_stage=first[1], stage=second[1], previous_at=left, recorded_at=right))
+
+    for row in rows:
+        key = row["transfer_id"]
+        stamps[key, "plan"] = [manifest["recorded_at"]]
+        before = key, "plan"
+        for stage in ("sent", "received", "available", "read", "adopted"):
+            current = key, stage
+            if stamps[current]:
+                if before[1] != "sent" or stage not in {"received", "available"}:
+                    compare_times(before, current)  # The wire reader checks the two endpoints.
+                before = current
+        if row["channel"] in exchange.REVIEW_ROUTES:
+            part, check = key.split("/", 1)
+            if part.endswith("_input"):
+                compare_times((key, "adopted"), (part[:2] + "_report/" + check, "sent"))
+                if part == "m2_input":
+                    compare_times(("checker_findings/" + check, "read"), (key, "sent"))
+            elif part == "m1_report":
+                compare_times((key, "sent"), ("check_request/" + check, "sent"))
+    conflicts = {f.get("transfer_id") for f in findings if f["code"] == "TIME_ORDER"}
+    for row in rows:
+        if row["transfer_id"] in conflicts:
+            row["comparison"] = "DIFFERENCE"
 
 
 def _operator(expected, manifest, basis, channel, uses):
@@ -89,6 +136,127 @@ def _operator(expected, manifest, basis, channel, uses):
     return Relation(value, value, value, tuple(adoptions), repeat_reads=True)
 
 
+def _review_input(attempt, key, stage, inputs):
+    """Reconstruct what was selected for this review without invoking a checker or M."""
+    request, contract = load_record(attempt / "request.json"), load_record(attempt / "contract.json")
+    check, = [c for c in contract["checks"] if c["id"] == key]
+    rules = check["review"]["qualification" if stage == "m1" else "output"]
+    review, query = inputs["contract"], inputs["request"]
+    expected = {**request, "contract_sha256": json_values.sha256_json(review),
+                "task_contract_sha256": request["contract_sha256"], "check_id": key,
+                "stage": stage, "created_at": query["created_at"]}
+    if (not _same(query, expected) or review["id"] != "review-" + stage or review["scope"] != key
+            or not _same(review["checks"], [{"id": key, "adapter": check["adapter"]}])
+            or review["controls"] != [request["contract_sha256"], request["tools_sha256"]]
+            or review["artifact"] != contract["artifact"]):
+        raise ValueError("Checker review is not bound to this task, checker and attempt")
+    required = [["identity", "closure", "/facts/checker_id", "eq", key]]
+    required.extend([r["id"], "invariant", r["path"], r["operator"], r["right"]] for r in rules)
+    actual = [[r["id"], r["kind"], r["left"]["path"], r["operator"], r["right"]]
+              for r in review["obligations"] if r["left"]["check"] == key]
+    if len(actual) != len(review["obligations"]) or not _same(actual, required):
+        raise ValueError("Checker review predicates differ from the selected rules")
+    facts = {"checker_id": key, "candidate_sha256": request["candidate_sha256"],
+             "tools_sha256": request["tools_sha256"]}
+    if stage == "m1":
+        selection = load_record(attempt / "selection.json")
+        tool = selection["identity"]["authorities"][key]
+        snapshot = load_record(attempt / "receipt.json")["candidate"]
+        facts["entrypoint_present"] = contract["artifact"]["entrypoint"] in snapshot["files"]
+        if tool["kind"] == "command":
+            facts.update(pack_sha256=tool["pack"]["sha256"], executable_sha256=tool["executable"]["sha256"])
+    else:
+        observed = load_record(attempt / "observations.json")[key]
+        facts.update({name: observed[name] for name in
+                      ("execution_complete", "facts", "fact_validity", "raw_evidence", "error") if name in observed})
+    if not _same(inputs["observations"], {key: {"facts": facts, "fact_validity": dict.fromkeys(facts, True),
+                                                "execution_complete": True}}):
+        raise ValueError("Checker review observations differ from the selected tool or actual output")
+
+
+def _review_summary(attempt, key, stage, folder):
+    summary = load_record(folder / "review.json")
+    request = load_record(attempt / "request.json")
+    if (summary["stage"] != stage or summary["check_id"] != key or any(
+            summary[k] != request[k] for k in
+            ("task_id", "attempt_id", "candidate_sha256", "contract_sha256", "tools_sha256"))):
+        raise ValueError("The checker review belongs to another task, tool or attempt")
+    return summary
+
+
+def check_activity(attempt, slots):
+    """Classify conditional checks from operation originals, independently of wire activity."""
+    inactive = {}
+    try:
+        observations = load_record(attempt / "observations.json")
+        checks = load_record(attempt / "contract.json")["checks"]
+        stopped = False
+        for check in checks:
+            key = check["id"]
+            value = observations.get(key, {})
+            folder = attempt / "checks" / key
+            reviews = attempt.parent.parent / "checker-reviews" / attempt.name / key
+            if stopped and key not in observations and not folder.exists() and not reviews.exists():
+                for slot in slots:
+                    if slot["check_id"] == key:
+                        inactive[slot["transfer_id"]] = "NOT_TRIGGERED"
+                continue
+            stopped |= value.get("error") == "ABORTED" or (value.get("process") or {}).get("status") == "ABORTED"
+            for stage in ("m1", "m2"):
+                path = reviews / stage
+                if not (path / "review.json").exists() or (path / "acceptance" / "acceptance-report.json").exists():
+                    continue
+                summary = _review_summary(attempt, key, stage, path)
+                if summary.get("status") == "UNAVAILABLE" and summary.get("reason") and "report" not in summary:
+                    inactive[stage + "_report/" + key] = "UNAVAILABLE"
+            # The adapter rejects an inexact legacy conversion before emitting a
+            # receipt. Keep the raw reply and its precision finding in the attempt.
+            if ("protocol" not in check["adapter"] and value.get("execution_complete") is False
+                    and value.get("error") and not value.get("facts") and (folder / "response.json").is_file()):
+                try:
+                    load_record(folder / "response.json", legacy=True)
+                except json_values.PrecisionLoss as exc:
+                    if str(exc) == value["error"]:
+                        inactive["checker_findings/" + key] = "REJECTED_INPUT"
+    except (*channels.RECORD_ERRORS, AttributeError):
+        pass  # Without independent grounds, preserve the expected transfer and all gaps.
+    return inactive
+
+
+def _checker_review(attempt, slot):
+    """Bind each saved input to actual M operands and each offer to its own original report."""
+    from .proof import build_evidence, make_plan
+
+    key = slot["check_id"]
+    stage, direction = slot["channel"].split("_")
+    task = attempt.parent.parent
+    folder = task / "checker-reviews" / attempt.name / key / stage
+    path, report = folder / "input.json", folder / "acceptance" / "acceptance-report.json"
+    if direction == "report":
+        decision = load_record(report)
+        summary = _review_summary(attempt, key, stage, folder)
+        if summary["report"] != report.relative_to(task).as_posix() or summary["status"] != decision["verdict"]:
+            raise ValueError("The reported checker decision does not match its original")
+        return _offer(decision, report)
+    inputs = load_record(path)
+    _review_input(attempt, key, stage, inputs)
+    original = Value(inputs, (path,))
+    if not report.exists():
+        # Input may have been read before M became unavailable. No evidence
+        # of adoption or publication follows just from the recorded input.
+        summary = _review_summary(attempt, key, stage, folder)
+        if summary.get("status") != "UNAVAILABLE":
+            raise ValueError("The original checker decision is missing")
+        return Relation(original, original, original)
+    evidence = []
+    contract, request = inputs["contract"], inputs["request"]
+    expected = make_plan(contract, request)["seal"]["digest"]
+    plan = read_bundle_plan(report.parent, load_record(report), expected=expected, evidence=evidence)
+    if not _same(evidence, [build_evidence(plan, request, key, inputs["observations"][key])]):
+        raise ValueError("The evidence retained by M differs from this checker review input")
+    return Relation(original, original, original, (Value(inputs, (path, report)),))
+
+
 def _verification(attempt, slot):
     channel = slot["channel"]
     contract = attempt / "contract.json"
@@ -102,18 +270,27 @@ def _verification(attempt, slot):
                       report, attempt / "result.json")
     if channel == "requirements":
         source = Value({"contract": load_record(contract)}, (contract,))
-        plan = load_record(attempt / "acceptance" / "sealed-acceptance-plan.json")
+        plan = read_bundle_plan(report.parent, load_record(report), recorded=load_record(attempt / "result.json")["plan"])
         adopted = Value({**source.payload, "plan": plan}, (report,))
         return Relation(source, source, source, (adopted,))
     check = slot["check_id"]
     folder = attempt / "checks" / check
     if channel == "check_request":
-        sent = Value(load_record(attempt / "messages" / f"request-{check}.json"))
+        adapter = next(c["adapter"] for c in load_record(contract)["checks"] if c["id"] == check)
+        plain = adapter.get("protocol") != exchange.PROTOCOL
+        sent = Value(load_record(attempt / "request.json" if plain else
+                                 attempt / "messages" / f"request-{check}.json"))
         received = Value(load_record(folder / "process" / "stdin.json"))
-        return Relation(sent, received, received)
+        if (not _same(sent.payload, load_record(folder / "request.json"))
+                or not _same(sent.payload, received.payload)):
+            raise ValueError("Command input does not match the original request and process stdin")
+        return Relation(sent, received, None if channels.host_only(slot) else received)
     path = folder / "response.json"
     response = load_record(path)
     observation = load_record(attempt / "observations.json")[check]
+    if not _same(load_record(folder / "observation.json"),
+                 {k: v for k, v in observation.items() if k != "host_captured_at"}):
+        raise ValueError("The observation used for checking differs from the checker adapter output")
     qualified = [k for k, ok in observation["fact_validity"].items() if ok is True]
     adopted = ()
     if qualified:
@@ -125,13 +302,16 @@ def _verification(attempt, slot):
     return Relation(Value(response), Value(response), Value(response, (path,)), adopted)
 
 
-def check_agent_command(task, run, request, basis, expected, findings):
+def check_agent_command(task, run, order, basis, expected, findings):
     """Compare the pre-launch selection to the actual process independent of the claim."""
     from .processes import expand_argv
     folder = task / "agent-runs" / run
     try:
+        # Reconstruct the invocation at its recorded location, even when
+        # independently inspecting an offline copy of the whole store.
+        launch = Path(load_record(expected)["wire_root"])
         process = load_record(folder / "process" / "process.json")
-        workspace = request["data"]["order"]["workspace"]
+        workspace = order["workspace"]
         spec = basis["agent_configuration"]
         runtime = basis.get("runtime")
         if runtime is None and "runtime" in basis:
@@ -139,10 +319,14 @@ def check_agent_command(task, run, request, basis, expected, findings):
         # Old plans have no separate executable witness. Compare their
         # retained argument template without resolving today's executable.
         python = runtime["python"] if runtime else process["argv"][0]
+        if launch.parts[-3:] != (task.name, "communication", run):
+            raise ValueError("The launch root does not identify this Agent run")
+        original = launch.parent.parent
+        arguments = original / "agent-runs" / run
         command = expand_argv(spec["argv"], {
-            "python": python, "request": str(folder / "request.json"),
-            "response": str(folder / "response.json"), "workspace": workspace,
-            "handoff_plan": str(expected)})
+            "python": python, "request": str(arguments / "request.json"),
+            "response": str(arguments / "response.json"), "workspace": workspace,
+            "handoff_plan": str(original / "expected" / expected.name)})
         if runtime:
             if runtime["requested"] != command[0]:
                 findings.append({"code": "AGENT_CONFIGURATION_MISMATCH", "run_id": run})
@@ -159,21 +343,27 @@ def check_agent_command(task, run, request, basis, expected, findings):
         findings.append({"code": "AGENT_CONFIGURATION_UNKNOWN", "run_id": run, "error": str(exc)})
 
 
-def _agent(folder, channel):
+def _agent(folder, slot):
+    from .agent_review import _action
+    channel = slot["channel"]
     request = load_record(folder / "request.json")
     if channel == "assignment":
         received = Value(load_record(folder / "process" / "stdin.json"))
-        return Relation(Value(request), received, received)
+        return Relation(Value(request), received, None if channels.host_only(slot) else received)
     path = folder / "response.json"
     response = load_record(path)
     if channel == "agent_report":
         return _offer(response, path)
     # A claim that failed protocol validation is still read, but not acted on.
     try:
-        exchange.validate(response, event="agent_reply", parent=request)
-        if response["data"]["action"] == "candidate" and response["missing"]:
-            raise ValueError("Candidate has unresolved inputs")
-        adopted = (Value({"dispatch_action": response["data"]["action"], "response": response}, (path,)),)
+        if request.get("event") == "assignment":
+            exchange.validate(response, event="agent_reply", parent=request)
+            action = response["data"]["action"]
+            if action == "candidate" and response["missing"]:
+                raise ValueError("Candidate has unresolved inputs")
+        else:
+            action = _action(response)
+        adopted = (Value({"dispatch_action": action, "response": response}, (path,)),) if action else ()
     except channels.RECORD_ERRORS:
         adopted = ()
     return Relation(Value(response), Value(response), Value(response, (path,)), adopted)
@@ -285,10 +475,12 @@ def _relation(journal, basis, slot, row, endpoints):
                       draft_path, root / "preview.txt")
     if channel in {"confirmation", "execution_permission", "delivery_permission"}:
         return _operator(expected, manifest, basis, channel, row["adopted_records"])
+    if channel in exchange.REVIEW_ROUTES:
+        return _checker_review(root.parent / "attempts" / run, slot)
     if channel in {"requirements", "check_request", "checker_findings", "original", "verdict_report"}:
         return _verification(root.parent / "attempts" / run, slot)
     if channel in {"assignment", "claim", "agent_report"}:
-        return _agent(root.parent / "agent-runs" / run, channel)
+        return _agent(root.parent / "agent-runs" / run, slot)
     if channel in {"verdict", "delivery"}:
         return _delivery(root.parent, root.parent / "deliveries" / run, channel)
     if channel == "readback":
@@ -315,9 +507,18 @@ def _relation(journal, basis, slot, row, endpoints):
     raise ValueError("No local operation original for this route")
 
 
-def _matches(value, payload, refs):
+def _retained_paths(journal, value):
+    """A copied store preserves original path identities, not its current mount."""
+    if journal.expected is None or journal.expected.parent.name != "expected":
+        return value.paths
+    task = journal.expected.parent.parent
+    return tuple(journal.root.parent.parent / p.relative_to(task) if p.is_relative_to(task) else p
+                 for p in value.paths)
+
+
+def _matches(journal, value, payload, refs):
     return (_same(value.payload, payload)
-            and value.paths == tuple(Path(ref["path"]) for ref in refs))
+            and _retained_paths(journal, value) == tuple(Path(ref["path"]) for ref in refs))
 
 
 def compare(journal, basis, scope, slot, row, endpoints, references, findings):
@@ -339,7 +540,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
             value = relation.sent if side == "sent" else relation.received
             links = [r["originals"] for r in references if r["message_sha256"] == msg["sha256"]]
             if (len(links) != int(bool(value.paths))
-                    or not _matches(value, msg["data"]["payload"]["value"], links[0] if links else ())):
+                    or not _matches(journal, value, msg["data"]["payload"]["value"], links[0] if links else ())):
                 issue("ENDPOINT_MISMATCH", side=side, file=str(path))
         reads = row["read_records"]
         if relation.read is None:
@@ -353,7 +554,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
                 row["read"] = "DUPLICATE"
                 issue("DUPLICATE_READ")
             for use in reads:
-                if not _matches(relation.read, use["payload"], use["originals"]):
+                if not _matches(journal, relation.read, use["payload"], use["originals"]):
                     issue("READ_MISMATCH")
         wanted = list(relation.adoptions)
         actual = row["adopted_records"]
@@ -368,7 +569,7 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
                 if isinstance(payload.get("qualified_fact_names"), list):
                     payload = {**payload, "qualified_fact_names": sorted(payload["qualified_fact_names"])}
             for n, value in enumerate(wanted):
-                if _matches(value, payload, use["originals"]):
+                if _matches(journal, value, payload, use["originals"]):
                     wanted.pop(n)
                     break
             else:
@@ -378,6 +579,9 @@ def compare(journal, basis, scope, slot, row, endpoints, references, findings):
         row["comparison"] = "MATCH" if (before == len(findings)
             and all(row.get(side) in (None, "RECORDED") for side in ("sent", "available", "received"))
             and "DUPLICATE" not in (row["read"], row["adopted"])) else "DIFFERENCE"
+        if before == len(findings) and (row.get("peer_integration") in {"NOT_INTEGRATED", "UNKNOWN"} or
+                slot["channel"] in {"m1_input", "m2_input"} and not relation.adoptions):
+            row["comparison"] = "UNKNOWN"
     except (*channels.RECORD_ERRORS, AttributeError, IndexError) as exc:
         row["comparison"] = "UNKNOWN"
         issue("USE_UNVERIFIED", error=str(exc))

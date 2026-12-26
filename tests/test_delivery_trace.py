@@ -51,8 +51,8 @@ class DeliveryTraceTests(unittest.TestCase):
     def test_persistent_return_fault_cannot_rewrite_the_source_verdict(self):
         # The original gate still receives the faulty value. Recording must
         # reveal what happened even when the wrong program actually got out.
-        def change_return(contract, request, observations, output):
-            result = evaluate(contract, request, observations, output)
+        def change_return(contract, request, observations, output, *, journal=None):
+            result = evaluate(contract, request, observations, output, journal=journal)
             self.assertEqual(result["m_verdict"], "FAIL")
             return {**result, "m_verdict": "PASS"}
 

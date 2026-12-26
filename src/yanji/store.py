@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import copy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import errno
 import os
@@ -67,11 +68,24 @@ def _read_history(task: Path) -> tuple[list[dict], list[dict], int] | None:
     except FileNotFoundError:
         _check_legacy_links(task, None)
         return None
+    paths = sorted(p for p in entries if p.name.endswith(".json"))
+    rows, links, legacy = _checked_links(task, paths, read_json)
+    head = index / "HEAD"
+    if legacy == len(links):
+        if head in entries:
+            raise StoreError("A sealed history has lost its versioned commits")
+        _check_legacy_links(task, links)
+    elif head not in entries or sha256_json(read_json(head)) != sha256_json(_head(task, links, legacy)):
+        raise StoreError("Formal history does not match the last committed set")
+    return rows, links, legacy
+
+
+def _checked_links(task, paths, read):
+    """Validate exactly the supplied set. Control always supplies every slot."""
     rows, links, ids = [], [], set()
     previous, last, legacy = None, 0, 0
-    paths = sorted(p for p in entries if p.name.endswith(".json"))
     for number, path in enumerate(paths, 1):
-        link = read_json(path)
+        link = read(path)
         if (path.name != f"{number:08d}.json" or not isinstance(link, dict)
                 or link.get("task_id") != task.name or "previous" not in link
                 or link["previous"] != previous or not isinstance(link.get("event"), str)
@@ -81,7 +95,7 @@ def _read_history(task: Path) -> tuple[list[dict], list[dict], int] | None:
             legacy += 1
         elif type(link.get("history_version")) is not int or link["history_version"] != 2:
             raise StoreError("Formal commit format changed within the sealed history")
-        event = read_json(task / "events" / link["event"])
+        event = read(task / "events" / link["event"])
         if (not isinstance(event, dict) or not isinstance(event.get("kind"), str)
                 or event["kind"] not in _FORMAL or not isinstance(event.get("data"), dict)
                 or type(event.get("schema_version")) is not int or event["schema_version"] != 1
@@ -99,13 +113,6 @@ def _read_history(task: Path) -> tuple[list[dict], list[dict], int] | None:
         ids.add(event["id"])
         links.append(link)
         rows.append(event)
-    head = index / "HEAD"
-    if legacy == len(links):
-        if head in entries:
-            raise StoreError("A sealed history has lost its versioned commits")
-        _check_legacy_links(task, links)
-    elif head not in entries or sha256_json(read_json(head)) != sha256_json(_head(task, links, legacy)):
-        raise StoreError("Formal history does not match the last committed set")
     return rows, links, legacy
 
 
@@ -113,6 +120,123 @@ def committed_events(task: Path) -> list[dict] | None:
     """Read only the authoritative chain. None identifies a legacy single log."""
     history = _read_history(task)
     return history[0] if history is not None else None
+
+
+def state_summary(state):
+    return {k: state.get(k) for k in ("status", "revision", "latest_attempt", "contract_sha256")}
+
+
+@dataclass
+class HistoryView:
+    """Read-only evidence for status and reports. Never used to authorize an action."""
+    events: dict[str, dict]
+    latest: dict
+    history: dict
+
+    @property
+    def started(self):
+        starts = {}
+        for event in self.events.values():
+            if event["kind"] == "_STATE_COMMITTED":
+                state = event["data"]["state"]
+                attempts = state.get("attempts")
+                if isinstance(attempts, list):
+                    for name in attempts:
+                        if isinstance(name, str):
+                            starts.setdefault(name, state)
+        return starts
+
+
+def published_links(task, paths, head, read):
+    """A reader can verify the published set while a later slot awaits publication."""
+    count = head.get("count") if isinstance(head, dict) else None
+    if type(count) is not int or not 0 < count <= len(paths):
+        raise StoreError("The published commit count is unavailable")
+    rows, links, legacy = _checked_links(task, paths[:count], read)
+    if legacy == count or sha256_json(head) != sha256_json(_head(task, links, legacy)):
+        raise StoreError("Formal history does not match the last committed set")
+    return rows, links
+
+
+def inspect_history(task: Path, *, timeline=None) -> HistoryView:
+    """Keep observations readable, including those outside the published formal set."""
+    task = Path(task)
+    history = dict(status="UNKNOWN", complete=False, projection="UNKNOWN", uncommitted=[], observed=[])
+    errors = (OSError, ValueError, TypeError, KeyError, RecursionError)
+    events = {}
+    try:
+        if timeline is None:
+            timeline = {}
+            for path in sorted(checked_path(task / "events").glob("*.json")):
+                try:
+                    timeline[path.name] = read_json(path)
+                except errors:
+                    timeline[path.name] = {}
+        events = {name: row for name, row in timeline.items()
+                  if isinstance(row, dict) and isinstance(row.get("kind"), str)
+                  and isinstance(row.get("data"), dict)}
+        index = checked_path(task / "commits", exists=False)
+        head_path = checked_path(index / "HEAD", exists=False)
+        if head_path.exists():
+            head = read_json(head_path)
+            paths = sorted(index.glob("*.json"))
+            rows, links = published_links(task, paths, head, read_json)
+            history["head_sha256"] = sha256_json(head)
+            tail = paths[len(rows):]
+        else:
+            chain = _read_history(task)
+            tail = []
+            if chain is None:
+                # Single-log tasks predate the formal index and require an intact timeline.
+                rows, links, previous = [], [], None
+                for i, (name, event) in enumerate(timeline.items(), 1):
+                    if (name not in events or "commit" in event or type(event.get("sequence")) is not int
+                            or event["sequence"] != i or type(event.get("schema_version")) is not int
+                            or event["schema_version"] != 1 or event["previous_sha256"] != previous
+                            or name != f"{i:08d}-{event.get('id')}.json"):
+                        raise StoreError("Incomplete single-log history")
+                    previous = sha256_json(event)
+                    if event["kind"] in _FORMAL:
+                        rows.append(event)
+                        links.append({"event": name})
+            else:
+                rows, links, _ = chain
+        known = {link["event"] for link in links}
+        if any(sha256_json(events[link["event"]]) != sha256_json(row) for link, row in zip(links, rows)):
+            raise StoreError("History changed during inspection")
+        states = [(link["event"], row["data"]["state"]) for link, row in zip(links, rows)
+                  if row["kind"] == "_STATE_COMMITTED"]
+        if not states or any(not isinstance(s, dict) or s.get("id") != task.name for _, s in states):
+            raise StoreError("No verified task state")
+        last, latest = states[-1]
+        history.update(status="COMMITTED", count=len(rows), state_file="events/" + last,
+                       state_sha256=sha256_json(latest))
+    except errors:
+        latest, known, tail = {}, set(), []
+
+    retained = {}
+    for name, event in events.items():
+        if name in known or (event["kind"] not in _FORMAL and "commit" not in event):
+            retained[name] = event
+            continue
+        item = dict(file="events/" + name, kind=event["kind"], commit=event.get("commit"))
+        state = event["data"].get("state")
+        if event["kind"] == "_STATE_COMMITTED" and isinstance(state, dict):
+            item["state"] = state_summary(state)
+        # Only a verified pointer establishes which later events were not published.
+        outside = ("head_sha256" in history and latest and type(item["commit"]) is int
+                   and item["commit"] > history["count"])
+        history["uncommitted" if outside else "observed"].append(item)
+    if tail:
+        history["unpublished_slots"] = ["commits/" + p.name for p in tail]
+    history["complete"] = bool(latest and not tail and not history["observed"] and not history["uncommitted"])
+    try:
+        projection = read_json(task / "state.json")
+        if latest and isinstance(projection, dict):
+            history["projection"] = "MATCH" if sha256_json(projection) == history["state_sha256"] else "STALE"
+    except errors:
+        pass
+    return HistoryView(retained, latest, history)
 
 
 def read_json(path: Path):

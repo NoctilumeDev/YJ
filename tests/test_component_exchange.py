@@ -120,7 +120,11 @@ class ComponentExchangeTests(unittest.TestCase):
         self.product.create("case", self.contract, self.workspace)
         denied = self.product.verify("case")
         self.assertEqual((denied["m_verdict"], denied["delivery_eligible"]), ("PENDING", False))
-        self.assertFalse(self.product.status("case")["delivery_eligible"])
+        history = self.product.status("case")
+        self.assertIsNone(history["delivery_eligible"])
+        self.assertEqual(history["eligibility"], "NOT_RECHECKED")
+        result = self.product.recheck("case")
+        self.assertIs(result["delivery_eligible"], False)
         from yanji.delivery import DeliveryError
         with self.assertRaises(DeliveryError):
             self.product.deliver("case", self.root / "refused")
@@ -185,7 +189,8 @@ class ComponentExchangeTests(unittest.TestCase):
                 '{"payment":{"cent":42,"amount":' + token + '},"lines":[1,0.10,1e-1]}', encoding="utf-8")
             result = self.product.verify("money")
             self.assertEqual(result["m_verdict"], verdict)
-            self.assertEqual(self.product.status("money")["delivery_eligible"], verdict == "PASS")
+            self.assertIsNone(self.product.status("money")["delivery_eligible"])
+            self.assertIs(self.product.recheck("money")["delivery_eligible"], verdict == "PASS")
         self.product.deliver("money", self.root / "export")
         self.assertEqual(reconcile(self.root / "store", "money", [self.root / "export"])["findings"], [])
         out = self.root / "guide"
