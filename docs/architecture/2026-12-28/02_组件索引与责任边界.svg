@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1177" viewBox="0 0 2048 1177" font-family="Noto Sans CJK SC, sans-serif">
+<defs>
+<marker id="ink" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#173b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="teal" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#14979b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="blue" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#3779ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="gold" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#9d7950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="green" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#27866e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect x="0" y="0" width="2048" height="1177" rx="0" fill="#fff" stroke="none" stroke-width="2"/>
+<circle cx="70" cy="65" r="30" fill="#173b45" stroke="#173b45" stroke-width="2"/>
+<circle cx="70" cy="65" r="20" fill="none" stroke="#b9d7d8" stroke-width="3"/>
+<circle cx="70" cy="65" r="9" fill="#b9d7d8" stroke="#b9d7d8" stroke-width="1"/>
+<text x="117" y="85" font-size="51" font-weight="700" fill="#173b45" text-anchor="start">验迹 · 组件索引与责任边界</text>
+<path d="M60 132 H1988" fill="none" stroke="#e2e7e7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="182" width="680" height="830" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="90" y="240" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">外部提供</text>
+<text x="710" y="237" font-size="24" font-weight="400" fill="#64777d" text-anchor="end">厂商或用户自行提供、部署</text>
+<rect x="804" y="182" width="1184" height="830" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="834" y="240" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">验迹架构</text>
+<text x="1958" y="237" font-size="24" font-weight="400" fill="#64777d" text-anchor="end">按职责独立实现，可替换</text>
+<rect x="87" y="278" width="626" height="112" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="115" cy="313" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="115" y="320" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="145" y="322" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">AI</text>
+<text x="145" y="355" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">理解需求与生成内容</text>
+<rect x="87" y="408" width="626" height="112" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="115" cy="443" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="115" y="450" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="145" y="452" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">Harness</text>
+<text x="145" y="485" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">工具调用与实际调用记录</text>
+<rect x="87" y="538" width="626" height="112" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="115" cy="573" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="115" y="580" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="145" y="582" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">Agent</text>
+<text x="145" y="615" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">执行任务、提交结果与说明</text>
+<rect x="87" y="668" width="626" height="112" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="115" cy="703" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="115" y="710" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="145" y="712" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">云端 / 沙箱</text>
+<text x="145" y="745" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">隔离执行、提供实际运行记录</text>
+<rect x="87" y="798" width="626" height="112" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="115" cy="833" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="115" y="840" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">5</text>
+<text x="145" y="842" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">操作系统</text>
+<text x="145" y="875" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">提供原始时间、来源及授时状态</text>
+<rect x="831" y="272" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="307" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="314" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="889" y="316" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">裁决系统</text>
+<text x="889" y="349" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">按合同、合格证据与候选版本独立裁决</text>
+<text x="1928" y="325" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">内部架构  ›</text>
+<rect x="831" y="372" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="407" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="414" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="889" y="416" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">检查系统</text>
+<text x="889" y="449" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">核验检查能力、专业检查与产出</text>
+<text x="1928" y="425" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">内部架构  ›</text>
+<rect x="831" y="472" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="507" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="514" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="889" y="516" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">时钟系统</text>
+<text x="889" y="549" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">检查时间事实，按需提供时间资格</text>
+<text x="1928" y="525" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">内部架构  ›</text>
+<rect x="831" y="572" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="607" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="614" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="889" y="616" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">全局对账系统</text>
+<text x="889" y="649" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">独立核对原件、实际采用及授权，报告差异</text>
+<text x="1928" y="625" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">内部架构  ›</text>
+<rect x="831" y="672" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="707" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="714" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">5</text>
+<text x="889" y="716" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">信道</text>
+<text x="889" y="749" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">传递信息，分别保留实际交接记录</text>
+<text x="1928" y="725" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">内部架构  ›</text>
+<rect x="831" y="772" width="1129" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="807" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="814" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">6</text>
+<text x="889" y="816" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">卷宗</text>
+<text x="889" y="849" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">按项目整理原件，兼作默认查阅前端</text>
+<text x="1928" y="825" font-size="22" font-weight="400" fill="#27866e" text-anchor="end">可替换</text>
+<rect x="831" y="872" width="1129" height="88" rx="16" fill="#eaf5ef" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="859" cy="907" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="859" y="914" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">7</text>
+<text x="889" y="916" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">Skill 拓展框架</text>
+<text x="889" y="949" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">积累可复用的工程经验，控制权归用户</text>
+<text x="1928" y="925" font-size="22" font-weight="400" fill="#27866e" text-anchor="end">可选拓展</text>
+<rect x="87" y="942" width="626" height="48" rx="9" fill="#eaf1f3" stroke="none" stroke-width="2"/>
+<text x="400" y="973" font-size="23" font-weight="700" fill="#587886" text-anchor="middle">外部事实由其实际来源方负责</text>
+<rect x="60" y="1046" width="1928" height="93" rx="15" fill="#eaf1f3" stroke="none" stroke-width="0"/>
+<text x="90" y="1089" font-size="28" font-weight="700" fill="#173b45" text-anchor="start">事实源负责原始事实，验迹负责自身组件的处理。</text>
+<text x="1958" y="1078" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">各实际入口在消费、启动或提交时按需复核许可，正式留存消费与终止事实。</text>
+<text x="1958" y="1110" font-size="22" font-weight="400" fill="#64777d" text-anchor="end">已终止许可不得因回拨或重启恢复；不另设授权系统。</text>
+</svg>
