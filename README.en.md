@@ -1,6 +1,6 @@
 # Yanji
 
-[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [Current architecture](docs/architecture/README.en.md) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
+[简体中文](README.md) · [Browse a dossier](docs/en/review.md) · [Connect Codex](docs/en/codex.md) · [1.7 architecture design](docs/architecture/README.en.md) · [User guide](docs/en/product.md) · [Contribute](CONTRIBUTING.md)
 
 **An agent says the fix works. You can both open the same run and check what you asked for, what the program did, what the checker reported and which files reached the destination.**
 
@@ -33,11 +33,11 @@ Open `runs/orders/guide/index.html` and select **stock → Run 1 → Checker**. 
 
 ## Follow the evidence
 
-[Current architecture · Seven diagrams](docs/architecture/README.en.md) · [Scalable overview](docs/architecture/2026-12-26/01-Overview.svg) · [Casebook and 82 exercises](casebook/README.en.md)
+[1.7 architecture design · Eight diagrams](docs/architecture/README.en.md) · [Scalable overview](docs/architecture/2026-12-28/01_验迹总架构图.svg) · [Casebook and 82 exercises](casebook/README.en.md)
 
-[![Yanji overview. People can inspect originals, decisions and reports directly or through a dossier.](docs/architecture/2026-12-26/01-Overview.png)](docs/architecture/README.en.md)
+[![Yanji overview. People can inspect originals, decisions and reports directly or through a dossier.](docs/architecture/2026-12-28/01_验迹总架构图.png)](docs/architecture/README.en.md)
 
-The seven diagrams define the current design. The English guide explains each diagram. For a specific release, check its contract, implementation and original records.
+The eight diagrams describe the intended 1.7 design, including the clock system, not completed implementation or acceptance. The English guide explains each diagram. For a specific release, check its contract, implementation and original records.
 
 **The payer requested a transfer of 125. The program debited 250.** In another test, the payer lost 125 and the recipient got nothing. Yanji found both problems in a local transfer example. After the fix, the same checks passed. [See the reports and records](results/language-review/2026-12-12/README.md).
 
@@ -136,7 +136,7 @@ For earlier work, see the [experiment archive](docs/en/examples/history.md), the
 <details>
 <summary>View the ten earlier diagrams and two extensions</summary>
 
-These records accompany earlier versions and their acceptance evidence. [See the seven diagrams for the current design](docs/architecture/README.en.md).
+These records accompany earlier versions and their acceptance evidence. [See the eight diagrams for the 1.7 design](docs/architecture/README.en.md).
 
 [Historical walkthrough](https://noctilumedev.github.io/YJ/#en1) · [Previous overview](docs/architecture/yanji-en.png) · [Scalable image](docs/architecture/yanji-en.svg) · [Offline HTML](docs/architecture/yanji-architecture.html)
 
