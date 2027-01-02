@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="972" viewBox="0 0 2048 972" font-family="Noto Sans CJK SC, sans-serif">
+<defs>
+<marker id="ink" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#173b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="teal" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#14979b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="blue" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#3779ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="gold" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#9d7950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="green" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#27866e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect x="0" y="0" width="2048" height="972" rx="0" fill="#fff" stroke="none" stroke-width="2"/>
+<circle cx="70" cy="65" r="30" fill="#173b45" stroke="#173b45" stroke-width="2"/>
+<circle cx="70" cy="65" r="20" fill="none" stroke="#b9d7d8" stroke-width="3"/>
+<circle cx="70" cy="65" r="9" fill="#b9d7d8" stroke="#b9d7d8" stroke-width="1"/>
+<text x="117" y="85" font-size="51" font-weight="700" fill="#173b45" text-anchor="start">验迹 · Skill 拓展持续学习框架</text>
+<text x="1985" y="78" font-size="25" font-weight="400" fill="#64777d" text-anchor="end">可选的持续学习闭环</text>
+<path d="M60 132 H1988" fill="none" stroke="#e2e7e7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="229" width="359" height="344" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="110" cy="279" r="17" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="110" y="286" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="142" y="290" font-size="36" font-weight="700" fill="#173b45" text-anchor="start">工程实践</text>
+<path d="M87 323 H392" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="239.5" y="375" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">Agent 按合同执行</text>
+<text x="239.5" y="414" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">发现问题与反例</text>
+<path d="M87 441 H392" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="239.5" y="485" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">保留执行证据、裁决</text>
+<text x="239.5" y="524" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">与对账原件</text>
+<path d="M419 402 H452" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="452" y="229" width="359" height="344" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="502" cy="279" r="17" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="502" y="286" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="534" y="290" font-size="36" font-weight="700" fill="#173b45" text-anchor="start">提炼经验</text>
+<path d="M479 323 H784" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="631.5" y="375" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">AI 与人共同分析</text>
+<text x="631.5" y="414" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">形成经验候选</text>
+<path d="M479 441 H784" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="631.5" y="485" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">记录经验的来源</text>
+<text x="631.5" y="524" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">与适用范围</text>
+<path d="M811 402 H844" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="844" y="229" width="359" height="344" rx="24" fill="#e4f2f3" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="894" cy="279" r="17" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="894" y="286" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="926" y="290" font-size="36" font-weight="700" fill="#173b45" text-anchor="start">效果验收</text>
+<path d="M871 323 H1176" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1023.5" y="375" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">原反例回归</text>
+<text x="1023.5" y="414" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">新任务试验</text>
+<path d="M871 441 H1176" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1023.5" y="485" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">独立证据支持</text>
+<text x="1023.5" y="524" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">M 按合同裁决效果</text>
+<path d="M1203 402 H1236" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="1236" y="229" width="359" height="344" rx="24" fill="#173b45" stroke="#173b45" stroke-width="2"/>
+<circle cx="1286" cy="279" r="17" fill="#173b45" stroke="#b9d7d8" stroke-width="2"/>
+<text x="1286" y="286" font-size="20" font-weight="700" fill="#cce2e3" text-anchor="middle">4</text>
+<text x="1318" y="290" font-size="36" font-weight="700" fill="#fff" text-anchor="start">用户决定</text>
+<path d="M1263 323 H1568" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1415.5" y="375" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">选择是否纳入</text>
+<text x="1415.5" y="414" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">或修改、拒绝</text>
+<path d="M1263 441 H1568" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1415.5" y="485" font-size="27" font-weight="400" fill="#cce2e3" text-anchor="middle">可自行引入、修改</text>
+<text x="1415.5" y="524" font-size="27" font-weight="400" fill="#cce2e3" text-anchor="middle">使用、移除与共享</text>
+<path d="M1595 402 H1628" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="1628" y="229" width="359" height="344" rx="24" fill="#eaf5ef" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1678" cy="279" r="17" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="1678" y="286" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">5</text>
+<text x="1710" y="290" font-size="36" font-weight="700" fill="#173b45" text-anchor="start">Skill</text>
+<path d="M1655 323 H1960" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1807.5" y="375" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">可复用的工程经验</text>
+<text x="1807.5" y="414" font-size="28" font-weight="700" fill="#173b45" text-anchor="middle">方法与规则</text>
+<path d="M1655 441 H1960" fill="none" stroke="#d2e0e1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1807.5" y="485" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">保留版本</text>
+<text x="1807.5" y="524" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">与对应依据</text>
+<path d="M1807 573 V662 H1410" fill="none" stroke="#27866e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M637 662 H239 V573" fill="none" stroke="#27866e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#green)"/>
+<text x="1024" y="671" font-size="29" font-weight="700" fill="#27866e" text-anchor="middle">后续任务选择复用 · 用新证据复验学习效果</text>
+<rect x="60" y="722" width="1928" height="94" rx="22" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="90" y="780" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">卷宗</text>
+<text x="205" y="780" font-size="25" font-weight="400" fill="#173b45" text-anchor="start">反例、候选、Skill 版本、使用记录与验收原件</text>
+<text x="1958" y="780" font-size="23" font-weight="400" fill="#64777d" text-anchor="end">信道独立留证 · 全局对账只读核对</text>
+<rect x="60" y="846" width="1928" height="78" rx="14" fill="#eaf1f3" stroke="none" stroke-width="2"/>
+<text x="90" y="895" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">Skill 的控制权完全属于用户；验迹不设强制门禁。</text>
+<text x="1958" y="895" font-size="23" font-weight="400" fill="#64777d" text-anchor="end">读取、采用、生效分别留证；纳入不等于验收通过。</text>
+</svg>

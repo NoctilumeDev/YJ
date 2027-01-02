@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="920" viewBox="0 0 2048 920" font-family="Noto Sans CJK SC, sans-serif">
+<defs>
+<marker id="ink" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#173b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="teal" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#14979b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="blue" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#3779ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="gold" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#9d7950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="green" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#27866e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect x="0" y="0" width="2048" height="920" rx="0" fill="#fff" stroke="none" stroke-width="2"/>
+<circle cx="70" cy="65" r="30" fill="#173b45" stroke="#173b45" stroke-width="2"/>
+<circle cx="70" cy="65" r="20" fill="none" stroke="#b9d7d8" stroke-width="3"/>
+<circle cx="70" cy="65" r="9" fill="#b9d7d8" stroke="#b9d7d8" stroke-width="1"/>
+<text x="117" y="85" font-size="51" font-weight="700" fill="#173b45" text-anchor="start">验迹 · 检查系统</text>
+<text x="1985" y="78" font-size="25" font-weight="400" fill="#64777d" text-anchor="end">组件内部架构</text>
+<path d="M60 132 H1988" fill="none" stroke="#e2e7e7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="166" width="362" height="515" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="90" y="224" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">输入区</text>
+<rect x="474" y="166" width="302" height="515" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="504" y="224" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">裁决区 M₁</text>
+<rect x="829" y="166" width="390" height="515" rx="24" fill="#e4f2f3" stroke="#cbd9db" stroke-width="2"/>
+<text x="859" y="224" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">检查器</text>
+<rect x="1272" y="166" width="302" height="515" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="1302" y="224" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">裁决区 M₂</text>
+<rect x="1627" y="166" width="361" height="515" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="1657" y="224" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">输出区</text>
+<rect x="82" y="248" width="318" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="110" cy="283" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="110" y="290" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="140" y="292" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">任务检查要求</text>
+<text x="140" y="325" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">约定需要检查什么</text>
+<rect x="82" y="348" width="318" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="110" cy="383" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="110" y="390" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="140" y="392" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">待检查对象</text>
+<text x="140" y="425" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">候选物及原始记录</text>
+<rect x="82" y="448" width="318" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="110" cy="483" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="110" y="490" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="140" y="492" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">检查器验收合同</text>
+<text x="140" y="525" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">检查器资料与证据</text>
+<rect x="82" y="548" width="318" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="110" cy="583" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="110" y="590" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="140" y="592" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">授权及时间资格</text>
+<text x="140" y="625" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">按实际动作需要采用</text>
+<rect x="495" y="290" width="260" height="216" rx="16" fill="#fff" stroke="#173b45" stroke-width="2"/>
+<text x="625.0" y="333" font-size="43" font-weight="700" fill="#173b45" text-anchor="middle">M₁</text>
+<text x="625.0" y="368" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">能否承担</text>
+<text x="625.0" y="398" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">本轮检查？</text>
+<rect x="1293" y="290" width="260" height="216" rx="16" fill="#fff" stroke="#173b45" stroke-width="2"/>
+<text x="1423.0" y="333" font-size="43" font-weight="700" fill="#173b45" text-anchor="middle">M₂</text>
+<text x="1423.0" y="368" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">检查产出</text>
+<text x="1423.0" y="398" font-size="27" font-weight="400" fill="#64777d" text-anchor="middle">是否符合约定？</text>
+<rect x="850" y="248" width="348" height="97" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="872" y="292" font-size="27" font-weight="700" fill="#173b45" text-anchor="start">读取输入</text>
+<text x="872" y="325" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">待检查对象与要求</text>
+<rect x="850" y="360" width="348" height="115" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="872" y="404" font-size="27" font-weight="700" fill="#173b45" text-anchor="start">执行专业检查</text>
+<text x="872" y="437" font-size="21" font-weight="400" fill="#64777d" text-anchor="start">真实动作按原授权入口核验</text>
+<text x="872" y="468" font-size="21" font-weight="400" fill="#64777d" text-anchor="start">观察与计算领域事实</text>
+<rect x="850" y="490" width="348" height="113" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<text x="872" y="534" font-size="27" font-weight="700" fill="#173b45" text-anchor="start">记录实际结果</text>
+<text x="872" y="567" font-size="21" font-weight="400" fill="#64777d" text-anchor="start">保留原件与实际采用依据</text>
+<text x="872" y="598" font-size="21" font-weight="400" fill="#64777d" text-anchor="start">记录动作是否实际发生</text>
+<rect x="1649" y="248" width="317" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1677" cy="283" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1677" y="290" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="1707" y="292" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">检查结果</text>
+<text x="1707" y="325" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">实际观察与计算值</text>
+<rect x="1649" y="348" width="317" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1677" cy="383" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1677" y="390" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="1707" y="392" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">检查证据</text>
+<text x="1707" y="425" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">原件与可用证据</text>
+<rect x="1649" y="448" width="317" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1677" cy="483" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1677" y="490" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="1707" y="492" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">两次裁决记录</text>
+<text x="1707" y="525" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">原始裁决、依据与缺失</text>
+<rect x="1649" y="548" width="317" height="88" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1677" cy="583" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1677" y="590" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="1707" y="592" font-size="25" font-weight="700" fill="#173b45" text-anchor="start">授权及采用记录</text>
+<text x="1707" y="625" font-size="19" font-weight="400" fill="#64777d" text-anchor="start">实际动作与时间依据</text>
+<path d="M422 418 H474" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<path d="M776 418 H829" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<path d="M1219 418 H1272" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<path d="M1574 418 H1627" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="60" y="704" width="1928" height="75" rx="13" fill="#eef5fc" stroke="none" stroke-width="2"/>
+<text x="86" y="734" font-size="24" font-weight="700" fill="#3779ad" text-anchor="start">实际动作入口：</text>
+<text x="268" y="734" font-size="24" font-weight="400" fill="#173b45" text-anchor="start">核对许可与终止历史 → 在消费 / 启动边界按需取时并重新核验 → 依原授权规则处理 → 独立留证</text>
+<text x="86" y="764" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">已终止许可不得复活；确认过期记正式终止，未知或跨界则待确认、暂不启动，不永久终止。非时间依赖检查继续。</text>
+<rect x="60" y="802" width="1928" height="80" rx="15" fill="#eaf1f3" stroke="none" stroke-width="0"/>
+<text x="90" y="845" font-size="28" font-weight="700" fill="#173b45" text-anchor="start">M₁ 裁决承担资格，M₂ 裁决产出合格性。</text>
+<text x="1958" y="845" font-size="24" font-weight="400" fill="#64777d" text-anchor="end">M₁ / M₂ 仅警告，不阻断</text>
+<text x="90" y="877" font-size="22" font-weight="400" fill="#64777d" text-anchor="start">M₁ / M₂ 不授予实际执行权限；原有授权边界保持有效。</text>
+</svg>

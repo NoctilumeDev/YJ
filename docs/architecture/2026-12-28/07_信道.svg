@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="972" viewBox="0 0 2048 972" font-family="Noto Sans CJK SC, sans-serif">
+<defs>
+<marker id="ink" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#173b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="teal" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#14979b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="blue" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#3779ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="gold" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#9d7950" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="green" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L12 7 L1 13" fill="none" stroke="#27866e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect x="0" y="0" width="2048" height="972" rx="0" fill="#fff" stroke="none" stroke-width="2"/>
+<circle cx="70" cy="65" r="30" fill="#173b45" stroke="#173b45" stroke-width="2"/>
+<circle cx="70" cy="65" r="20" fill="none" stroke="#b9d7d8" stroke-width="3"/>
+<circle cx="70" cy="65" r="9" fill="#b9d7d8" stroke="#b9d7d8" stroke-width="1"/>
+<text x="117" y="85" font-size="51" font-weight="700" fill="#173b45" text-anchor="start">验迹 · 信道</text>
+<text x="1985" y="78" font-size="25" font-weight="400" fill="#64777d" text-anchor="end">组件内部架构</text>
+<path d="M60 132 H1988" fill="none" stroke="#e2e7e7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="182" width="440" height="603" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="90" y="240" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">输入区</text>
+<rect x="575" y="182" width="794" height="603" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="605" y="240" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">处理区</text>
+<rect x="1443" y="182" width="545" height="603" rx="24" fill="#f4f6f7" stroke="#cbd9db" stroke-width="2"/>
+<text x="1473" y="240" font-size="37" font-weight="700" fill="#173b45" text-anchor="start">输出区</text>
+<rect x="84" y="266" width="392" height="139" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="112" cy="301" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="112" y="308" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="142" y="310" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">交接约定</text>
+<text x="142" y="343" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">发送方、接收方</text>
+<text x="142" y="374" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">应传内容与格式</text>
+<rect x="84" y="421" width="392" height="139" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="112" cy="456" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="112" y="463" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="142" y="465" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">待传递信息</text>
+<text x="142" y="498" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">原件、时间资格、授权信息</text>
+<text x="142" y="529" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">及其版本引用</text>
+<rect x="84" y="576" width="392" height="139" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="112" cy="611" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="112" y="618" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="142" y="620" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">交接标识</text>
+<text x="142" y="653" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">任务、对象、版本、轮次</text>
+<text x="142" y="684" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">合同、采样及唯一交接编号</text>
+<rect x="625" y="268" width="694" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="653" cy="303" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="653" y="310" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="683" y="312" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">发送</text>
+<text x="683" y="345" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">发送方记录实际发出了什么</text>
+<path d="M972 366 V381" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="625" y="381" width="694" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="653" cy="416" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="653" y="423" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="683" y="425" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">接收</text>
+<text x="683" y="458" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">接收方记录实际收到了什么</text>
+<path d="M972 479 V494" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="625" y="494" width="694" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="653" cy="529" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="653" y="536" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="683" y="538" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">读取</text>
+<text x="683" y="571" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">记录实际读取的内容</text>
+<path d="M972 592 V607" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="625" y="607" width="694" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="653" cy="642" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="653" y="649" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="683" y="651" font-size="30" font-weight="700" fill="#173b45" text-anchor="start">采用</text>
+<text x="683" y="684" font-size="24" font-weight="400" fill="#64777d" text-anchor="start">记录实际用于处理的值及引用</text>
+<text x="972" y="755" font-size="22" font-weight="400" fill="#64777d" text-anchor="middle">时间资格采用须绑定本次实际消费；真实动作由所属入口另行留证。</text>
+<rect x="1467" y="268" width="497" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1495" cy="303" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1495" y="310" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">1</text>
+<text x="1525" y="312" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">实收信息</text>
+<text x="1525" y="345" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">接收方实际获得的内容</text>
+<rect x="1467" y="381" width="497" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1495" cy="416" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1495" y="423" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">2</text>
+<text x="1525" y="425" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">收发记录</text>
+<text x="1525" y="458" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">发送与接收两端独立原件</text>
+<rect x="1467" y="494" width="497" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1495" cy="529" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1495" y="536" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">3</text>
+<text x="1525" y="538" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">读取与采用记录</text>
+<text x="1525" y="571" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">实际读取、采用分别保留</text>
+<rect x="1467" y="607" width="497" height="98" rx="16" fill="#fff" stroke="#cbd9db" stroke-width="2"/>
+<circle cx="1495" cy="642" r="16" fill="#fff" stroke="#cbd9db" stroke-width="1.6"/>
+<text x="1495" y="649" font-size="20" font-weight="700" fill="#64777d" text-anchor="middle">4</text>
+<text x="1525" y="651" font-size="29" font-weight="700" fill="#173b45" text-anchor="start">可查阅记录</text>
+<text x="1525" y="684" font-size="23" font-weight="400" fill="#64777d" text-anchor="start">信息已提供，不代表人已读</text>
+<path d="M500 483 H575" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<path d="M1369 483 H1443" fill="none" stroke="#173b45" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ink)"/>
+<rect x="60" y="817" width="1928" height="117" rx="15" fill="#eaf1f3" stroke="none" stroke-width="0"/>
+<text x="90" y="860" font-size="28" font-weight="700" fill="#173b45" text-anchor="start">原件独立保留；缺少记录不代表动作未发生。</text>
+<text x="1958" y="860" font-size="24" font-weight="400" fill="#64777d" text-anchor="end">信道不裁决、不授权；差异交由全局对账系统核对。</text>
+</svg>
