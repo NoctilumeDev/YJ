@@ -1,6 +1,6 @@
 # 验迹
 
-[English](README.en.md) · [打开卷宗](docs/zh-CN/review.md) · [接入 Codex](docs/zh-CN/codex.md) · [现行架构](docs/architecture/README.md) · [使用手册](docs/zh-CN/product.md) · [贡献与接手](CONTRIBUTING.zh-CN.md)
+[English](README.en.md) · [打开卷宗](docs/zh-CN/review.md) · [接入 Codex](docs/zh-CN/codex.md) · [1.7 架构设计](docs/architecture/README.md) · [使用手册](docs/zh-CN/product.md) · [贡献与接手](CONTRIBUTING.zh-CN.md)
 
 **Agent 说修好了。你和它可以打开同一轮记录，看当时的要求、程序实际做了什么、检查器怎么回答，最后交付了哪些文件。**
 
@@ -33,11 +33,11 @@ python -I scripts/try_dossier.py --output runs/orders --lang zh --bind-rows --po
 
 ## 看懂整条信息链
 
-[现行架构 · 七张图](docs/architecture/README.md) · [放大总图](docs/architecture/2026-12-26/01-Overview.svg) · [错题本与 82 道练习](casebook/README.md)
+[1.7 架构设计 · 八张图](docs/architecture/README.md) · [放大总图](docs/architecture/2026-12-28/01_验迹总架构图.svg) · [错题本与 82 道练习](casebook/README.md)
 
-[![验迹总架构。人可以直接看原件、裁决和对账报告，也可以通过卷宗查阅。](docs/architecture/2026-12-26/01-Overview.png)](docs/architecture/README.md)
+[![验迹总架构。人可以直接看原件、裁决和对账报告，也可以通过卷宗查阅。](docs/architecture/2026-12-28/01_验迹总架构图.png)](docs/architecture/README.md)
 
-七张图定义现行设计。查看具体版本时，请对照该版本的验收合同、实现和原件。
+八张图展示 1.7 设计目标（含时钟系统），不代表实现或验收已完成。查看具体版本时，请对照该版本的验收合同、实现和原件。
 
 **本来只转 125，付款方却少了 250。** 另一次测试里，付款方少了 125，收款方一分没收到。验迹在本机转账示例里发现了这两个问题。换上修复版，再按原来的要求检查，结果通过了。[查看实际报告和记录](results/language-review/2026-12-12/README.zh-CN.md)。
 
@@ -136,7 +136,7 @@ Linux 上安装 GCC 后，使用 `.venv/bin/python`。运行 `.venv/bin/python -
 <details>
 <summary>查看旧版十张分步图和两张拓展图</summary>
 
-以下材料保留给历史版本和原验收记录使用。[现行设计见七张架构图](docs/architecture/README.md)。
+以下材料保留给历史版本和原验收记录使用。[1.7 设计见八张架构图](docs/architecture/README.md)。
 
 [历史交互版](https://noctilumedev.github.io/YJ/#zh1) · [旧版总图](docs/architecture/yanji-zh-CN.png) · [矢量图](docs/architecture/yanji-zh-CN.svg) · [离线网页](docs/architecture/yanji-architecture.html)
 
